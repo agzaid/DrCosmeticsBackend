@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Overridden by the release script (-p:Version=...). Reported by /health/live and /health/ready. -->
+    <Version Condition="'$(Version)' == ''">1.0.0-rc.1</Version>
+  </PropertyGroup>
+</Project>

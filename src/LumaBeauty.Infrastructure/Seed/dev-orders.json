@@ -1,0 +1,199 @@
+{
+  "orders": [
+    {
+      "id": "ord-1793405636807-335295",
+      "orderNumber": "LUM-335295",
+      "customerEmail": "guest@lumabeauty.com",
+      "shippingAddress": {
+        "fullName": "Nour El Din",
+        "mobileNumber": "01099887766",
+        "governorate": "Cairo",
+        "city": "Heliopolis",
+        "streetAddress": "50 El Nozha Street, Building 12",
+        "buildingApt": "",
+        "deliveryNotes": ""
+      },
+      "items": [
+        {
+          "id": "prod-1_var-1-2",
+          "productId": "prod-1",
+          "productName": {
+            "en": "Velvet Silk Matte Lipstick",
+            "ar": "أحمر شفاه حريري مخملي"
+          },
+          "brand": "Luma Signature",
+          "variantId": "var-1-2",
+          "variantSku": "LUM-LIP-02",
+          "shadeName": {
+            "en": "Cairo Plum",
+            "ar": "برقوقي قاهري"
+          },
+          "shadeHex": "#7E3F50",
+          "size": "3.8g",
+          "unitPrice": 380,
+          "quantity": 1,
+          "image": "https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&w=800&q=80",
+          "stock": 12
+        }
+      ],
+      "subtotal": 380,
+      "discountAmount": 0,
+      "deliveryFee": 50,
+      "total": 430,
+      "paymentMethod": "cash_on_delivery",
+      "status": "Pending",
+      "statusHistory": [
+        {
+          "status": "Pending",
+          "changedAt": "2026-10-31T00:13:56.807Z",
+          "note": "Order placed by customer via Cash on Delivery"
+        }
+      ],
+      "stockRestored": false,
+      "createdAt": "2026-10-31T00:13:56.807Z",
+      "updatedAt": "2026-10-31T00:13:56.807Z"
+    },
+    {
+      "id": "ord-1001",
+      "orderNumber": "LUM-849201",
+      "customerId": "user-customer",
+      "customerEmail": "sarah@example.com",
+      "shippingAddress": {
+        "fullName": "Sarah Ahmed",
+        "mobileNumber": "01012345678",
+        "governorate": "Cairo",
+        "city": "New Cairo",
+        "streetAddress": "Street 90, South Academy, Villa 14",
+        "buildingApt": "Apt 2B, 2nd Floor",
+        "deliveryNotes": "Leave with concierge if not available"
+      },
+      "items": [
+        {
+          "id": "prod-1_var-1-1",
+          "productId": "prod-1",
+          "productName": {
+            "en": "Velvet Silk Matte Lipstick",
+            "ar": "أحمر شفاه حريري مخملي"
+          },
+          "brand": "Luma Signature",
+          "variantId": "var-1-1",
+          "variantSku": "LUM-LIP-01",
+          "shadeName": {
+            "en": "Desert Rose",
+            "ar": "وردة الصحراء"
+          },
+          "shadeHex": "#BD6B73",
+          "size": "3.8g",
+          "unitPrice": 380,
+          "quantity": 1,
+          "image": "https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&w=400&q=80",
+          "stock": 24
+        },
+        {
+          "id": "prod-7_var-7-1",
+          "productId": "prod-7",
+          "productName": {
+            "en": "Hydra-Rose Gentle Milk Cleanser",
+            "ar": "غسول حليبي مرطب بماء الورد"
+          },
+          "brand": "GlowLab Botanicals",
+          "variantId": "var-7-1",
+          "variantSku": "GLO-CLN-150",
+          "size": "150ml Standard",
+          "unitPrice": 360,
+          "quantity": 1,
+          "image": "https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=400&q=80",
+          "stock": 28
+        }
+      ],
+      "subtotal": 740,
+      "discountAmount": 111,
+      "discountCode": "WELCOME15",
+      "deliveryFee": 0,
+      "total": 629,
+      "paymentMethod": "cash_on_delivery",
+      "status": "Delivered",
+      "statusHistory": [
+        {
+          "status": "Pending",
+          "changedAt": "2026-10-24T12:00:00Z",
+          "note": "Order placed by customer"
+        },
+        {
+          "status": "Confirmed",
+          "changedAt": "2026-10-24T13:30:00Z",
+          "note": "Verified and packed at Cairo warehouse"
+        },
+        {
+          "status": "Shipped",
+          "changedAt": "2026-10-25T09:15:00Z",
+          "note": "Dispatched with Bosta Express"
+        },
+        {
+          "status": "Delivered",
+          "changedAt": "2026-10-26T14:40:00Z",
+          "note": "Delivered and cash collected"
+        }
+      ],
+      "createdAt": "2026-10-24T12:00:00Z",
+      "updatedAt": "2026-10-26T14:40:00Z"
+    },
+    {
+      "id": "ord-1002",
+      "orderNumber": "LUM-849202",
+      "customerEmail": "mariam.h@example.com",
+      "shippingAddress": {
+        "fullName": "Mariam Hassan",
+        "mobileNumber": "01123456789",
+        "governorate": "Giza",
+        "city": "Sheikh Zayed",
+        "streetAddress": "Beverly Hills Compound, Zone 3",
+        "buildingApt": "Building 12, Apt 4",
+        "deliveryNotes": "Call before delivery"
+      },
+      "items": [
+        {
+          "id": "prod-10_var-10-1",
+          "productId": "prod-10",
+          "productName": {
+            "en": "Invisible Fluid Sunscreen SPF 50+ PA++++",
+            "ar": "واقي شمس سائل شفاف غير مرئي SPF 50+"
+          },
+          "brand": "K-Pure Derma",
+          "variantId": "var-10-1",
+          "variantSku": "KPU-SUN-50",
+          "size": "50ml",
+          "unitPrice": 450,
+          "quantity": 1,
+          "image": "https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=400&q=80",
+          "stock": 40
+        }
+      ],
+      "subtotal": 450,
+      "discountAmount": 0,
+      "deliveryFee": 50,
+      "total": 500,
+      "paymentMethod": "cash_on_delivery",
+      "status": "Shipped",
+      "statusHistory": [
+        {
+          "status": "Pending",
+          "changedAt": "2026-10-29T16:10:00Z",
+          "note": "Guest order submitted"
+        },
+        {
+          "status": "Confirmed",
+          "changedAt": "2026-10-29T17:00:00Z",
+          "note": "Stock reserved"
+        },
+        {
+          "status": "Shipped",
+          "changedAt": "2026-10-30T10:00:00Z",
+          "note": "Out for delivery today"
+        }
+      ],
+      "createdAt": "2026-10-29T16:10:00Z",
+      "updatedAt": "2026-10-30T10:00:00Z"
+    }
+  ]
+}

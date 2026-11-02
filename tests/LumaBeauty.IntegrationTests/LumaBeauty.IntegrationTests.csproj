@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The deployment scripts are artifacts in their own right: tests execute the committed files. -->
+    <None Include="..\..\db\*.sql" Link="db\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LumaBeauty.Api\LumaBeauty.Api.csproj" />
+    <ProjectReference Include="..\..\src\LumaBeauty.Application\LumaBeauty.Application.csproj" />
+    <ProjectReference Include="..\..\src\LumaBeauty.Infrastructure\LumaBeauty.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\LumaBeauty.Domain\LumaBeauty.Domain.csproj" />
+    <ProjectReference Include="..\..\tools\LumaBeauty.LegacyData\LumaBeauty.LegacyData.csproj" />
+  </ItemGroup>
+</Project>

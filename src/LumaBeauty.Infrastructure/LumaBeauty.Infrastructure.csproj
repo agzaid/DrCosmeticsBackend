@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The release package is built with -p:IncludeDevSeed=false so that no sample data ships. -->
+    <IncludeDevSeed Condition="'$(IncludeDevSeed)' == ''">true</IncludeDevSeed>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LumaBeauty.Application\LumaBeauty.Application.csproj" />
+    <ProjectReference Include="..\LumaBeauty.Domain\LumaBeauty.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IncludeDevSeed)' == 'true'">
+    <EmbeddedResource Include="Seed\dev-catalog.json" />
+    <EmbeddedResource Include="Seed\dev-orders.json" />
+  </ItemGroup>
+</Project>

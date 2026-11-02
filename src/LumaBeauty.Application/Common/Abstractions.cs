@@ -1,0 +1,122 @@
+using LumaBeauty.Application.Catalog;
+using LumaBeauty.Application.Checkout;
+
+namespace LumaBeauty.Application.Common;
+
+public interface IClock
+{
+    DateTime UtcNow { get; }
+}
+
+public interface ICurrentUser
+{
+    string? Id { get; }
+    string? Role { get; }
+    bool IsAuthenticated { get; }
+    bool IsAdmin { get; }
+}
+
+public interface IUnitOfWork
+{
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Result-aware transaction boundary. A returned failed <see cref="Result"/> rolls back; only a
+/// successful result is saved and committed. Each execution attempt gets a fresh dependency scope.
+/// <para>
+/// Transient failures raised <b>before</b> COMMIT is sent are retried as a whole. A failure while COMMIT is
+/// in flight leaves the outcome unknown (the server may have committed), and re-running the operation could
+/// apply its effects twice. The runner therefore never re-executes after COMMIT was issued: it asks
+/// <paramref name="verifyCommitted"/> (in a fresh scope) whether the earlier attempt is durable and returns
+/// that result if so. Without a verifier the outcome stays unknown and
+/// <see cref="CommitOutcomeUnknownException"/> is thrown.
+/// </para>
+/// </summary>
+public interface ITransactionRunner
+{
+    Task<Result<T>> ExecuteAsync<T>(
+        Func<TransactionAttempt, CancellationToken, Task<Result<T>>> operation,
+        CancellationToken cancellationToken = default,
+        Func<TransactionAttempt, CancellationToken, Task<Result<T>?>>? verifyCommitted = null);
+}
+
+/// <summary>
+/// COMMIT was issued but its outcome could not be established. The operation may or may not be durable.
+/// </summary>
+public sealed class CommitOutcomeUnknownException : Exception
+{
+    public CommitOutcomeUnknownException(Exception commitFailure, Exception? verificationFailure = null)
+        : base(
+            "The transaction commit outcome is unknown; the operation was not re-executed.",
+            verificationFailure is null ? commitFailure : new AggregateException(commitFailure, verificationFailure))
+    {
+    }
+}
+
+/// <summary>Services resolved from one attempt's fresh scope; all share a single DbContext.</summary>
+public sealed class TransactionAttempt
+{
+    public required IProductRepository Products { get; init; }
+    public required IOrderRepository Orders { get; init; }
+    public required IDiscountRepository Discounts { get; init; }
+    public required IInventoryRepository Inventory { get; init; }
+    public required IIdempotencyStore Idempotency { get; init; }
+    public required IOrderNumberGenerator Numbers { get; init; }
+    public required IUnitOfWork UnitOfWork { get; init; }
+    public required IClock Clock { get; init; }
+}
+
+public interface IOrderNumberGenerator
+{
+    Task<string> NextAsync(CancellationToken cancellationToken = default);
+}
+
+public sealed record QuotePayloadLine(string VariantId, int Quantity, decimal UnitPrice, decimal LineTotal);
+
+public sealed record QuotePayload(
+    IReadOnlyList<QuotePayloadLine> Lines,
+    decimal Subtotal,
+    decimal DiscountAmount,
+    string? AppliedDiscountCode,
+    decimal DeliveryFee,
+    decimal Total,
+    string Currency,
+    DateTime IssuedAtUtc,
+    DateTime ExpiresAtUtc);
+
+public interface IQuoteTokenService
+{
+    string Create(QuotePayload payload);
+
+    /// <summary>Verifies the signature and parses the payload. Expiry is evaluated by the caller.</summary>
+    bool TryRead(string? token, out QuotePayload? payload);
+}
+
+public interface IImageStorage
+{
+    /// <summary>
+    /// Stores an uploaded image under a server-generated name and returns its public URL. Content that is empty,
+    /// too large, or not a supported image is a validation failure (field <c>file</c>), not an exception.
+    /// </summary>
+    Task<Result<string>> SaveAsync(Stream content, string contentType, CancellationToken cancellationToken = default);
+}
+
+public sealed record AccountProfile(string Id, string Email, string FullName, string? MobileNumber, string Role);
+
+public sealed record AccountCreateResult(bool Succeeded, string? UserId, bool EmailTaken, IReadOnlyList<string> Errors);
+
+public sealed record CredentialCheckResult(bool Succeeded, string? UserId, bool LockedOut);
+
+public interface IAccountService
+{
+    Task<AccountCreateResult> CreateCustomerAsync(
+        string email, string password, string fullName, string? mobileNumber, CancellationToken cancellationToken = default);
+
+    Task<CredentialCheckResult> CheckCredentialsAsync(
+        string email, string password, CancellationToken cancellationToken = default);
+
+    Task<AccountProfile?> GetProfileAsync(string userId, CancellationToken cancellationToken = default);
+
+    Task<bool> HasRoleAsync(string userId, string role, CancellationToken cancellationToken = default);
+}
