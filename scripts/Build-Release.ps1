@@ -19,7 +19,11 @@
     Semantic version of the release, for example 1.0.0-rc.1. Reported by /health/live.
 
 .PARAMETER OutputRoot
-    Where releases are written. Default: <repo>\artifacts\release.
+    Where releases are written. Default: <backend>\artifacts\release (git-ignored).
+
+.PARAMETER FrontendRoot
+    The storefront project: package.json, dist, data\db.json and docs\backend. Default: the FrontEnd folder beside
+    the backend folder.
 
 .PARAMETER SkipNpmCi
     Reuse the existing node_modules instead of running `npm ci`.
@@ -28,7 +32,7 @@
     Skip the backend test suites (the frontend gates always run).
 
 .EXAMPLE
-    .\backend\scripts\Build-Release.ps1 -Version 1.0.0-rc.1
+    .\scripts\Build-Release.ps1 -Version 1.0.0-rc.1
 #>
 [CmdletBinding()]
 param(
@@ -38,6 +42,8 @@ param(
 
     [string]$OutputRoot,
 
+    [string]$FrontendRoot,
+
     [switch]$SkipNpmCi,
 
     [switch]$SkipTests
@@ -46,10 +52,14 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$backend = Join-Path $repoRoot 'backend'
+$backend = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+# The storefront is a separate folder: it holds the npm project, the production build served from wwwroot, the
+# cutover data and the deployment documents.
+if (-not $FrontendRoot) { $FrontendRoot = Join-Path (Split-Path $backend -Parent) 'FrontEnd' }
+if (-not (Test-Path (Join-Path $FrontendRoot 'package.json'))) { throw "No storefront (package.json) at '$FrontendRoot'. Pass -FrontendRoot." }
+$frontend = (Resolve-Path $FrontendRoot).Path
 # Every step below runs in its own working directory, so the output location must be absolute.
-if (-not $OutputRoot) { $OutputRoot = Join-Path $repoRoot 'artifacts\release' }
+if (-not $OutputRoot) { $OutputRoot = Join-Path $backend 'artifacts\release' }
 $OutputRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputRoot)
 $releaseDir = Join-Path $OutputRoot $Version
 $appDir = Join-Path $releaseDir 'app'
@@ -72,10 +82,10 @@ New-Item -ItemType Directory -Path $appDir, $dbDir, $docsDir | Out-Null
 
 # 1. Frontend ---------------------------------------------------------------------------------------------------
 Step 'Frontend: install, type-check, test, build'
-if (-not $SkipNpmCi) { Invoke-Checked 'npm.cmd' @('ci') $repoRoot }
-Invoke-Checked 'npm.cmd' @('run', 'typecheck') $repoRoot
-Invoke-Checked 'npm.cmd' @('test') $repoRoot
-Invoke-Checked 'npm.cmd' @('run', 'build') $repoRoot
+if (-not $SkipNpmCi) { Invoke-Checked 'npm.cmd' @('ci') $frontend }
+Invoke-Checked 'npm.cmd' @('run', 'typecheck') $frontend
+Invoke-Checked 'npm.cmd' @('test') $frontend
+Invoke-Checked 'npm.cmd' @('run', 'build') $frontend
 
 # 2. Backend tests ----------------------------------------------------------------------------------------------
 if ($SkipTests) {
@@ -95,7 +105,7 @@ Invoke-Checked 'dotnet' @(
 
 $webRoot = Join-Path $appDir 'wwwroot'
 if (Test-Path $webRoot) { Remove-Item $webRoot -Recurse -Force }
-Copy-Item (Join-Path $repoRoot 'dist') $webRoot -Recurse
+Copy-Item (Join-Path $frontend 'dist') $webRoot -Recurse
 
 # The tool that loads the prototype's catalog into a new database and proves the result (docs\backend\CUTOVER.md).
 Step 'Cutover tool: publish with the prototype catalog'
@@ -104,7 +114,7 @@ Invoke-Checked 'dotnet' @(
     'publish', 'tools\LumaBeauty.LegacyData\LumaBeauty.LegacyData.csproj',
     '-c', 'Release', '-o', $toolDir, '--nologo',
     "-p:Version=$Version", '-p:IncludeDevSeed=false', '-p:ContinuousIntegrationBuild=true') $backend
-Copy-Item (Join-Path $repoRoot 'data\db.json') (Join-Path $toolDir 'db.json')
+Copy-Item (Join-Path $frontend 'data\db.json') (Join-Path $toolDir 'db.json')
 
 # 4. SQL scripts ------------------------------------------------------------------------------------------------
 Step 'Database: the committed schema script must match what the migrations generate'
@@ -115,10 +125,10 @@ foreach ($script in 'provision.sql', 'grant-runtime-access.sql', 'grant-deploy-a
     Copy-Item (Join-Path $backend "db\$script") $dbDir
 }
 foreach ($doc in 'DEPLOYMENT.md', 'CUTOVER.md', 'DECISIONS.md', 'API_CONTRACTS.md') {
-    $source = Join-Path $repoRoot "docs\backend\$doc"
+    $source = Join-Path $frontend "docs\backend\$doc"
     if (Test-Path $source) { Copy-Item $source $docsDir }
 }
-$exampleSettings = Join-Path $repoRoot 'docs\backend\deploy\appsettings.Production.example.json'
+$exampleSettings = Join-Path $frontend 'docs\backend\deploy\appsettings.Production.example.json'
 if (Test-Path $exampleSettings) { Copy-Item $exampleSettings $docsDir }
 
 # 5. Inspect the package ----------------------------------------------------------------------------------------

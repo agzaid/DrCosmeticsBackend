@@ -1,0 +1,81 @@
+@model CustomerIndexModel
+@{
+    ViewData["Title"] = "Customers";
+    ViewData["Subtitle"] = "People with a store account. Administrators are not listed here.";
+    var page = Model.Page;
+}
+
+<form asp-action="Index" method="get" class="filter-bar" role="search">
+    <div>
+        <label for="q" class="form-label">Search</label>
+        <input id="q" name="q" type="search" value="@Model.Search" class="form-control" placeholder="Name, e-mail or mobile" maxlength="100" />
+    </div>
+    <div>
+        <label for="state" class="form-label">State</label>
+        <select id="state" name="state" class="form-select" data-auto-submit>
+            <option value="all" selected="@(Model.State == "all")">All</option>
+            <option value="active" selected="@(Model.State == "active")">Active</option>
+            <option value="blocked" selected="@(Model.State == "blocked")">Blocked</option>
+        </select>
+    </div>
+    <div>
+        <button type="submit" class="btn btn-outline-primary"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
+        @if (Model.Search is not null || Model.State != "all")
+        {
+            <a asp-action="Index" class="btn btn-link">Clear</a>
+        }
+    </div>
+</form>
+
+@if (page.Items.Count == 0)
+{
+    <div class="card">
+        <div class="empty-state" data-empty="customers">
+            <i class="bi bi-people" aria-hidden="true"></i>
+            <strong>No customers found</strong>
+            @(Model.Search is null && Model.State == "all" ? "Customers appear here after they register in the store." : "Try a different search or filter.")
+        </div>
+    </div>
+}
+else
+{
+    <div class="card table-panel">
+        <div class="table-responsive">
+            <table class="table admin-table align-middle">
+                <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>E-mail</th>
+                    <th>Mobile</th>
+                    <th class="text-end">Orders</th>
+                    <th class="text-end">Total spent</th>
+                    <th>Last order</th>
+                    <th>State</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var customer in page.Items)
+                {
+                    <tr data-customer="@customer.Email" data-state="@customer.Access.ToString().ToLowerInvariant()">
+                        <td class="fw-semibold">@(string.IsNullOrWhiteSpace(customer.FullName) ? "—" : customer.FullName)</td>
+                        <td>@customer.Email</td>
+                        <td class="mono">@(string.IsNullOrWhiteSpace(customer.MobileNumber) ? "—" : customer.MobileNumber)</td>
+                        <td class="text-end" data-orders>@customer.OrderCount</td>
+                        <td class="text-end money" data-spent>@AdminFormat.Money(customer.TotalSpent)</td>
+                        <td data-last-order>@(customer.LastOrderAtUtc is { } last ? AdminFormat.Date(last) : "—")</td>
+                        <td>
+                            <span class="badge-soft @CustomerAccessDisplay.BadgeClass(customer.Access)">@CustomerAccessDisplay.Label(customer.Access)</span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Details" asp-route-id="@customer.Id" class="btn btn-sm btn-outline-primary">View</a>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <partial name="_Pager" model="PagerModel.For(Context.Request, page.Page, page.PageSize, page.Total)" />
+}

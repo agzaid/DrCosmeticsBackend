@@ -1,0 +1,52 @@
+@model CouponEditModel
+@{
+    ViewData["Title"] = $"Coupon {Model.Coupon.Code}";
+    ViewData["Editing"] = true;
+    var coupon = Model.Coupon;
+}
+@section Actions {
+    <a asp-action="Index" class="btn btn-outline-primary">Back to coupons</a>
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                <form asp-action="Edit" asp-route-id="@coupon.Code" method="post" novalidate>
+                    <partial name="_Form" model="Model.Form" />
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">Usage</div>
+            <div class="card-body" data-usage>
+                <span class="fw-semibold">@coupon.CurrentUsage</span> of @(coupon.UsageLimit == 0 ? "unlimited" : coupon.UsageLimit.ToString()) uses
+            </div>
+            @if (Model.Redemptions.Count == 0)
+            {
+                <div class="card-body pt-0 text-muted small" data-empty="redemptions">Not used yet.</div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var redemption in Model.Redemptions)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-start">
+                            <span>
+                                <span class="mono">@redemption.OrderNumber</span>
+                                <span class="d-block text-muted small">@AdminFormat.Time(redemption.RedeemedAt)</span>
+                            </span>
+                            <span class="money">&minus;@AdminFormat.Money(redemption.Amount)</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="@Url.AdminAsset("js/pages/coupons.js")"></script>
+}

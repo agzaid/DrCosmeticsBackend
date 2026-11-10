@@ -1,0 +1,103 @@
+@* The banner fields, shared by Create and Edit. The parent view puts the select choices in ViewData. *@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model BannerFormModel
+@{
+    var editing = ViewData["Editing"] is true;
+    var categories = (IReadOnlyList<SelectListItem>)ViewData["Categories"]!;
+    var coupons = (IReadOnlyList<SelectListItem>)ViewData["Coupons"]!;
+    var hasImage = !string.IsNullOrWhiteSpace(Model.ImageUrl);
+}
+<div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="Title.En" class="form-label required">Title (English)</label>
+                <input asp-for="Title.En" class="form-control" maxlength="200" autocomplete="off">
+                <span asp-validation-for="Title.En"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Title.Ar" class="form-label required">Title (Arabic)</label>
+                <input asp-for="Title.Ar" class="form-control" maxlength="200" dir="rtl" lang="ar" autocomplete="off">
+                <span asp-validation-for="Title.Ar"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Subtitle.En" class="form-label">Subtitle (English)</label>
+                <textarea asp-for="Subtitle.En" class="form-control" rows="3" maxlength="500"></textarea>
+                <span asp-validation-for="Subtitle.En"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Subtitle.Ar" class="form-label">Subtitle (Arabic)</label>
+                <textarea asp-for="Subtitle.Ar" class="form-control" rows="3" maxlength="500" dir="rtl" lang="ar"></textarea>
+                <span asp-validation-for="Subtitle.Ar"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Badge.En" class="form-label">Badge (English)</label>
+                <input asp-for="Badge.En" class="form-control" maxlength="120" autocomplete="off">
+                <span asp-validation-for="Badge.En"></span>
+                <div class="form-text">The small label above the title, for example NEW SEASON.</div>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Badge.Ar" class="form-label">Badge (Arabic)</label>
+                <input asp-for="Badge.Ar" class="form-control" maxlength="120" dir="rtl" lang="ar" autocomplete="off">
+                <span asp-validation-for="Badge.Ar"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="CtaText.En" class="form-label">Button text (English)</label>
+                <input asp-for="CtaText.En" class="form-control" maxlength="120" autocomplete="off">
+                <span asp-validation-for="CtaText.En"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="CtaText.Ar" class="form-label">Button text (Arabic)</label>
+                <input asp-for="CtaText.Ar" class="form-control" maxlength="120" dir="rtl" lang="ar" autocomplete="off">
+                <span asp-validation-for="CtaText.Ar"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="CtaCategory" class="form-label">Button leads to</label>
+                <select asp-for="CtaCategory" asp-items="categories" class="form-select">
+                    <option value="">No category</option>
+                </select>
+                <span asp-validation-for="CtaCategory"></span>
+                <div class="form-text">The category page the button opens.</div>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="DiscountCode" class="form-label">Coupon shown on the banner</label>
+                <select asp-for="DiscountCode" asp-items="coupons" class="form-select">
+                    <option value="">No coupon</option>
+                </select>
+                <span asp-validation-for="DiscountCode"></span>
+                <div class="form-text">Customers see this code on the banner. It must be an existing coupon.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <label class="form-label required" for="ImageFile">Image</label>
+        <img id="banner-preview" class="banner-preview mb-3" alt="Banner preview" @(hasImage ? null : "hidden")
+             src="@(hasImage ? Model.ImageUrl : null)">
+        <div class="mb-3">
+            <label asp-for="ImageFile" class="form-label">Upload a picture</label>
+            <input asp-for="ImageFile" type="file" class="form-control" accept="image/jpeg,image/png,image/webp"
+                   data-image-preview="#banner-preview">
+            <span asp-validation-for="ImageFile"></span>
+            <div class="form-text">JPEG, PNG or WebP, up to 5 MB. A chosen picture replaces the address below.</div>
+        </div>
+        <div class="mb-3">
+            <label asp-for="ImageUrl" class="form-label">Or an image address</label>
+            <input asp-for="ImageUrl" class="form-control mono" maxlength="500" dir="ltr" inputmode="url"
+                   placeholder="https://..." autocomplete="off" data-banner-image-url>
+            <span asp-validation-for="ImageUrl"></span>
+            <div class="form-text">An address starting with https:// or /media/.</div>
+        </div>
+        <div class="form-check">
+            <input asp-for="Active" class="form-check-input">
+            <label asp-for="Active" class="form-check-label">Shown on the storefront</label>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex gap-2 mt-4">
+    <button type="submit" class="btn btn-primary">@(editing ? "Save changes" : "Add banner")</button>
+    <a asp-action="Index" class="btn btn-outline-primary">Cancel</a>
+</div>

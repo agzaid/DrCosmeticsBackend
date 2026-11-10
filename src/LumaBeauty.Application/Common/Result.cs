@@ -30,6 +30,10 @@ public static class ErrorCodes
     public const string OutcomeUnknown = "OutcomeUnknown";
     public const string PayloadTooLarge = "PayloadTooLarge";
     public const string RateLimited = "RateLimited";
+    public const string ConcurrencyConflict = "ConcurrencyConflict";
+    public const string PriceNotApplicable = "PriceNotApplicable";
+    public const string InvalidResetToken = "InvalidResetToken";
+    public const string EmailUnavailable = "EmailUnavailable";
 }
 
 public sealed record AppError(

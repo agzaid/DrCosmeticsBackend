@@ -8,12 +8,15 @@
     <IncludeDevSeed Condition="'$(IncludeDevSeed)' == ''">true</IncludeDevSeed>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="MailKit" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="PuppeteerSharp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\LumaBeauty.Application\LumaBeauty.Application.csproj" />

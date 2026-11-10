@@ -16,6 +16,9 @@
   <ItemGroup>
     <!-- The deployment scripts are artifacts in their own right: tests execute the committed files. -->
     <None Include="..\..\db\*.sql" Link="db\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The administration area's own source (controllers, views, scripts, styles) is checked by rule tests. -->
+    <None Include="..\..\src\LumaBeauty.Api\Areas\Admin\**\*.cs;..\..\src\LumaBeauty.Api\Areas\Admin\**\*.cshtml" Link="admin-sources\Areas\Admin\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\LumaBeauty.Api\AdminAssets\js\**\*.js;..\..\src\LumaBeauty.Api\AdminAssets\css\**\*.css" Link="admin-sources\AdminAssets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\LumaBeauty.Api\LumaBeauty.Api.csproj" />

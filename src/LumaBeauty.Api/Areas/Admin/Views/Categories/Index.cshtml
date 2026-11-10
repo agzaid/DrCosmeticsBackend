@@ -1,0 +1,82 @@
+@model CategoryIndexModel
+@{
+    ViewData["Title"] = "Categories";
+    ViewData["Subtitle"] = "The sections of the shop, in the order customers see them.";
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/reference-data.css")">
+}
+@section Actions {
+    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New category</a>
+}
+
+@if (Model.Categories.Count == 0)
+{
+    <div class="card">
+        <div class="empty-state" data-empty="categories">
+            <i class="bi bi-tags" aria-hidden="true"></i>
+            <strong>No categories yet</strong>
+            Create a category before adding products to it.
+        </div>
+    </div>
+}
+else
+{
+    <div class="card table-panel">
+        <div class="table-responsive">
+            <table class="table admin-table align-middle">
+                <thead>
+                <tr>
+                    <th>Image</th>
+                    <th>Name</th>
+                    <th>Arabic name</th>
+                    <th>Icon</th>
+                    <th>Products</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var category in Model.Categories)
+                {
+                    var productsUrl = category.ProductCount > 0 ? Url.Action("Index", "Products", new { category = category.Id }) : null;
+                    <tr data-category="@category.Id">
+                        <td>
+                            @if (!string.IsNullOrEmpty(category.ImageUrl))
+                            {
+                                <img class="thumb" src="@category.ImageUrl" alt="@category.Name.En" loading="lazy">
+                            }
+                            else
+                            {
+                                <span class="thumb-placeholder" title="No image"><i class="bi bi-image" aria-hidden="true"></i></span>
+                            }
+                        </td>
+                        <td class="cell-wrap">
+                            <span class="fw-semibold">@category.Name.En</span>
+                            <div class="mono text-muted">@category.Id</div>
+                        </td>
+                        <td class="cell-wrap" dir="rtl" lang="ar">@category.Name.Ar</td>
+                        <td class="mono">@(string.IsNullOrEmpty(category.IconName) ? "-" : category.IconName)</td>
+                        <td data-products="@category.ProductCount">
+                            @if (productsUrl is not null)
+                            {
+                                <a href="@productsUrl">@category.ProductCount</a>
+                            }
+                            else
+                            {
+                                @category.ProductCount
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Edit" asp-route-id="@category.Id" class="btn btn-sm btn-outline-primary">Edit</a>
+                            <form asp-action="Delete" asp-route-id="@category.Id" method="post" class="d-inline"
+                                  data-confirm="@($"Delete category {category.Name.En}? This cannot be undone.")" data-confirm-ok="Delete">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

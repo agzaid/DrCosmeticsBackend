@@ -21,7 +21,10 @@ public enum OrderOrigin
 {
     Customer,
     Guest,
-    LegacyImport
+    LegacyImport,
+
+    /// <summary>Entered by an administrator on behalf of a customer (a phone call, a message, someone at the counter).</summary>
+    Admin
 }
 
 public static class FulfillmentTransitions

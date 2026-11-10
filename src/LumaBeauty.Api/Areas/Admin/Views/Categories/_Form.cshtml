@@ -1,0 +1,74 @@
+@* The category fields, shared by Create and Edit. Edit sets ViewData["Editing"]: the slug is then shown but not changeable. *@
+@model CategoryFormModel
+@{
+    var editing = ViewData["Editing"] is true;
+    var hasImage = !string.IsNullOrWhiteSpace(Model.ImageUrl);
+}
+<div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Slug" class="form-label required">Slug</label>
+        <input asp-for="Slug" class="form-control mono" readonly="@editing" maxlength="64" autocomplete="off">
+        <span asp-validation-for="Slug"></span>
+        @if (!editing)
+        {
+            <div class="form-text">Lower-case letters and digits with dashes, for example <span class="mono">body-care</span>. It identifies the category in links and products, and it cannot be changed later.</div>
+        }
+        else
+        {
+            <div class="form-text">The slug cannot be changed: products and links refer to it.</div>
+        }
+    </div>
+    <div class="col-md-6">
+        <label asp-for="IconName" class="form-label required">Icon name</label>
+        <input asp-for="IconName" class="form-control mono" maxlength="64" autocomplete="off" placeholder="Sparkles">
+        <span asp-validation-for="IconName"></span>
+        <div class="form-text">
+            The name of a <a href="https://lucide.dev/icons/" target="_blank" rel="noopener noreferrer">lucide-react</a> icon, written as the storefront
+            expects it with capitals, for example Sparkles, Droplets, Flame, Heart or Scissors.
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="Name.En" class="form-label required">Name (English)</label>
+        <input asp-for="Name.En" class="form-control" maxlength="200" autocomplete="off">
+        <span asp-validation-for="Name.En"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Name.Ar" class="form-label required">Name (Arabic)</label>
+        <input asp-for="Name.Ar" class="form-control" maxlength="200" dir="rtl" lang="ar" autocomplete="off">
+        <span asp-validation-for="Name.Ar"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Description.En" class="form-label">Description (English)</label>
+        <textarea asp-for="Description.En" class="form-control" rows="3" maxlength="500"></textarea>
+        <span asp-validation-for="Description.En"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Description.Ar" class="form-label">Description (Arabic)</label>
+        <textarea asp-for="Description.Ar" class="form-control" rows="3" maxlength="500" dir="rtl" lang="ar"></textarea>
+        <span asp-validation-for="Description.Ar"></span>
+    </div>
+
+    <div class="col-md-7">
+        <label asp-for="ImageFile" class="form-label">Upload an image</label>
+        <input asp-for="ImageFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" data-image-preview="#category-image-preview">
+        <span asp-validation-for="ImageFile"></span>
+        <div class="form-text">JPEG, PNG or WebP, up to 5 MB. A chosen file replaces the address below.</div>
+
+        <label asp-for="ImageUrl" class="form-label required mt-3">or paste an image address</label>
+        <input asp-for="ImageUrl" class="form-control" maxlength="500" inputmode="url" autocomplete="off" placeholder="https://..." data-url-preview="#category-image-preview">
+        <span asp-validation-for="ImageUrl"></span>
+        <div class="form-text">The storefront shows this image on the category's card. One of the two is needed.</div>
+    </div>
+    <div class="col-md-5">
+        <span class="form-label d-block">Preview</span>
+        <img id="category-image-preview" class="image-preview" alt="Image preview" src="@(hasImage ? Model.ImageUrl : null)" hidden="@(!hasImage)">
+    </div>
+</div>
+
+<div class="d-flex gap-2 mt-4">
+    <button type="submit" class="btn btn-primary">@(editing ? "Save changes" : "Create category")</button>
+    <a asp-action="Index" class="btn btn-outline-primary">Cancel</a>
+</div>

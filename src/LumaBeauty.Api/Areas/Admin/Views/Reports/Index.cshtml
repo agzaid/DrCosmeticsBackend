@@ -1,0 +1,181 @@
+@model SalesPage
+@{
+    ViewData["Title"] = "Reports";
+    ViewData["Subtitle"] = "Sales, products, coupons and stock, calculated live from stored orders and inventory.";
+    var report = Model.Report;
+    var groups = new[] { (ReportGroupings.Day, "Day"), (ReportGroupings.Week, "Week"), (ReportGroupings.Month, "Month") };
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/reports.css")">
+}
+@section Actions {
+    @if (report is not null)
+    {
+        <a asp-action="Export" asp-all-route-data="Model.ExportRoute" class="btn btn-outline-primary" data-export="sales">
+            <i class="bi bi-download" aria-hidden="true"></i> Export CSV
+        </a>
+    }
+}
+
+<partial name="_ReportTabs" />
+
+<div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+<form method="get" asp-action="Index" class="filter-bar">
+    <partial name="_RangeFields" model="Model.Range" />
+    <div>
+        <label class="form-label" for="report-group">Group by</label>
+        <select id="report-group" name="group" class="form-select">
+            @foreach (var (value, label) in groups)
+            {
+                <option value="@value" selected="@(Model.Group == value)">@label</option>
+            }
+        </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Show report</button>
+</form>
+<partial name="_Presets" model="Model.Range" />
+
+@if (report is not null)
+{
+    var totals = report.Totals;
+    var metrics = new (string Key, string Label, string Value)[]
+    {
+        ("orders", "Orders", totals.Orders.ToString()),
+        ("units", "Units sold", totals.Units.ToString()),
+        ("gross-sales", "Gross sales", AdminFormat.Money(totals.GrossSales)),
+        ("discounts", "Discounts", AdminFormat.Money(totals.Discounts)),
+        ("delivery-fees", "Delivery fees", AdminFormat.Money(totals.DeliveryFees)),
+        ("order-value", "Order value", AdminFormat.Money(totals.OrderValue)),
+        ("average-order-value", "Average order value", AdminFormat.Money(totals.AverageOrderValue)),
+        ("cash-collected", "Cash collected", AdminFormat.Money(totals.CashCollected)),
+        ("cancelled", "Cancelled orders", $"{totals.CancelledOrders} ({AdminFormat.Money(totals.CancelledValue)})")
+    };
+
+    <p class="text-muted" data-report-range="@ReportRoute.Iso(report.Range.From) @ReportRoute.Iso(report.Range.To)">
+        @report.Range.From.ToString("dd MMM yyyy") to @report.Range.To.ToString("dd MMM yyyy"),
+        @report.Range.Days day(s) in the store's time zone.
+    </p>
+
+    <div class="row g-3 mb-4">
+        @foreach (var metric in metrics)
+        {
+            <div class="col-6 col-lg-4">
+                <div class="metric-card" data-metric="@metric.Key">
+                    <div class="metric-label">@metric.Label</div>
+                    <div class="metric-value money">@metric.Value</div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (totals.Orders == 0 && totals.CancelledOrders == 0)
+    {
+        <div class="card mb-4">
+            <div class="empty-state" data-empty="sales">
+                <i class="bi bi-graph-up" aria-hidden="true"></i>
+                <strong>No orders in this range</strong>
+                Try a longer range or another preset.
+            </div>
+        </div>
+    }
+    else
+    {
+        var chart = Model.Chart!;
+        <div class="card mb-4" data-chart="order-value">
+            <div class="card-header">Order value per @report.GroupBy</div>
+            <div class="card-body">
+                <svg class="sales-chart" viewBox="@chart.ViewBox" role="img" aria-labelledby="sales-chart-title">
+                    <title id="sales-chart-title">@chart.Title</title>
+                    @foreach (var tick in chart.Ticks)
+                    {
+                        <g class="chart-tickline"><line class="chart-grid" x1="@chart.PlotLeft" x2="@chart.PlotRight" y1="@tick.Y" y2="@tick.Y"></line>
+                        <text class="chart-tick" x="@chart.TickX" y="@tick.Y" text-anchor="end" dominant-baseline="middle">@tick.Label</text></g>
+                    }
+                    <line class="chart-axis" x1="@chart.PlotLeft" x2="@chart.PlotRight" y1="@chart.AxisY" y2="@chart.AxisY"></line>
+                    @foreach (var bar in chart.Bars)
+                    {
+                        <g class="chart-period">
+                            <title>@bar.Tooltip</title>
+                            <rect class="chart-slot" x="@bar.SlotX" y="@chart.PlotTop" width="@bar.SlotWidth" height="@chart.PlotHeight"></rect>
+                            <rect class="chart-bar" x="@bar.X" y="@bar.Y" width="@bar.Width" height="@bar.Height" rx="2"></rect>
+                        </g>
+                        @if (bar.Label is not null)
+                        {
+                            <g class="chart-label-wrap"><text class="chart-label" x="@bar.LabelX" y="@chart.LabelY" text-anchor="middle">@bar.Label</text></g>
+                        }
+                    }
+                </svg>
+            </div>
+        </div>
+
+        <div class="card table-panel mb-4">
+            <div class="table-responsive">
+                <table class="table admin-table align-middle" data-table="periods">
+                    <thead>
+                    <tr>
+                        <th>Period</th>
+                        <th class="text-end">Orders</th>
+                        <th class="text-end">Units</th>
+                        <th class="text-end">Order value</th>
+                        <th class="text-end">Discounts</th>
+                        <th class="text-end">Delivery fees</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var period in report.Periods)
+                    {
+                        var figures = period.Figures;
+                        <tr data-period="@ReportRoute.Iso(period.Start)">
+                            <td>@period.Label</td>
+                            <td class="text-end" data-col="orders">@figures.Orders</td>
+                            <td class="text-end" data-col="units">@figures.Units</td>
+                            <td class="text-end money" data-col="order-value">@AdminFormat.Money(figures.OrderValue)</td>
+                            <td class="text-end money" data-col="discounts">@AdminFormat.Money(figures.Discounts)</td>
+                            <td class="text-end money" data-col="delivery-fees">@AdminFormat.Money(figures.DeliveryFees)</td>
+                        </tr>
+                    }
+                    </tbody>
+                    <tfoot>
+                    <tr class="fw-semibold" data-period="total">
+                        <td>Total</td>
+                        <td class="text-end" data-col="orders">@totals.Orders</td>
+                        <td class="text-end" data-col="units">@totals.Units</td>
+                        <td class="text-end money" data-col="order-value">@AdminFormat.Money(totals.OrderValue)</td>
+                        <td class="text-end money" data-col="discounts">@AdminFormat.Money(totals.Discounts)</td>
+                        <td class="text-end money" data-col="delivery-fees">@AdminFormat.Money(totals.DeliveryFees)</td>
+                    </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-header">How these figures are defined</div>
+        <div class="card-body">
+            <dl class="report-notes small mb-0" data-notes="sales">
+                <dt>Day</dt>
+                <dd>Orders are counted on the day they were placed, by the store's calendar (Cairo time), not UTC. Weeks run Monday to Sunday and a week or month at the edge of the range includes only the days inside it.</dd>
+                <dt>Orders</dt>
+                <dd>Orders placed in the period that are not cancelled. Cancelled orders are never part of the figures below; they are shown separately.</dd>
+                <dt>Units sold</dt>
+                <dd>The quantity on the lines of those orders.</dd>
+                <dt>Gross sales</dt>
+                <dd>The sum of the order subtotals (item prices times quantities), before discounts and delivery.</dd>
+                <dt>Discounts</dt>
+                <dd>The sum of the coupon discounts applied to those orders.</dd>
+                <dt>Delivery fees</dt>
+                <dd>The sum of the delivery fees charged on those orders.</dd>
+                <dt>Order value</dt>
+                <dd>The sum of the order totals: gross sales, minus discounts, plus delivery fees. This is what the dashboard calls total sales.</dd>
+                <dt>Average order value</dt>
+                <dd>Order value divided by the number of orders.</dd>
+                <dt>Cancelled orders</dt>
+                <dd>The number and total value of orders placed in the range that were cancelled.</dd>
+                <dt>Cash collected</dt>
+                <dd>The cash collected on delivery for orders placed in the range (payment state Collected), counted on the day the order was placed, not the day the cash arrived.</dd>
+            </dl>
+        </div>
+    </div>
+}

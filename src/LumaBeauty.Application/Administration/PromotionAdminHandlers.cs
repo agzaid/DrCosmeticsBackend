@@ -31,49 +31,15 @@ public sealed class CreateDiscountCommandHandler
     public async Task<Result<DiscountDto>> HandleAsync(
         DiscountWriteDto input, CancellationToken cancellationToken = default)
     {
-        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         var code = DiscountCode.NormalizeCode(input.Code);
+        var errors = DiscountTerms.Validate(input, _clock.UtcNow, requireFutureExpiry: true);
 
         if (code.Length == 0)
         {
             errors["code"] = new[] { "Code is required" };
         }
 
-        var type = (input.Type ?? string.Empty).Trim().ToLowerInvariant();
-        if (type is not ("percentage" or "fixed"))
-        {
-            errors["type"] = new[] { "Type must be 'percentage' or 'fixed'" };
-        }
-
-        if (input.Value <= 0)
-        {
-            errors["value"] = new[] { "Value must be greater than zero" };
-        }
-
-        if (type == "percentage" && input.Value > 100)
-        {
-            errors["value"] = new[] { "Percentage cannot exceed 100" };
-        }
-
-        if (input.MinOrderAmount < 0)
-        {
-            errors["minOrderAmount"] = new[] { "Minimum order amount cannot be negative" };
-        }
-
-        if (input.MaxDiscount is < 0)
-        {
-            errors["maxDiscount"] = new[] { "Maximum discount cannot be negative" };
-        }
-
-        if (input.UsageLimit < 0)
-        {
-            errors["usageLimit"] = new[] { "Usage limit cannot be negative" };
-        }
-
-        if (input.ExpiryDate <= _clock.UtcNow)
-        {
-            errors["expiryDate"] = new[] { "Expiry date must be in the future" };
-        }
+        var type = DiscountTerms.NormalizeType(input.Type);
 
         if (errors.Count > 0)
         {
@@ -118,6 +84,58 @@ public sealed class CreateDiscountCommandHandler
         discount.UsageLimit,
         discount.CurrentUsage,
         discount.IsActive);
+}
+
+/// <summary>The rules a coupon's terms must satisfy, shared by creating and editing one.</summary>
+internal static class DiscountTerms
+{
+    public static string NormalizeType(string? type) => (type ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <param name="requireFutureExpiry">
+    /// Creating a coupon, or leaving one active, needs an expiry in the future. An inactive coupon may keep an old one.
+    /// </param>
+    public static Dictionary<string, string[]> Validate(DiscountWriteDto input, DateTime nowUtc, bool requireFutureExpiry)
+    {
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        var type = NormalizeType(input.Type);
+
+        if (type is not ("percentage" or "fixed"))
+        {
+            errors["type"] = new[] { "Type must be 'percentage' or 'fixed'" };
+        }
+
+        if (input.Value <= 0)
+        {
+            errors["value"] = new[] { "Value must be greater than zero" };
+        }
+
+        if (type == "percentage" && input.Value > 100)
+        {
+            errors["value"] = new[] { "Percentage cannot exceed 100" };
+        }
+
+        if (input.MinOrderAmount < 0)
+        {
+            errors["minOrderAmount"] = new[] { "Minimum order amount cannot be negative" };
+        }
+
+        if (input.MaxDiscount is < 0)
+        {
+            errors["maxDiscount"] = new[] { "Maximum discount cannot be negative" };
+        }
+
+        if (input.UsageLimit < 0)
+        {
+            errors["usageLimit"] = new[] { "Usage limit cannot be negative" };
+        }
+
+        if (requireFutureExpiry && input.ExpiryDate <= nowUtc)
+        {
+            errors["expiryDate"] = new[] { "Expiry date must be in the future" };
+        }
+
+        return errors;
+    }
 }
 
 public sealed class ArchiveDiscountCommandHandler
@@ -169,11 +187,9 @@ public sealed class SaveBannersCommandHandler
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         for (var index = 0; index < input.Count; index++)
         {
-            var code = input[index].DiscountCode;
-            if (!string.IsNullOrWhiteSpace(code)
-                && !await _discounts.ExistsAsync(DiscountCode.NormalizeCode(code), cancellationToken))
+            if (await BannerRules.IsUnknownDiscountCodeAsync(_discounts, input[index].DiscountCode, cancellationToken))
             {
-                errors[$"banners[{index}].discountCode"] = new[] { "Discount code does not exist" };
+                errors[$"banners[{index}].discountCode"] = new[] { BannerRules.UnknownDiscountCodeMessage };
             }
         }
 
@@ -188,43 +204,22 @@ public sealed class SaveBannersCommandHandler
 
         foreach (var banner in input)
         {
-            var id = string.IsNullOrWhiteSpace(banner.Id) ? $"banner-{Guid.NewGuid():N}" : banner.Id.Trim();
+            var id = string.IsNullOrWhiteSpace(banner.Id) ? BannerRules.NewId() : banner.Id.Trim();
             kept.Add(id);
 
-            // Each banner needs its own LocalizedText instances before EF starts tracking it: the shared
-            // LocalizedText.Empty default cannot be used as the owned value of several properties at once.
-            var title = LocalizedText.Create(banner.Title.En, banner.Title.Ar);
-            var subtitle = LocalizedText.Create(banner.Subtitle.En, banner.Subtitle.Ar);
-            var badge = LocalizedText.Create(banner.Badge.En, banner.Badge.Ar);
-            var ctaText = LocalizedText.Create(banner.CtaText.En, banner.CtaText.Ar);
+            var isNew = !existing.TryGetValue(id, out var entity);
+            entity ??= new PromotionalBanner { Id = id };
 
-            if (!existing.TryGetValue(id, out var entity))
-            {
-                entity = new PromotionalBanner
-                {
-                    Id = id,
-                    Title = title,
-                    Subtitle = subtitle,
-                    Badge = badge,
-                    CtaText = ctaText
-                };
-                await _banners.AddAsync(entity, cancellationToken);
-            }
-            else
-            {
-                entity.Title = title;
-                entity.Subtitle = subtitle;
-                entity.Badge = badge;
-                entity.CtaText = ctaText;
-            }
-
-            entity.CtaCategory = string.IsNullOrWhiteSpace(banner.CtaCategory) ? null : banner.CtaCategory.Trim();
-            entity.ImageUrl = banner.ImageUrl ?? string.Empty;
-            entity.DiscountCode = string.IsNullOrWhiteSpace(banner.DiscountCode)
-                ? null
-                : DiscountCode.NormalizeCode(banner.DiscountCode);
+            BannerRules.ApplyContent(
+                entity, banner.Title, banner.Subtitle, banner.Badge, banner.CtaText,
+                banner.CtaCategory, banner.ImageUrl, banner.DiscountCode);
             entity.Active = banner.Active;
             entity.SortOrder = banner.Order;
+
+            if (isNew)
+            {
+                await _banners.AddAsync(entity, cancellationToken);
+            }
         }
 
         foreach (var pair in existing)
@@ -240,17 +235,7 @@ public sealed class SaveBannersCommandHandler
         var all = await _banners.GetAllAsync(cancellationToken);
         return Result<IReadOnlyList<BannerDto>>.Ok(all
             .OrderBy(banner => banner.SortOrder)
-            .Select(banner => new BannerDto(
-                banner.Id,
-                banner.Title.ToDto(),
-                banner.Subtitle.ToDto(),
-                banner.Badge.ToDto(),
-                banner.CtaText.ToDto(),
-                banner.CtaCategory,
-                banner.ImageUrl,
-                banner.DiscountCode,
-                banner.Active,
-                banner.SortOrder))
+            .Select(BannerRules.ToDto)
             .ToList());
     }
 }

@@ -232,4 +232,9 @@ public sealed class BannerRepository : IBannerRepository
 
     public async Task AddAsync(PromotionalBanner banner, CancellationToken cancellationToken = default) =>
         await _db.PromotionalBanners.AddAsync(banner, cancellationToken);
+
+    public Task<PromotionalBanner?> GetForUpdateAsync(string bannerId, CancellationToken cancellationToken = default) =>
+        _db.PromotionalBanners.FirstOrDefaultAsync(banner => banner.Id == bannerId, cancellationToken);
+
+    public void Remove(PromotionalBanner banner) => _db.PromotionalBanners.Remove(banner);
 }

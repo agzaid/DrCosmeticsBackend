@@ -1,0 +1,117 @@
+@inject AdminNavigation Navigation
+@inject IAntiforgery Antiforgery
+@{
+    var pageTitle = ViewData["Title"] as string;
+    var subtitle = ViewData["Subtitle"] as string;
+    var currentController = ViewContext.RouteData.Values["controller"] as string;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken">
+    <title>@(pageTitle is null ? "Luma Admin" : $"{pageTitle} - Luma Admin")</title>
+    <link rel="icon" type="image/svg+xml" href="@Url.AdminAsset("img/favicon.svg")">
+    <link rel="stylesheet" href="@Url.AdminAsset("vendor/bootstrap-5.3.8/css/bootstrap.min.css")">
+    <link rel="stylesheet" href="@Url.AdminAsset("vendor/bootstrap-icons-1.13.2/bootstrap-icons.min.css")">
+    <link rel="stylesheet" href="@Url.AdminAsset("css/admin.css")">
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+<div class="admin-shell">
+    <div class="admin-sidebar-wrap">
+        <aside id="adminSidebar" class="admin-sidebar offcanvas-lg offcanvas-start" tabindex="-1" aria-labelledby="adminSidebarLabel">
+            <div class="admin-brand">
+                <a id="adminSidebarLabel" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Luma <span>Admin</span></a>
+                <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#adminSidebar" aria-label="Close menu"></button>
+            </div>
+            <nav class="admin-nav" aria-label="Main">
+                @foreach (var group in Navigation.Groups)
+                {
+                    if (group.Heading is not null)
+                    {
+                        <div class="admin-nav-heading">@group.Heading</div>
+                    }
+                    <ul>
+                        @foreach (var item in group.Items)
+                        {
+                            var active = string.Equals(item.Controller, currentController, StringComparison.OrdinalIgnoreCase);
+                            <li>
+                                <a class="admin-nav-link @(active ? "active" : null)" asp-area="Admin" asp-controller="@item.Controller" asp-action="Index" aria-current="@(active ? "page" : null)">
+                                    <i class="bi bi-@item.Icon" aria-hidden="true"></i><span>@item.Title</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </nav>
+            <div class="admin-sidebar-footer">
+                <a href="/" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> View storefront</a>
+            </div>
+        </aside>
+    </div>
+
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <button class="btn btn-outline-primary d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminSidebar" aria-controls="adminSidebar" aria-label="Open menu">
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </button>
+            <div class="dropdown ms-auto">
+                <button class="btn btn-link admin-user dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-person-circle" aria-hidden="true"></i> @User.Identity?.Name
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                        <form asp-area="Admin" asp-controller="Account" asp-action="Logout" method="post">
+                            <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out</button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+        </header>
+
+        <main class="admin-content" id="content">
+            <partial name="_Flash" />
+
+            @if (pageTitle is not null)
+            {
+                <div class="page-header">
+                    <div>
+                        <h1 class="page-title">@pageTitle</h1>
+                        @if (!string.IsNullOrWhiteSpace(subtitle))
+                        {
+                            <p class="page-subtitle">@subtitle</p>
+                        }
+                    </div>
+                    <div class="page-actions">@await RenderSectionAsync("Actions", required: false)</div>
+                </div>
+            }
+
+            @RenderBody()
+        </main>
+    </div>
+</div>
+
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="confirmModalTitle">Please confirm</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" data-confirm-message></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" data-confirm-accept>Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="@Url.AdminAsset("vendor/bootstrap-5.3.8/js/bootstrap.bundle.min.js")"></script>
+<script src="@Url.AdminAsset("js/admin.js")"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,22 @@
+@* One image address. ViewData: Index (its position, used in the field name) and Error (a message for this row, or null). *@
+@model string?
+@{
+    var index = (string)ViewData["Index"]!;
+    var error = ViewData["Error"] as string;
+}
+<div data-image-row>
+    <div class="d-flex align-items-center gap-2">
+        <img class="thumb" data-image-thumb src="@Model" alt="" hidden="@string.IsNullOrWhiteSpace(Model)">
+        <input type="text" name="Images[@index]" value="@Model" class="form-control" placeholder="https://… or /media/…" maxlength="500" autocomplete="off" data-image-url aria-label="Image address">
+        <span class="badge-soft badge-soft-primary" data-image-cover hidden>Cover</span>
+        <div class="btn-group" role="group" aria-label="Arrange image">
+            <button type="button" class="btn btn-sm btn-outline-primary" data-image-up title="Move up" aria-label="Move image up"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-image-down title="Move down" aria-label="Move image down"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn-sm btn-outline-danger" data-image-remove title="Remove" aria-label="Remove image"><i class="bi bi-trash" aria-hidden="true"></i></button>
+        </div>
+    </div>
+    @if (error is not null)
+    {
+        <span class="field-validation-error" data-valmsg-for="Images[@index]">@error</span>
+    }
+</div>

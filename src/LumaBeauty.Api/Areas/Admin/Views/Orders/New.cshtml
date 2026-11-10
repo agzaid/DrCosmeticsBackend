@@ -1,0 +1,197 @@
+@* The new-order form. ViewData["Display"] (an OrderEntryDisplay) holds what is not a field of the form: the described lines, the figures, the chosen customer. *@
+@model OrderEntryForm
+@{
+    var display = (OrderEntryDisplay)ViewData["Display"]!;
+    var totals = display.Totals;
+    ViewData["Title"] = "New order";
+    ViewData["Subtitle"] = "Enter an order for a customer who phoned or came in. It is cash on delivery, like every order.";
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/orders.css")">
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/order-entry.css")">
+}
+@section Actions {
+    <a asp-action="Index" class="btn btn-outline-primary">Back to orders</a>
+}
+
+<form asp-action="Create" method="post" data-order-entry
+      data-variants-url="@Url.Action("FindVariants")"
+      data-customers-url="@Url.Action("FindCustomers")"
+      data-addresses-url="@Url.Action("CustomerAddresses")"
+      data-preview-url="@Url.Action("Preview")">
+    <input type="hidden" asp-for="SubmissionId">
+    <input type="hidden" name="CustomerId" value="@display.Customer?.Id" data-customer-id>
+
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+    <div class="row g-4">
+        <div class="col-xl-8">
+            <div class="card mb-4" data-items>
+                <div class="card-header">Items</div>
+                <div class="card-body">
+                    <label class="form-label" for="variantSearch">Add a product</label>
+                    <div class="position-relative">
+                        <input id="variantSearch" type="search" class="form-control" maxlength="100" autocomplete="off"
+                               placeholder="Search by product name, brand, shade or SKU" data-variant-search
+                               aria-describedby="variantSearchHelp">
+                        <div class="list-group entry-results" data-variant-results hidden></div>
+                    </div>
+                    <div id="variantSearchHelp" class="form-text">Type at least two letters. Only products on sale are listed.</div>
+                    <span asp-validation-for="Lines" class="d-block"></span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table admin-table align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th class="text-end">Price</th>
+                            <th>Quantity</th>
+                            <th class="text-end">Total</th>
+                            <th><span class="visually-hidden">Remove</span></th>
+                        </tr>
+                        </thead>
+                        <tbody data-lines>
+                        @for (var i = 0; i < display.Lines.Count; i++)
+                        {
+                            <partial name="_EntryLine" model="display.Lines[i]" view-data="@(new ViewDataDictionary(ViewData) { ["Index"] = i.ToString() })" />
+                        }
+                        </tbody>
+                        <tbody>
+                        <tr data-lines-empty hidden="@(display.Lines.Count > 0)">
+                            <td colspan="5" class="text-center text-muted py-4">No items yet. Search for a product above to add it.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <template data-line-template>
+                    <table>
+                        <tbody>
+                        <partial name="_EntryLine" model="new OrderEntryLineView(string.Empty, 1, null)" view-data="@(new ViewDataDictionary(ViewData) { ["Index"] = "99999" })" />
+                        </tbody>
+                    </table>
+                </template>
+            </div>
+
+            <div class="card mb-4" data-customer>
+                <div class="card-header">Customer and delivery</div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <div class="form-label">Customer account <span class="text-muted fw-normal">(optional)</span></div>
+                        <div data-customer-chip hidden="@(display.Customer is null)">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="badge-soft badge-soft-primary" data-customer-name>@(display.Customer is null ? null : $"{display.Customer.FullName} ({display.Customer.Email})")</span>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-customer-clear>Remove</button>
+                            </div>
+                        </div>
+                        <div class="position-relative" data-customer-finder hidden="@(display.Customer is not null)">
+                            <input id="customerSearch" type="search" class="form-control" maxlength="100" autocomplete="off"
+                                   placeholder="Find a registered customer by name, e-mail or mobile" data-customer-search
+                                   aria-describedby="customerHelp">
+                            <div class="list-group entry-results" data-customer-results hidden></div>
+                        </div>
+                        <div class="form-text text-danger" data-customer-note hidden>The customer's saved addresses could not be loaded. Type the delivery details instead.</div>
+                        <div id="customerHelp" class="form-text">Attach the order to a registered customer so it shows in their order history. Leave empty for someone without an account.</div>
+                        <span asp-validation-for="CustomerId" class="d-block"></span>
+                    </div>
+
+                    <div class="mb-3" data-saved-addresses hidden>
+                        <label class="form-label" for="savedAddress">Saved address</label>
+                        <select id="savedAddress" class="form-select" data-address-select></select>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="FullName" class="form-label required">Recipient name</label>
+                            <input asp-for="FullName" class="form-control" maxlength="200" autocomplete="off" required>
+                            <span asp-validation-for="FullName"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="MobileNumber" class="form-label required">Mobile number</label>
+                            <input asp-for="MobileNumber" class="form-control mono" type="tel" inputmode="tel" maxlength="32" placeholder="01012345678" autocomplete="off" required>
+                            <span asp-validation-for="MobileNumber"></span>
+                            <div class="form-text">An 11-digit Egyptian mobile number.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Governorate" class="form-label required">Governorate</label>
+                            <select asp-for="Governorate" class="form-select" required>
+                                <option value="">Choose a governorate</option>
+                                @foreach (var governorate in display.Governorates)
+                                {
+                                    <option value="@governorate">@governorate</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Governorate"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="City" class="form-label required">City or district</label>
+                            <input asp-for="City" class="form-control" maxlength="120" autocomplete="off" required>
+                            <span asp-validation-for="City"></span>
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="StreetAddress" class="form-label required">Street address</label>
+                            <input asp-for="StreetAddress" class="form-control" maxlength="400" autocomplete="off" required>
+                            <span asp-validation-for="StreetAddress"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="BuildingApt" class="form-label">Building and apartment</label>
+                            <input asp-for="BuildingApt" class="form-control" maxlength="200" autocomplete="off">
+                            <span asp-validation-for="BuildingApt"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="DeliveryNotes" class="form-label">Delivery notes</label>
+                            <input asp-for="DeliveryNotes" class="form-control" maxlength="500" autocomplete="off">
+                            <span asp-validation-for="DeliveryNotes"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="card mb-4 entry-summary" data-summary>
+                <div class="card-header">Summary</div>
+                <div class="card-body">
+                    <label asp-for="DiscountCode" class="form-label">Coupon code</label>
+                    <input asp-for="DiscountCode" class="form-control mono text-uppercase" maxlength="64" autocomplete="off" data-coupon>
+                    <span asp-validation-for="DiscountCode"></span>
+
+                    <div class="form-check mt-3">
+                        <input asp-for="WaiveDeliveryFee" class="form-check-input" data-waive>
+                        <label asp-for="WaiveDeliveryFee" class="form-check-label">Waive the delivery fee</label>
+                    </div>
+
+                    <dl class="order-totals mt-4 mb-3" data-totals>
+                        <dt>Subtotal</dt>
+                        <dd class="money" data-total="subtotal">@(totals?.Subtotal ?? "-")</dd>
+                        <dt data-total-row="discount" hidden="@(totals?.Discount is null)">Discount <span class="mono" data-total="code">@totals?.DiscountCode</span></dt>
+                        <dd class="money" data-total-row="discount" data-total="discount" hidden="@(totals?.Discount is null)">@totals?.Discount</dd>
+                        <dt>Delivery fee</dt>
+                        <dd class="money" data-total="delivery">@(totals?.Delivery ?? "-")</dd>
+                        <dt>Total</dt>
+                        <dd class="money fw-bold" data-total="total">@(totals?.Total ?? "-")</dd>
+                    </dl>
+
+                    <div class="vstack gap-2 mb-3" data-issues aria-live="polite">
+                        @foreach (var issue in totals?.Issues ?? Array.Empty<string>())
+                        {
+                            <div class="alert alert-warning py-2 mb-0 small">@issue</div>
+                        }
+                    </div>
+
+                    <label asp-for="Note" class="form-label">Note <span class="text-muted fw-normal">(optional)</span></label>
+                    <textarea asp-for="Note" class="form-control" rows="2" maxlength="400"></textarea>
+                    <span asp-validation-for="Note"></span>
+                    <div class="form-text">Added to the order's status history, which the customer can see.</div>
+
+                    <button type="submit" class="btn btn-primary w-100 mt-3" data-place
+                            data-confirm="Place this order? Its items are taken out of stock straight away."
+                            data-confirm-ok="Place order">Place order</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="@Url.AdminAsset("js/pages/order-entry.js")"></script>
+}

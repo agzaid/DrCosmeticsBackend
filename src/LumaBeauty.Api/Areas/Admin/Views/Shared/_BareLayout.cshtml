@@ -1,0 +1,26 @@
+@* The frame for pages that stand alone: sign-in, access denied, errors. No menu, so it works for anyone. *@
+@{
+    var pageTitle = ViewData["Title"] as string;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>@(pageTitle is null ? "Luma Admin" : $"{pageTitle} - Luma Admin")</title>
+    <link rel="icon" type="image/svg+xml" href="@Url.AdminAsset("img/favicon.svg")">
+    <link rel="stylesheet" href="@Url.AdminAsset("vendor/bootstrap-5.3.8/css/bootstrap.min.css")">
+    <link rel="stylesheet" href="@Url.AdminAsset("vendor/bootstrap-icons-1.13.2/bootstrap-icons.min.css")">
+    <link rel="stylesheet" href="@Url.AdminAsset("css/admin.css")">
+</head>
+<body class="admin-bare">
+<main class="admin-bare-card">
+    <div class="admin-bare-brand">Luma <span>Admin</span></div>
+    <partial name="_Flash" />
+    @RenderBody()
+</main>
+<script src="@Url.AdminAsset("vendor/bootstrap-5.3.8/js/bootstrap.bundle.min.js")"></script>
+<script src="@Url.AdminAsset("js/admin.js")"></script>
+</body>
+</html>

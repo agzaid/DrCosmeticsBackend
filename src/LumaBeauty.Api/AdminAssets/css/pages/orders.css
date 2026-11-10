@@ -1,0 +1,63 @@
+/* Order pages: details (totals, status timeline) and the printable slip. */
+
+.order-totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 1.5rem;
+  max-width: 22rem;
+  margin-left: auto;
+}
+.order-totals dt { font-weight: 500; color: var(--luma-muted); }
+.order-totals dd { margin: 0; text-align: end; }
+.order-totals dt:last-of-type { color: var(--luma-ink); font-weight: 700; }
+
+.order-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 1.1rem;
+  border-left: 2px solid var(--luma-border);
+}
+.order-timeline li { position: relative; padding: 0 0 1rem 0.75rem; }
+.order-timeline li:last-child { padding-bottom: 0; }
+.order-timeline li::before {
+  content: "";
+  position: absolute;
+  left: -1.55rem;
+  top: 0.35rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--luma-accent);
+  border: 2px solid #fff;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  vertical-align: middle;
+  border-radius: 50%;
+  border: 1px solid var(--luma-border);
+}
+
+/* The slip: plain black on white, one column, no administration chrome. */
+.slip-page { background: #fff; color: #000; padding: 1.5rem; }
+.slip { max-width: 52rem; margin: 0 auto; }
+.slip-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; border-bottom: 2px solid #000; padding-bottom: 0.75rem; margin-bottom: 1rem; }
+.slip-brand { font-family: Georgia, "Times New Roman", serif; font-size: 1.5rem; font-weight: 700; }
+.slip-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.slip-table th, .slip-table td { padding: 0.4rem 0.5rem; border-bottom: 1px solid #bbb; text-align: start; vertical-align: top; }
+.slip-table th { border-bottom: 2px solid #000; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.slip-table .num { text-align: end; white-space: nowrap; }
+.slip-box { border: 1px solid #000; padding: 0.6rem 0.8rem; min-height: 5rem; }
+.slip-check { display: inline-block; width: 0.9rem; height: 0.9rem; border: 1px solid #000; vertical-align: middle; }
+.slip-totals { margin-left: auto; max-width: 18rem; }
+.slip-totals div { display: flex; justify-content: space-between; padding: 0.15rem 0; }
+.slip-totals .grand { border-top: 2px solid #000; font-weight: 700; margin-top: 0.25rem; padding-top: 0.3rem; }
+
+@media print {
+  .slip-page { padding: 0; }
+  .no-print { display: none !important; }
+  .slip-table tr { break-inside: avoid; }
+}
+.slip-table th:first-child { width: 2rem; }

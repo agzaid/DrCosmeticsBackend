@@ -1,0 +1,122 @@
+@model CouponsPage
+@{
+    ViewData["Title"] = "Reports";
+    ViewData["Subtitle"] = "How often each coupon was redeemed in the range, and what it cost.";
+    var report = Model.Report;
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/reports.css")">
+}
+@section Actions {
+    @if (report is not null)
+    {
+        <a asp-action="Export" asp-all-route-data="Model.ExportRoute" class="btn btn-outline-primary" data-export="coupons">
+            <i class="bi bi-download" aria-hidden="true"></i> Export CSV
+        </a>
+    }
+}
+
+<partial name="_ReportTabs" />
+
+<div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+<form method="get" asp-action="Coupons" class="filter-bar">
+    <partial name="_RangeFields" model="Model.Range" />
+    <button type="submit" class="btn btn-primary">Show report</button>
+</form>
+<partial name="_Presets" model="Model.Range" />
+
+@if (report is not null)
+{
+    <p class="text-muted" data-report-range="@ReportRoute.Iso(report.Range.From) @ReportRoute.Iso(report.Range.To)">
+        @report.Range.From.ToString("dd MMM yyyy") to @report.Range.To.ToString("dd MMM yyyy"), @report.Range.Days day(s).
+        <span data-totals="coupons">@report.Redemptions redemption(s), @AdminFormat.Money(report.DiscountGiven) of discount given.</span>
+    </p>
+
+    @if (report.Rows.Count == 0)
+    {
+        <div class="card">
+            <div class="empty-state" data-empty="coupons">
+                <i class="bi bi-ticket-perforated" aria-hidden="true"></i>
+                <strong>No coupon was used in this range</strong>
+                Try a longer range.
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card table-panel mb-4">
+            <div class="table-responsive">
+                <table class="table admin-table align-middle" data-table="coupons">
+                    <thead>
+                    <tr>
+                        <th>Coupon</th>
+                        <th class="text-end">Redemptions</th>
+                        <th class="text-end">Discount given</th>
+                        <th class="text-end">Average order value</th>
+                        <th>Used so far</th>
+                        <th>Status</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var row in report.Rows)
+                    {
+                        var (label, badge) = row.State switch
+                        {
+                            ReportCouponState.Live => ("Live", "badge-soft-success"),
+                            ReportCouponState.SwitchedOff => ("Switched off", "badge-soft-secondary"),
+                            ReportCouponState.Expired => ("Expired", "badge-soft-danger"),
+                            _ => ("Used up", "badge-soft-warning")
+                        };
+                        var link = Url.Action("Edit", "Coupons", new { id = row.Code });
+                        <tr data-coupon="@row.Code" data-state="@row.State">
+                            <td class="mono fw-semibold">
+                                @if (link is not null)
+                                {
+                                    <a href="@link">@row.Code</a>
+                                }
+                                else
+                                {
+                                    @row.Code
+                                }
+                                <div class="small text-muted fw-normal">
+                                    @(row.Type == "percentage" ? $"{row.Value:0.##}% off" : $"{AdminFormat.Money(row.Value)} off")
+                                </div>
+                            </td>
+                            <td class="text-end" data-col="redemptions">
+                                @row.Redemptions
+                                @if (row.CancelledRedemptions > 0)
+                                {
+                                    <div class="small text-muted" data-col="cancelled">@row.CancelledRedemptions on cancelled orders</div>
+                                }
+                            </td>
+                            <td class="text-end money" data-col="discount">@AdminFormat.Money(row.DiscountGiven)</td>
+                            <td class="text-end money" data-col="average-order-value">@AdminFormat.Money(row.AverageOrderValue)</td>
+                            <td>@row.CurrentUsage / @(row.UsageLimit == 0 ? "unlimited" : row.UsageLimit.ToString())</td>
+                            <td><span class="badge-soft @badge">@label</span> <span class="small text-muted">until @AdminFormat.Date(row.ExpiryDate)</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-header">How these figures are defined</div>
+        <div class="card-body">
+            <dl class="report-notes small mb-0" data-notes="coupons">
+                <dt>Coupons listed</dt>
+                <dd>Coupons redeemed at least once in the range, most redeemed first. A redemption is dated when the order was placed.</dd>
+                <dt>Redemptions</dt>
+                <dd>Every use of the coupon in the range. A use stays on record, and counts against the coupon's limit, even if the order was cancelled later; those are noted under the count.</dd>
+                <dt>Discount given</dt>
+                <dd>The discount the coupon took off orders that are not cancelled.</dd>
+                <dt>Average order value</dt>
+                <dd>The average total (with delivery, after the discount) of the orders that used the coupon and are not cancelled.</dd>
+                <dt>Used so far, status</dt>
+                <dd>The coupon's use over all time and its state right now, not as it was in the range.</dd>
+            </dl>
+        </div>
+    </div>
+}

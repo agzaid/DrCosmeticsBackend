@@ -1,3 +1,6 @@
+using LumaBeauty.Application.Administration;
+using LumaBeauty.Application.Auth;
+using LumaBeauty.Application.Common;
 using LumaBeauty.Infrastructure.Storage;
 using LumaBeauty.Infrastructure.Persistence;
 using LumaBeauty.Infrastructure.Seed;
@@ -29,6 +32,14 @@ public sealed class LumaBeautyApiFixture : WebApplicationFactory<Program>, IAsyn
 
     /// <summary>Everything the application logged, for credential-hygiene assertions.</summary>
     public CapturedLogs Logs { get; } = new();
+
+    /// <summary>The price scraper's network, scripted: no test ever fetches a page of another shop.</summary>
+    public FakePriceFetcher PriceFetcher { get; } = new();
+
+    /// <summary>Outgoing mail, captured: a test reads its reset link from here instead of from an inbox.</summary>
+    public FakeEmailSender Emails { get; } = new();
+
+    public const string ResetLinkBase = "https://shop.example.test";
 
     public string ApplicationConnectionString => TestDatabase.ConnectionStringFor(DatabaseName);
 
@@ -87,6 +98,17 @@ public sealed class LumaBeautyApiFixture : WebApplicationFactory<Program>, IAsyn
             services.AddSingleton(new ImageStorageOptions(UploadRoot));
 
             services.AddSingleton(RuntimeGrant);
+
+            // The price scraper never reaches the network from a test: its pages are scripted (FakePriceFetcher).
+            services.RemoveAll<IPriceFetcher>();
+            services.AddSingleton<IPriceFetcher>(PriceFetcher);
+
+            // Mail never leaves a test either. The link base is fixed so a test can tell which address a link points to.
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Emails);
+            services.RemoveAll<PasswordResetSettings>();
+            services.AddSingleton(new PasswordResetSettings(ResetLinkBase, TokenLifetimeMinutes: 60));
+
             services.AddSingleton(provider => new FaultCommandInterceptor(
                 Faults, provider.GetRequiredService<IHttpContextAccessor>()));
             services.AddSingleton(provider => new FaultTransactionInterceptor(

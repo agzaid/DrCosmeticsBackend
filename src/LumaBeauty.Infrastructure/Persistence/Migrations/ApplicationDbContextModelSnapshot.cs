@@ -345,6 +345,111 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                     b.ToTable("GuestSessions", (string)null);
                 });
 
+            modelBuilder.Entity("LumaBeauty.Domain.Competitors.CompetitorLink", b =>
+                {
+                    b.Property<string>("VariantId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LastCheckedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<long?>("LastPriceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.HasKey("VariantId");
+
+                    b.HasIndex("LastPriceId");
+
+                    b.ToTable("CompetitorLinks", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CompetitorLinks_Url", "LEN([Url]) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("LumaBeauty.Domain.Competitors.CompetitorPrice", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("AppliedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AppliedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal?>("AppliedPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<string>("Engine")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("PageTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("ReadAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Strategy")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("VariantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VariantId", "ReadAtUtc");
+
+                    b.ToTable("CompetitorPrices", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CompetitorPrices_Applied", "([AppliedPrice] IS NULL AND [AppliedAtUtc] IS NULL AND [AppliedBy] IS NULL) OR ([AppliedPrice] > 0 AND [AppliedAtUtc] IS NOT NULL AND [AppliedBy] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_CompetitorPrices_Currency", "[Currency] IS NULL OR LEN([Currency]) = 3");
+
+                            t.HasCheckConstraint("CK_CompetitorPrices_Price", "[Price] > 0");
+                        });
+                });
+
             modelBuilder.Entity("LumaBeauty.Domain.Customers.CustomerAddress", b =>
                 {
                     b.Property<string>("Id")
@@ -599,7 +704,7 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Orders_DiscountWithinSubtotal", "[DiscountAmount] <= [Subtotal]");
 
-                            t.HasCheckConstraint("CK_Orders_Origin", "[Origin] IN ('Customer','Guest','LegacyImport')");
+                            t.HasCheckConstraint("CK_Orders_Origin", "[Origin] IN ('Customer','Guest','LegacyImport','Admin')");
 
                             t.HasCheckConstraint("CK_Orders_PaymentCollection", "([PaymentStatus] = 'Collected' AND [PaymentCollectedAmount] IS NOT NULL AND [PaymentCollectedAtUtc] IS NOT NULL AND [PaymentCollectedBy] IS NOT NULL AND [PaymentCollectedAmount] = [Total]) OR ([PaymentStatus] = 'Unpaid' AND [PaymentCollectedAmount] IS NULL AND [PaymentCollectedAtUtc] IS NULL AND [PaymentCollectedBy] IS NULL)");
 
@@ -1300,6 +1405,31 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                     b.Navigation("Product");
 
                     b.Navigation("ShadeName");
+                });
+
+            modelBuilder.Entity("LumaBeauty.Domain.Competitors.CompetitorLink", b =>
+                {
+                    b.HasOne("LumaBeauty.Domain.Competitors.CompetitorPrice", "LastPrice")
+                        .WithMany()
+                        .HasForeignKey("LastPriceId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("LumaBeauty.Domain.Catalog.ProductVariant", null)
+                        .WithOne()
+                        .HasForeignKey("LumaBeauty.Domain.Competitors.CompetitorLink", "VariantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LastPrice");
+                });
+
+            modelBuilder.Entity("LumaBeauty.Domain.Competitors.CompetitorPrice", b =>
+                {
+                    b.HasOne("LumaBeauty.Domain.Catalog.ProductVariant", null)
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LumaBeauty.Domain.Customers.WishlistItem", b =>

@@ -18,7 +18,7 @@ backend/
     LumaBeauty.Domain           entities, value objects, invariants (no EF/AspNet/Identity)
     LumaBeauty.Application      use cases, DTOs, validation, ports, pricing rules
     LumaBeauty.Infrastructure   EF Core, SQL Server, Identity, repositories, read queries, storage, retention, import
-    LumaBeauty.Api              minimal-API endpoints, auth/CSRF, hosting hardening, health, composition
+    LumaBeauty.Api              minimal-API endpoints, the server-rendered administration area (/admin), auth/CSRF, hosting hardening, health, composition
   tools/
     LumaBeauty.LegacyData       import the prototype's db.json and independently reconcile SQL against it
   tests/
@@ -31,7 +31,7 @@ backend/
     grant-runtime-access.sql    web application identity: read/write rows and take order numbers, no DDL
     verify-runtime-permissions.sql  proves both of the above
   scripts/
-    Build-Release.ps1           frontend + backend gates, publish, package, manifest, zip + sha256
+    Build-Release.ps1           frontend + backend gates, publish, package, manifest, zip + sha256 (-FrontendRoot: the storefront checkout, default ../FrontEnd)
     Update-SchemaScript.ps1     regenerate (or -Check) db/LumaBeauty.sql after a migration
     Rehearse-Release.ps1        stand a release package up as an isolated local staging copy, restart it, and
                                 prove a restore from backup (Up | Restart | RestoreRehearsal | Down)
@@ -103,12 +103,20 @@ Never commit credentials. Use user-secrets:
 dotnet user-secrets set "AdminSetup:Email" "admin@lumabeauty.com" --project backend/src/LumaBeauty.Api
 dotnet user-secrets set "AdminSetup:Password" "choose-a-strong-password" --project backend/src/LumaBeauty.Api
 dotnet user-secrets set "DemoSeed:CustomerPassword" "choose-another-password" --project backend/src/LumaBeauty.Api
+# optional: sending the password-reset email through Gmail
+dotnet user-secrets set "Email:Smtp:UserName" "<gmail address>" --project backend/src/LumaBeauty.Api
+dotnet user-secrets set "Email:Smtp:Password" "<16-character app password>" --project backend/src/LumaBeauty.Api
 ```
 
 - `AdminSetup:*` creates the first administrator at startup, in Development only. Elsewhere use
   `dotnet LumaBeauty.Api.dll --setup-admin` (`DEPLOYMENT.md`).
 - `DemoSeed:CustomerPassword` creates the demo customer `sarah@example.com`, only when `DemoSeed:Enabled` is true
   (Development). A non-Development host refuses to start with it enabled.
+- `Email:Smtp:UserName` and `Email:Smtp:Password` (a Gmail address and its 16-character App Password; Google
+  account, 2-Step Verification, <https://myaccount.google.com/apppasswords>) are optional. Password reset by email works
+  only once they are set; without them the reset request answers 503 `EmailUnavailable`. The link base
+  `PasswordReset:LinkBaseUrl` is `http://localhost:5173` in `appsettings.Development.json`. `DEPLOYMENT.md` section 6
+  lists every email setting.
 - `Quotes:SigningKey` (HMAC key for checkout quote tokens, at least 32 characters) is required outside
   Development; in Development a random key is generated at startup.
 
@@ -136,6 +144,56 @@ cookies remain first-party. Calling the HTTPS API straight from the HTTP page do
   plain `dotnet run` never opens a browser, so browse to <https://localhost:7108/swagger>.
 - To point the storefront at another API address, change `VITE_API_URL` in `FrontEnd/.env.development` (or set it in
   the shell for one run) and start the API on that address.
+
+### Administration pages (`/admin`)
+
+Day-to-day shop administration is a server-rendered MVC area in this project (`src/LumaBeauty.Api/Areas/Admin`),
+served by the same host as the API. Sign in at <https://localhost:7108/admin> (or `/admin` on the Vite address, which
+proxies it) with an administrator account; the storefront's `luma_auth` cookie is the session for both, so signing in
+on either signs in on the other. A customer account is not let in. The first administrator is created in
+Development by `AdminSetup:*` (section 4) and elsewhere by `dotnet LumaBeauty.Api.dll --setup-admin` (`DEPLOYMENT.md`).
+
+| Menu | What it does |
+|---|---|
+| Dashboard | the shop's figures (the API's own `GET /admin/metrics`), recent orders, low stock |
+| Catalog | products with variants, shades and images; brands; categories; stock levels, adjustments and the ledger; **price scraper** (another shop's price for each variant, and applying it) |
+| Marketing | coupons (usage, redemptions); homepage banners (order, switch on/off) |
+| Sales | orders (status, cancel, cash on delivery, printable slip, **new order for a customer**); customers (profile, addresses, orders, block/unblock) |
+| Insights | sales, product, coupon and stock reports with CSV export |
+
+How it is built (the reasons are `DECISIONS.md` section 18):
+
+- Controllers call Application handlers only; `AdminAreaRulesTests` fails the build of anything that reaches into
+  Infrastructure, EF or Identity, that has an action without an HTTP verb, that changes data on a GET, that links to a
+  page that does not exist, or that puts script inline in a view (the Content-Security-Policy would block it).
+- Every unsafe request needs the antiforgery token. Pages post forms; the few scripts (`AdminAssets/js/pages`) send JSON
+  with `X-XSRF-TOKEN`. Nothing a page posts is trusted as a price or a total.
+- Static files live in `AdminAssets/` (not `wwwroot`) and are served at `/admin-assets`; Bootstrap and Bootstrap Icons
+  are vendored with their licences. The folder is published with the application.
+- The pages are in English; product, brand and category text keeps its English and Arabic fields.
+- Adding a module: derive from `AdminControllerBase`, mark it `[AdminNav("Title", "bootstrap-icon", order, Group = "…")]`,
+  give it a `GET Index`, add Application handlers for what it reads and changes, and follow `CouponsController` (the
+  reference module). The sidebar finds it by itself.
+
+### Price scraper (`/admin/scraper`, Catalog → Price scraper)
+
+Compares each variant with the same item at another shop. Paste the address of that shop's product page, press
+*Check price*, and the list shows its price beside ours and the gap; *Apply* sets our price to it, less the reduction typed
+beside the button. *Check all linked pages* reads every linked page in turn (one request per page, with a pause and a Stop
+button); *Apply all recent prices* applies every price that is in EGP, was read in the last 7 days and would move ours by at
+most half, and lists what it left alone. Nothing changes a price by itself: reading and applying are separate actions, and
+an applied price is recorded on the reading it came from (who, when, to what). Each variant keeps its readings (*History*).
+
+- A page is read by a plain request first and, when that finds no price, by a real Chrome or Edge, which has to be installed
+  on the host (`Scraper:Browser:ExecutablePath` names one; with none installed only the plain request is used). The browser
+  is there for shops that answer an automated plain request with an empty page or only show a price to a real browser
+  (Carrefour Egypt answered a test probe that way); on the shops tried, both engines read the same price.
+- The host needs outbound HTTPS. Only public web addresses on ports 80 and 443 are fetched, never the server's own network
+  (`DECISIONS.md` D-ADMIN-16).
+- A shop that hides its prices from automated visitors (Jumia's Cloudflare check, for one) ends as "No price was found on
+  that page" or "The shop refused the check"; no price is guessed. A price shown only to signed-in visitors, or for a chosen
+  delivery area, is not found either.
+- Settings are the `Scraper` section (`DEPLOYMENT.md` section 6).
 
 ## 6. Tests
 
@@ -190,6 +248,11 @@ API locks the DLLs the tests rebuild.
 - Errors: RFC 9457 problem details with `errorCode`, `traceId`, `errors` (field map) and `context`.
 - Money: `decimal(18,2)`, EGP, `MidpointRounding.AwayFromZero`; delivery is 50 EGP below a 600 EGP
   pre-discount subtotal; no tax exists in this product.
+- Password recovery: `POST /api/v1/auth/forgot-password` and `POST /api/v1/auth/reset-password`. The reset link is
+  emailed (Gmail SMTP) and carries the token in the URL fragment (`/#reset-password?email=…&token=…`); an unknown,
+  blocked, expired or used token gets one 400 `InvalidResetToken`, and the request answers 204 whether or not the
+  account exists. A successful reset ends every session of the account. Without the email settings the request
+  answers 503 `EmailUnavailable` (`DECISIONS.md` D-AUTH-5).
 
 ## 8. Prototype data
 
@@ -208,5 +271,7 @@ dotnet run --project backend/tools/LumaBeauty.LegacyData -- reconcile --source d
 
 Phases 0–8 are implemented: catalog, accounts, checkout, order lifecycle (cancellation with exactly-once restock),
 admin order management, COD collection, metrics, the failure and concurrency suite, the browser suite in both
-languages, retirement of the Express prototype, and release packaging. Not built: online payment, tax, e-mail,
-password recovery, customer profile editing, category/brand management screens (`DECISIONS.md` section 17).
+languages, retirement of the Express prototype, and release packaging. On top of that the server-rendered
+administration area is built (catalog, stock, marketing, orders including orders entered by an administrator,
+customers, reports, price comparison with other shops). Not built: online payment, tax, e-mail receipts,
+customer profile editing, supplier/purchasing screens, spreadsheet product import (`DECISIONS.md` sections 17 and 18).

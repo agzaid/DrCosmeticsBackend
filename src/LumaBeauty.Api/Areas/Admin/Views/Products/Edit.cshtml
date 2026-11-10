@@ -1,0 +1,30 @@
+@model ProductEditorModel
+@{
+    var product = Model.Existing!;
+    ViewData["Title"] = $"Edit {product.Name.En}";
+    ViewData["Editor"] = Model;
+}
+@section Actions {
+    <a asp-action="Index" class="btn btn-outline-primary">Back to products</a>
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/products.css")">
+}
+
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3 text-muted small" data-product-facts>
+    <span>Id <span class="mono">@product.Id</span></span>
+    <span>Added @AdminFormat.Date(product.CreatedAt)</span>
+    <span>Rating @product.Rating.ToString("0.0") (@product.ReviewsCount reviews, kept as stored)</span>
+    @if (product.Status == "archived")
+    {
+        <span class="badge-soft badge-soft-secondary">Archived</span>
+    }
+</div>
+
+<form asp-action="Edit" asp-route-id="@product.Id" method="post" enctype="multipart/form-data" novalidate data-product-form>
+    <partial name="_Form" model="Model.Form" />
+</form>
+
+@section Scripts {
+    <script src="@Url.AdminAsset("js/pages/products.js")"></script>
+}

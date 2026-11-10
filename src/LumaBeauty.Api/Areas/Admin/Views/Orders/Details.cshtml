@@ -1,0 +1,278 @@
+@model OrderDetailsModel
+@{
+    var order = Model.Order;
+    var address = order.ShippingAddress;
+    var open = order.Status is "Pending" or "Confirmed";
+    var customerUrl = order.CustomerId is null ? null : Url.Action("Details", "Customers", new { id = order.CustomerId });
+    ViewData["Title"] = $"Order {order.OrderNumber}";
+    ViewData["Subtitle"] = $"Placed {AdminFormat.Time(order.CreatedAt)}";
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/orders.css")">
+}
+@section Actions {
+    <a asp-action="Index" class="btn btn-outline-primary">Back to orders</a>
+    <a asp-action="Print" asp-route-id="@order.Id" class="btn btn-outline-primary" target="_blank" rel="noopener">
+        <i class="bi bi-printer" aria-hidden="true"></i> Print slip
+    </a>
+}
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3" data-order-header="@order.OrderNumber">
+    <span class="badge-soft @OrderPills.StatusClass(order.Status)" data-pill="status">@order.Status</span>
+    <span class="badge-soft @OrderPills.PaymentClass(order.PaymentStatus)" data-pill="payment">@OrderPills.PaymentLabel(order.PaymentStatus)</span>
+    <span class="text-muted small">Cash on delivery</span>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header">Items</div>
+            <div class="table-responsive">
+                <table class="table admin-table align-middle" data-items>
+                    <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>SKU</th>
+                        <th class="text-end">Unit price</th>
+                        <th class="text-end">Qty</th>
+                        <th class="text-end">Line total</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var item in order.Items)
+                    {
+                        var productUrl = Url.Action("Edit", "Products", new { id = item.ProductId });
+                        var soldOut = open && Model.View.CurrentStock.TryGetValue(item.VariantId, out var stockNow) && stockNow <= 0;
+                        <tr data-sku="@item.VariantSku">
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    @if (!string.IsNullOrWhiteSpace(item.Image))
+                                    {
+                                        <img class="thumb" src="@item.Image" alt="" loading="lazy">
+                                    }
+                                    else
+                                    {
+                                        <span class="thumb d-inline-block" aria-hidden="true"></span>
+                                    }
+                                    <div class="min-w-0">
+                                        @if (productUrl is not null)
+                                        {
+                                            <a href="@productUrl" class="fw-semibold text-decoration-none">@item.ProductName.En</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="fw-semibold">@item.ProductName.En</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(item.ProductName.Ar))
+                                        {
+                                            <div class="small text-muted" dir="rtl" lang="ar">@item.ProductName.Ar</div>
+                                        }
+                                        <div class="small text-muted">
+                                            @item.Brand
+                                            @if (item.ShadeName is not null)
+                                            {
+                                                <span>&middot; @(string.IsNullOrWhiteSpace(item.ShadeName.En) ? item.ShadeName.Ar : item.ShadeName.En)</span>
+                                                @if (!string.IsNullOrWhiteSpace(item.ShadeHex))
+                                                {
+                                                    <span class="swatch" data-hex="@item.ShadeHex" title="@item.ShadeHex"></span>
+                                                }
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(item.Size))
+                                            {
+                                                <span>&middot; @item.Size</span>
+                                            }
+                                        </div>
+                                        @if (soldOut)
+                                        {
+                                            <span class="badge-soft badge-soft-danger mt-1" data-out-of-stock>Out of stock now</span>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="mono">@item.VariantSku</td>
+                            <td class="text-end money">@AdminFormat.Money(item.UnitPrice)</td>
+                            <td class="text-end">@item.Quantity</td>
+                            <td class="text-end money">@AdminFormat.Money(item.UnitPrice * item.Quantity)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-body border-top">
+                <dl class="order-totals mb-0" data-totals>
+                    <dt>Subtotal</dt>
+                    <dd class="money" data-total="subtotal">@AdminFormat.Money(order.Subtotal)</dd>
+                    @if (order.DiscountAmount > 0 || !string.IsNullOrEmpty(order.DiscountCode))
+                    {
+                        <dt>Discount @if (!string.IsNullOrEmpty(order.DiscountCode)) { <span class="mono">(@order.DiscountCode)</span> }</dt>
+                        <dd class="money" data-total="discount">&minus;@AdminFormat.Money(order.DiscountAmount)</dd>
+                    }
+                    <dt>Delivery fee</dt>
+                    <dd class="money" data-total="delivery">@AdminFormat.Money(order.DeliveryFee)</dd>
+                    <dt class="fs-6">Total</dt>
+                    <dd class="money fs-6 fw-bold" data-total="total">@AdminFormat.Money(order.Total)</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Status history</div>
+            <div class="card-body">
+                @if (order.StatusHistory.Count == 0)
+                {
+                    <div class="text-muted small">No history recorded.</div>
+                }
+                else
+                {
+                    <ol class="order-timeline" data-history>
+                        @foreach (var entry in order.StatusHistory)
+                        {
+                            <li data-history-status="@entry.Status">
+                                <div>
+                                    <span class="badge-soft @OrderPills.StatusClass(entry.Status)">@entry.Status</span>
+                                    <span class="text-muted small ms-2">@AdminFormat.Time(entry.ChangedAt)</span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(entry.Note))
+                                {
+                                    <div class="small mt-1">@entry.Note</div>
+                                }
+                            </li>
+                        }
+                    </ol>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">Customer</div>
+            <div class="card-body">
+                <div class="fw-semibold">
+                    @if (customerUrl is not null)
+                    {
+                        <a href="@customerUrl" class="text-decoration-none">@address.FullName</a>
+                    }
+                    else
+                    {
+                        @address.FullName
+                    }
+                </div>
+                @if (!string.IsNullOrWhiteSpace(order.CustomerEmail))
+                {
+                    <div class="small">
+                        @if (AdminFormat.IsPlainEmail(order.CustomerEmail))
+                        {
+                            <a href="mailto:@order.CustomerEmail" class="text-decoration-none">@order.CustomerEmail</a>
+                        }
+                        else
+                        {
+                            @order.CustomerEmail
+                        }
+                    </div>
+                }
+                <div class="small mono">@address.MobileNumber</div>
+                @if (order.CustomerId is null)
+                {
+                    <div class="small text-muted mt-1">Guest checkout</div>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header">Shipping address</div>
+            <div class="card-body" data-address>
+                <address class="mb-0">
+                    @address.StreetAddress<br>
+                    @if (!string.IsNullOrWhiteSpace(address.BuildingApt))
+                    {
+                        @address.BuildingApt<br>
+                    }
+                    @address.City, @address.Governorate
+                </address>
+                @if (!string.IsNullOrWhiteSpace(address.DeliveryNotes))
+                {
+                    <div class="mt-2 small"><span class="text-muted">Delivery notes:</span> <span data-delivery-notes>@address.DeliveryNotes</span></div>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header">Payment</div>
+            <div class="card-body" data-payment-block>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">Method</span><span>Cash on delivery</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">State</span>
+                    <span class="badge-soft @OrderPills.PaymentClass(order.PaymentStatus)">@OrderPills.PaymentLabel(order.PaymentStatus)</span>
+                </div>
+                @if (order.PaymentStatus == "Collected")
+                {
+                    <div class="d-flex justify-content-between mt-1">
+                        <span class="text-muted">Collected</span>
+                        <span class="money" data-collected-amount>@AdminFormat.Money(order.PaymentCollectedAmount ?? order.Total)</span>
+                    </div>
+                    @if (order.PaymentCollectedAt is { } collectedAt)
+                    {
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">On</span><span>@AdminFormat.Time(collectedAt)</span>
+                        </div>
+                    }
+                    @if (Model.View.PaymentCollectedBy is { } collectedBy)
+                    {
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">By</span><span data-collected-by>@collectedBy</span>
+                        </div>
+                    }
+                }
+                else if (Model.View.CanCollectPayment)
+                {
+                    <form asp-action="CollectPayment" asp-route-id="@order.Id" method="post" class="mt-3"
+                          data-confirm="@($"Record cash collected for order {order.OrderNumber}? This cannot be undone and the order can no longer be cancelled.")"
+                          data-confirm-ok="Record cash">
+                        <label class="form-label required" for="collectAmount">Amount collected (EGP)</label>
+                        <input id="collectAmount" name="Amount" type="number" step="0.01" min="0" inputmode="decimal" class="form-control"
+                               value="@order.Total.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" required>
+                        <div class="form-text">Cash on delivery must equal the order total, @AdminFormat.Money(order.Total).</div>
+                        <button type="submit" class="btn btn-primary mt-2">Record cash collected</button>
+                    </form>
+                }
+                else if (order.Status is "Pending" or "Confirmed")
+                {
+                    <div class="form-text mt-2">Cash can be recorded once the order is shipped.</div>
+                }
+            </div>
+        </div>
+
+        @if (Model.View.NextStatuses.Count > 0)
+        {
+            <div class="card" data-status-actions>
+                <div class="card-header">Update status</div>
+                <div class="card-body d-grid gap-3">
+                    @foreach (var next in Model.View.NextStatuses)
+                    {
+                        var cancel = next == "Cancelled";
+                        <form asp-action="ChangeStatus" asp-route-id="@order.Id" method="post" data-status-form="@next"
+                              data-confirm="@(cancel ? $"Cancel order {order.OrderNumber}? Its reserved stock returns to inventory and a cancelled order cannot be reopened." : null)"
+                              data-confirm-ok="@(cancel ? "Cancel order" : null)">
+                            <input type="hidden" name="Status" value="@next">
+                            <label class="form-label" for="note-@next">Note (optional)</label>
+                            <input id="note-@next" name="Note" type="text" maxlength="500" class="form-control form-control-sm"
+                                   placeholder="The customer can see this">
+                            <button type="submit" class="btn @(cancel ? "btn-outline-danger" : "btn-primary") mt-2 w-100">@OrderPills.ActionLabel(next)</button>
+                            @if (cancel)
+                            {
+                                <div class="form-text">Reserved stock is returned to inventory.</div>
+                            }
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="@Url.AdminAsset("js/pages/orders.js")"></script>
+}

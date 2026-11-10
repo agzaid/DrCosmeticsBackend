@@ -1,0 +1,18 @@
+@{
+    ViewData["Title"] = "Access denied";
+    Layout = "_BareLayout";
+}
+<div class="text-center">
+    <div class="error-code">403</div>
+    <h1 class="h4 mt-2">Access denied</h1>
+    <p class="text-muted">
+        You are signed in as <strong>@User.Identity?.Name</strong>, which is not a store administrator account.
+    </p>
+    <div class="d-grid gap-2">
+        <a href="/" class="btn btn-primary">Back to the store</a>
+        <form asp-area="Admin" asp-controller="Account" asp-action="Logout" method="post">
+            <button type="submit" class="btn btn-outline-primary w-100">Sign out</button>
+        </form>
+    </div>
+    <p class="text-muted small mt-3 mb-0">The store and this area share one session, so signing out ends both.</p>
+</div>

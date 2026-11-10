@@ -1,0 +1,51 @@
+@model CategoryEditModel
+@{
+    ViewData["Title"] = $"Category {Model.Category.Name.En}";
+    ViewData["Editing"] = true;
+    var category = Model.Category;
+    var productsUrl = category.ProductCount > 0 ? Url.Action("Index", "Products", new { category = category.Id }) : null;
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/reference-data.css")">
+}
+@section Actions {
+    <a asp-action="Index" class="btn btn-outline-primary">Back to categories</a>
+}
+
+<div class="row g-4">
+    <div class="col-xl-9">
+        <div class="card">
+            <div class="card-body">
+                <form asp-action="Edit" asp-route-id="@category.Id" method="post" enctype="multipart/form-data" novalidate>
+                    <partial name="_Form" model="Model.Form" />
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3">
+        <div class="card">
+            <div class="card-header">Details</div>
+            <div class="card-body">
+                <dl class="mb-0">
+                    <dt>Slug</dt>
+                    <dd class="mono" data-category-id>@category.Id</dd>
+                    <dt>Products</dt>
+                    <dd class="mb-0" data-products="@category.ProductCount">
+                        @if (productsUrl is not null)
+                        {
+                            <a href="@productsUrl">@category.ProductCount product@(category.ProductCount == 1 ? "" : "s")</a>
+                        }
+                        else
+                        {
+                            <span>@category.ProductCount product@(category.ProductCount == 1 ? "" : "s")</span>
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="@Url.AdminAsset("js/pages/reference-data.js")"></script>
+}

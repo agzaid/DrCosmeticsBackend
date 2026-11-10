@@ -215,9 +215,16 @@ public sealed record DiscountDto(
     int CurrentUsage,
     bool Active);
 
+/// <summary>One use of a coupon: the order it discounted and by how much.</summary>
+public sealed record DiscountRedemptionDto(string OrderId, string OrderNumber, decimal Amount, DateTime RedeemedAt);
+
 public interface IPromotionReadQueries
 {
     Task<IReadOnlyList<DiscountDto>> GetDiscountsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The most recent redemptions of a coupon, newest first.</summary>
+    Task<IReadOnlyList<DiscountRedemptionDto>> GetRedemptionsAsync(
+        string code, int take, CancellationToken cancellationToken = default);
 }
 
 public sealed record LowStockItemDto(

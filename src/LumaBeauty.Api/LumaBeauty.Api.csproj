@@ -16,6 +16,11 @@
   <ItemGroup>
     <!-- Development settings carry nothing a deployment needs; the release must not ship them. -->
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+    <!--
+      The administration pages' scripts and styles, served at /admin-assets. They are deliberately not under wwwroot:
+      the release replaces that folder with the storefront build.
+    -->
+    <Content Include="AdminAssets\**" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\LumaBeauty.Application\LumaBeauty.Application.csproj" />

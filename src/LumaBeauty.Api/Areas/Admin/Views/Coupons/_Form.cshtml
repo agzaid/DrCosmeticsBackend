@@ -1,0 +1,67 @@
+@* The coupon fields, shared by Create and Edit. Edit sets ViewData["Editing"]: the code is then shown but not changeable. *@
+@model CouponFormModel
+@{
+    var editing = ViewData["Editing"] is true;
+}
+<div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Code" class="form-label required"></label>
+        <input asp-for="Code" class="form-control mono text-uppercase" readonly="@editing" maxlength="64" autocomplete="off">
+        <span asp-validation-for="Code"></span>
+        @if (!editing)
+        {
+            <div class="form-text">Letters, digits, dashes and underscores. Customers type it at checkout, and it cannot be changed later.</div>
+        }
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Type" class="form-label required"></label>
+        <select asp-for="Type" class="form-select" data-coupon-type>
+            <option value="percentage">Percentage off the order</option>
+            <option value="fixed">Fixed amount off (EGP)</option>
+        </select>
+        <span asp-validation-for="Type"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="Value" class="form-label required"></label>
+        <input asp-for="Value" class="form-control" type="number" min="0.01" step="0.01" inputmode="decimal">
+        <span asp-validation-for="Value"></span>
+        <div class="form-text">A percentage (up to 100) or an amount in EGP, depending on the type.</div>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="MinOrderAmount" class="form-label">Minimum order (EGP)</label>
+        <input asp-for="MinOrderAmount" class="form-control" type="number" min="0" step="0.01" inputmode="decimal">
+        <span asp-validation-for="MinOrderAmount"></span>
+        <div class="form-text">Orders below this total cannot use the coupon. Leave empty for none.</div>
+    </div>
+    <div class="col-md-4" data-coupon-cap>
+        <label asp-for="MaxDiscount" class="form-label">Largest discount (EGP)</label>
+        <input asp-for="MaxDiscount" class="form-control" type="number" min="0" step="0.01" inputmode="decimal">
+        <span asp-validation-for="MaxDiscount"></span>
+        <div class="form-text">Caps what a percentage coupon can take off. Leave empty for no cap.</div>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="ExpiryDate" class="form-label required">Last day</label>
+        <input asp-for="ExpiryDate" class="form-control" type="date">
+        <span asp-validation-for="ExpiryDate"></span>
+        <div class="form-text">The coupon works until midnight at the end of this day, store time.</div>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="UsageLimit" class="form-label">Number of uses</label>
+        <input asp-for="UsageLimit" class="form-control" type="number" min="0" step="1" inputmode="numeric">
+        <span asp-validation-for="UsageLimit"></span>
+        <div class="form-text">How many orders may use it in total. 0 or empty means no limit.</div>
+    </div>
+    <div class="col-md-4 d-flex align-items-center">
+        <div class="form-check mt-3">
+            <input asp-for="Active" class="form-check-input">
+            <label asp-for="Active" class="form-check-label">Switched on</label>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex gap-2 mt-4">
+    <button type="submit" class="btn btn-primary">@(editing ? "Save changes" : "Create coupon")</button>
+    <a asp-action="Index" class="btn btn-outline-primary">Cancel</a>
+</div>

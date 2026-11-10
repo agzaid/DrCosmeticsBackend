@@ -45,6 +45,17 @@ public static class ProductionSettings
             problems.Add("DemoSeed:Enabled must be false: demo accounts are created only in Development.");
         }
 
+        // Optional feature, so unset is fine; but a link that carries a live token must not travel over plain http.
+        var resetLinkBase = configuration["PasswordReset:LinkBaseUrl"];
+        if (!string.IsNullOrWhiteSpace(resetLinkBase)
+            && !(Uri.TryCreate(resetLinkBase.Trim(), UriKind.Absolute, out var resetLink)
+                 && resetLink.Scheme == Uri.UriSchemeHttps))
+        {
+            problems.Add(
+                "PasswordReset:LinkBaseUrl must be an absolute https address (for example 'https://shop.example.com'): "
+                + "the reset link carries a live token.");
+        }
+
         return problems;
     }
 

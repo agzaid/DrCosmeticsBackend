@@ -1,0 +1,12 @@
+@model LumaBeauty.Api.Areas.Admin.Models.Error.ErrorViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    Layout = "_BareLayout";
+}
+<div class="text-center">
+    <div class="error-code">@Model.Status</div>
+    <h1 class="h4 mt-2">@Model.Title</h1>
+    <p class="text-muted">@Model.Message</p>
+    <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-primary">Back to the dashboard</a>
+    <p class="text-muted small mt-4 mb-0">Reference: <span class="mono">@Model.TraceId</span></p>
+</div>

@@ -1,0 +1,16 @@
+/* Report pages. The chart is inline SVG drawn by the server; these rules only colour it. */
+.report-presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
+
+.sales-chart { display: block; width: 100%; height: auto; max-height: 22rem; }
+.sales-chart .chart-grid { stroke: var(--luma-border-soft); stroke-width: 1; }
+.sales-chart .chart-axis { stroke: var(--luma-border); stroke-width: 1; }
+.sales-chart .chart-bar { fill: var(--luma-accent); }
+.sales-chart .chart-slot { fill: transparent; }
+.sales-chart .chart-period:hover .chart-bar { fill: var(--luma-rose); }
+.sales-chart .chart-tick,
+.sales-chart .chart-label { fill: var(--luma-muted); font-size: 11px; }
+
+.report-notes dt { font-weight: 700; }
+.report-notes dd { margin-bottom: 0.5rem; color: var(--luma-muted); }
+
+.name-ar { text-align: left; }

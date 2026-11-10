@@ -1,0 +1,274 @@
+@* The product fields, shared by Create and Edit. The page sets ViewData["Editor"] (a ProductEditorModel) for the lists the form needs. *@
+@model ProductForm
+@{
+    var editor = (ProductEditorModel)ViewData["Editor"]!;
+    var editing = editor.IsEditing;
+    var modelState = ViewContext.ViewData.ModelState;
+
+    string? ErrorOf(string key) =>
+        modelState.TryGetValue(key, out var entry) && entry.Errors.Count > 0 ? entry.Errors[0].ErrorMessage : null;
+
+    var shadeFamilies = ProductOptions.ShadeFamilies.ToList();
+    if (!string.IsNullOrWhiteSpace(Model.ShadeFamily)
+        && !shadeFamilies.Contains(Model.ShadeFamily, StringComparer.OrdinalIgnoreCase))
+    {
+        // A value saved earlier (or through the API) that the list does not know stays selectable, so saving never wipes it.
+        shadeFamilies.Add(Model.ShadeFamily);
+    }
+
+    var images = Model.Images.ToList();
+}
+
+<div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+<div class="card mb-4">
+    <div class="card-header">Basics</div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="Name!.En" class="form-label required">Name (English)</label>
+                <input asp-for="Name!.En" class="form-control" maxlength="200" autocomplete="off">
+                <span asp-validation-for="Name!.En"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Name!.Ar" class="form-label">Name (Arabic)</label>
+                <input asp-for="Name!.Ar" class="form-control" dir="rtl" maxlength="200" autocomplete="off">
+                <span asp-validation-for="Name!.Ar"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Brand" class="form-label required"></label>
+                <select asp-for="Brand" class="form-select">
+                    <option value="">Choose a brand</option>
+                    @foreach (var brand in editor.Brands)
+                    {
+                        <option value="@brand.Name">@brand.Name</option>
+                    }
+                </select>
+                <span asp-validation-for="Brand"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Category" class="form-label required"></label>
+                <select asp-for="Category" class="form-select">
+                    <option value="">Choose a category</option>
+                    @foreach (var category in editor.Categories)
+                    {
+                        <option value="@category.Id">@category.Name.En</option>
+                    }
+                </select>
+                <span asp-validation-for="Category"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="SubCategory" class="form-label">Sub-category</label>
+                <input asp-for="SubCategory" class="form-control" maxlength="120" autocomplete="off">
+                <span asp-validation-for="SubCategory"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Price" class="form-label required">Price (EGP)</label>
+                <input asp-for="Price" class="form-control" type="number" min="0" step="0.01" inputmode="decimal">
+                <span asp-validation-for="Price"></span>
+                <div class="form-text">The "from" price shown on listings. Each variant below carries the price a customer pays.</div>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="OriginalPrice" class="form-label">Original price (EGP)</label>
+                <input asp-for="OriginalPrice" class="form-control" type="number" min="0" step="0.01" inputmode="decimal">
+                <span asp-validation-for="OriginalPrice"></span>
+                <div class="form-text">Shown struck through when the product is on sale.</div>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Status" class="form-label">Status</label>
+                <select asp-for="Status" class="form-select">
+                    <option value="published">Published (visible in the store)</option>
+                    <option value="archived">Archived (hidden from the store)</option>
+                </select>
+                <span asp-validation-for="Status"></span>
+            </div>
+            <div class="col-12 d-flex flex-wrap gap-4">
+                <div class="form-check">
+                    <input asp-for="IsFeatured" class="form-check-input">
+                    <label asp-for="IsFeatured" class="form-check-label">Featured</label>
+                </div>
+                <div class="form-check">
+                    <input asp-for="IsNewArrival" class="form-check-input">
+                    <label asp-for="IsNewArrival" class="form-check-label">New arrival</label>
+                </div>
+                <div class="form-check">
+                    <input asp-for="IsBestSeller" class="form-check-input">
+                    <label asp-for="IsBestSeller" class="form-check-label">Best seller</label>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Description</div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="Description!.En" class="form-label">Description (English)</label>
+                <textarea asp-for="Description!.En" class="form-control" rows="4" maxlength="2000"></textarea>
+                <span asp-validation-for="Description!.En"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Description!.Ar" class="form-label">Description (Arabic)</label>
+                <textarea asp-for="Description!.Ar" class="form-control" rows="4" dir="rtl" maxlength="2000"></textarea>
+                <span asp-validation-for="Description!.Ar"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Ingredients!.En" class="form-label">Ingredients (English)</label>
+                <textarea asp-for="Ingredients!.En" class="form-control" rows="3" maxlength="2000"></textarea>
+                <span asp-validation-for="Ingredients!.En"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Ingredients!.Ar" class="form-label">Ingredients (Arabic)</label>
+                <textarea asp-for="Ingredients!.Ar" class="form-control" rows="3" dir="rtl" maxlength="2000"></textarea>
+                <span asp-validation-for="Ingredients!.Ar"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="HowToUse!.En" class="form-label">How to use (English)</label>
+                <textarea asp-for="HowToUse!.En" class="form-control" rows="3" maxlength="2000"></textarea>
+                <span asp-validation-for="HowToUse!.En"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="HowToUse!.Ar" class="form-label">How to use (Arabic)</label>
+                <textarea asp-for="HowToUse!.Ar" class="form-control" rows="3" dir="rtl" maxlength="2000"></textarea>
+                <span asp-validation-for="HowToUse!.Ar"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Make-up details</div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label asp-for="Finish" class="form-label"></label>
+                <select asp-for="Finish" class="form-select">
+                    <option value="">Not specified</option>
+                    @foreach (var finish in ProductOptions.Finishes)
+                    {
+                        <option value="@finish">@ProductOptions.Label(finish)</option>
+                    }
+                </select>
+                <span asp-validation-for="Finish"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Coverage" class="form-label"></label>
+                <select asp-for="Coverage" class="form-select">
+                    <option value="">Not specified</option>
+                    @foreach (var coverage in ProductOptions.Coverages)
+                    {
+                        <option value="@coverage">@ProductOptions.Label(coverage)</option>
+                    }
+                </select>
+                <span asp-validation-for="Coverage"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="ShadeFamily" class="form-label">Shade family</label>
+                <select asp-for="ShadeFamily" class="form-select">
+                    <option value="">Not specified</option>
+                    @foreach (var family in shadeFamilies)
+                    {
+                        <option value="@family">@family</option>
+                    }
+                </select>
+                <span asp-validation-for="ShadeFamily"></span>
+            </div>
+            <div class="col-12">
+                <div class="form-label">Skin types</div>
+                <div class="d-flex flex-wrap gap-4">
+                    @foreach (var skin in ProductOptions.SkinTypes)
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="SkinType" id="skin-@skin" value="@skin" checked="@Model.SkinType.Contains(skin)">
+                            <label class="form-check-label" for="skin-@skin">@ProductOptions.Label(skin)</label>
+                        </div>
+                    }
+                </div>
+                <span asp-validation-for="SkinType"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4" data-images>
+    <div class="card-header">Images</div>
+    <div class="card-body">
+        <p class="text-muted small mb-3">The first image is the cover shown on listings. Paste an address, or choose files to upload when you save.</p>
+        <div class="vstack gap-2" data-image-list>
+            @for (var i = 0; i < images.Count; i++)
+            {
+                <partial name="_ImageRow" model="images[i]" view-data="@(new ViewDataDictionary(ViewData) { ["Index"] = i.ToString(), ["Error"] = ErrorOf($"Images[{i}]") })" />
+            }
+        </div>
+        <template data-image-template>
+            <partial name="_ImageRow" model="(string?)null" view-data="@(new ViewDataDictionary(ViewData) { ["Index"] = "99999", ["Error"] = (string?)null })" />
+        </template>
+        <div class="mt-2">
+            <button type="button" class="btn btn-sm btn-outline-primary" data-image-add><i class="bi bi-plus-lg" aria-hidden="true"></i> Add image address</button>
+        </div>
+
+        <div class="mt-4">
+            <label for="product-uploads" class="form-label">Upload images</label>
+            <input id="product-uploads" type="file" name="Uploads" class="form-control" multiple accept="image/jpeg,image/png,image/webp" data-upload-input>
+            <div class="form-text">JPEG, PNG or WebP, up to 5 MB each. They are added after the images above.</div>
+            @if (ErrorOf("Uploads") is not null)
+            {
+                foreach (var error in modelState["Uploads"]!.Errors)
+                {
+                    <span class="field-validation-error" data-valmsg-for="Uploads">@error.ErrorMessage</span>
+                }
+            }
+            <div class="d-flex flex-wrap gap-2 mt-2" data-upload-previews></div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4" data-variants>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Variants and shades</span>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-variant-add><i class="bi bi-plus-lg" aria-hidden="true"></i> Add variant</button>
+    </div>
+    <div class="card-body">
+        <p class="text-muted small">
+            Every product needs at least one variant: that is what a customer buys. An opening stock can be typed only for a new
+            variant; the stock of an existing one changes on the stock pages. An existing variant cannot be deleted, only switched off.
+        </p>
+        <span asp-validation-for="Variants"></span>
+        <div class="table-responsive">
+            <table class="table align-middle variants-table">
+                <thead>
+                <tr>
+                    <th>SKU</th>
+                    <th>Shade (English / Arabic)</th>
+                    <th>Colour</th>
+                    <th>Size</th>
+                    <th>Price (EGP)</th>
+                    <th>Stock</th>
+                    <th>Active</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody data-variant-list>
+                @for (var i = 0; i < Model.Variants.Count; i++)
+                {
+                    <partial name="_VariantRow" model="Model.Variants[i]" view-data="@(new ViewDataDictionary(ViewData) { ["Prefix"] = $"Variants[{i}]" })" />
+                }
+                </tbody>
+            </table>
+        </div>
+        <template data-variant-template>
+            <table>
+                <tbody>
+                <partial name="_VariantRow" model="new VariantForm { Stock = 0 }" view-data="@(new ViewDataDictionary(ViewData) { ["Prefix"] = "Variants[99999]" })" />
+                </tbody>
+            </table>
+        </template>
+    </div>
+</div>
+
+<div class="d-flex gap-2 mb-4">
+    <button type="submit" class="btn btn-primary">@(editing ? "Save changes" : "Create product")</button>
+    <a asp-action="Index" class="btn btn-outline-primary">Cancel</a>
+</div>

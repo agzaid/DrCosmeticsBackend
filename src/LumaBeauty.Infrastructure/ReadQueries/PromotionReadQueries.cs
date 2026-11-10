@@ -45,4 +45,24 @@ public sealed class PromotionReadQueries : IPromotionReadQueries
                 row.IsActive))
             .ToList();
     }
+
+    public async Task<IReadOnlyList<DiscountRedemptionDto>> GetRedemptionsAsync(
+        string code, int take, CancellationToken cancellationToken = default)
+    {
+        var rows = await (
+                from redemption in _db.DiscountRedemptions.AsNoTracking()
+                join order in _db.Orders.AsNoTracking() on redemption.OrderId equals order.Id
+                where redemption.Code == code
+                orderby redemption.RedeemedAtUtc descending, redemption.Id descending
+                select new { redemption.OrderId, order.OrderNumber, redemption.Amount, redemption.RedeemedAtUtc })
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(row => new DiscountRedemptionDto(
+                row.OrderId,
+                row.OrderNumber,
+                row.Amount,
+                DateTime.SpecifyKind(row.RedeemedAtUtc, DateTimeKind.Utc)))
+            .ToList();
+    }
 }

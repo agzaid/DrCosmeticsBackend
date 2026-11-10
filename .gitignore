@@ -361,3 +361,5 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Runtime uploads (dev/test); production keeps these outside the app folder
+App_Data/

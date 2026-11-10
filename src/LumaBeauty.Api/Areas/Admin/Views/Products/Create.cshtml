@@ -1,0 +1,20 @@
+@model ProductEditorModel
+@{
+    ViewData["Title"] = "New product";
+    ViewData["Subtitle"] = "Add a product with at least one variant. Customers see it as soon as it is saved as published.";
+    ViewData["Editor"] = Model;
+}
+@section Actions {
+    <a asp-action="Index" class="btn btn-outline-primary">Back to products</a>
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/products.css")">
+}
+
+<form asp-action="Create" method="post" enctype="multipart/form-data" novalidate data-product-form>
+    <partial name="_Form" model="Model.Form" />
+</form>
+
+@section Scripts {
+    <script src="@Url.AdminAsset("js/pages/products.js")"></script>
+}

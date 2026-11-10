@@ -1,0 +1,206 @@
+@model StockPage
+@{
+    ViewData["Title"] = "Reports";
+    ViewData["Subtitle"] = "What is on the shelves right now.";
+    var report = Model.Report;
+    var inventoryLink = Url.Action("Index", "Stock");
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/reports.css")">
+}
+@section Actions {
+    @if (report is not null)
+    {
+        <a asp-action="Export" asp-all-route-data="Model.ExportRoute" class="btn btn-outline-primary" data-export="stock">
+            <i class="bi bi-download" aria-hidden="true"></i> Export CSV
+        </a>
+    }
+}
+
+<partial name="_ReportTabs" />
+
+<div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+<form method="get" asp-action="Stock" class="filter-bar">
+    <div>
+        <label class="form-label" for="report-category">Category</label>
+        <select id="report-category" name="category" class="form-select">
+            <option value="">All categories</option>
+            @foreach (var option in Model.Filters.Categories)
+            {
+                <option value="@option.Id" selected="@(option.Id == Model.CategoryId)">@option.Label</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="form-label" for="report-brand">Brand</label>
+        <select id="report-brand" name="brand" class="form-select">
+            <option value="">All brands</option>
+            @foreach (var option in Model.Filters.Brands)
+            {
+                <option value="@option.Id" selected="@(option.Id == Model.BrandId)">@option.Label</option>
+            }
+        </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Show report</button>
+</form>
+
+@if (report is not null)
+{
+    var totals = report.Totals;
+    var metrics = new (string Key, string Label, string Value)[]
+    {
+        ("products", "Products", totals.Products.ToString()),
+        ("variants", "Variants", totals.Variants.ToString()),
+        ("units", "Units in stock", totals.Units.ToString()),
+        ("stock-value", "Stock value at selling price", AdminFormat.Money(totals.StockValue)),
+        ("low-stock", $"Low stock (1 to {ReportLimits.LowStockThreshold} units)", totals.LowStockVariants.ToString()),
+        ("out-of-stock", "Out of stock", totals.OutOfStockVariants.ToString())
+    };
+
+    <div class="row g-3 mb-4">
+        @foreach (var metric in metrics)
+        {
+            <div class="col-6 col-lg-4">
+                <div class="metric-card" data-metric="@metric.Key">
+                    <div class="metric-label">@metric.Label</div>
+                    <div class="metric-value money">@metric.Value</div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="alert alert-info" role="note" data-note="no-cost-price">
+        The store holds no cost price for products, so stock value is counted at the <strong>selling price</strong>, not at what the stock cost.
+    </div>
+
+    @if (report.Products.Count == 0)
+    {
+        <div class="card mb-4">
+            <div class="empty-state" data-empty="stock">
+                <i class="bi bi-box-seam" aria-hidden="true"></i>
+                <strong>No products match</strong>
+                Clear the category and brand filters.
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card table-panel mb-4">
+            <div class="card-header">Stock per product</div>
+            <div class="table-responsive">
+                <table class="table admin-table align-middle" data-table="stock-products">
+                    <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Brand</th>
+                        <th>Category</th>
+                        <th class="text-end">Variants</th>
+                        <th class="text-end">Units</th>
+                        <th class="text-end">Stock value</th>
+                        <th>Flags</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var row in report.Products)
+                    {
+                        var link = Url.Action("Edit", "Products", new { id = row.ProductId });
+                        <tr data-product="@row.ProductId">
+                            <td>
+                                @if (link is not null)
+                                {
+                                    <a href="@link" class="fw-semibold">@row.Name.En</a>
+                                }
+                                else
+                                {
+                                    <span class="fw-semibold">@row.Name.En</span>
+                                }
+                                <div class="name-ar small text-muted" dir="auto" lang="ar">@row.Name.Ar</div>
+                            </td>
+                            <td>@row.Brand</td>
+                            <td>@row.Category.En</td>
+                            <td class="text-end" data-col="variants">@row.Variants</td>
+                            <td class="text-end" data-col="units">@row.Units</td>
+                            <td class="text-end money" data-col="stock-value">@AdminFormat.Money(row.StockValue)</td>
+                            <td>
+                                @if (row.OutOfStockVariants > 0)
+                                {
+                                    <span class="badge-soft badge-soft-danger" data-flag="out">@row.OutOfStockVariants out of stock</span>
+                                }
+                                @if (row.LowStockVariants > 0)
+                                {
+                                    <span class="badge-soft badge-soft-warning" data-flag="low">@row.LowStockVariants low</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    @foreach (var (key, heading, rows) in new[] { ("low-stock", $"Low stock: 1 to {ReportLimits.LowStockThreshold} units left", report.LowStock), ("out-of-stock", "Out of stock", report.OutOfStock) })
+    {
+        <div class="card table-panel mb-4" data-list="@key">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>@heading (@rows.Count)</span>
+                @if (inventoryLink is not null)
+                {
+                    <a href="@inventoryLink" class="btn btn-sm btn-outline-primary">Adjust stock</a>
+                }
+            </div>
+            @if (rows.Count == 0)
+            {
+                <div class="card-body text-muted small" data-empty="@key">Nothing here.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table admin-table align-middle">
+                        <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>SKU</th>
+                            <th>Shade</th>
+                            <th>Size</th>
+                            <th class="text-end">Units</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var variant in rows)
+                        {
+                            <tr data-sku="@variant.Sku">
+                                <td>
+                                    @variant.ProductName.En
+                                    <div class="name-ar small text-muted" dir="auto" lang="ar">@variant.ProductName.Ar</div>
+                                </td>
+                                <td class="mono">@variant.Sku</td>
+                                <td>@(variant.Shade?.En)</td>
+                                <td>@variant.Size</td>
+                                <td class="text-end" data-col="units">@variant.Stock</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-header">How these figures are defined</div>
+        <div class="card-body">
+            <dl class="report-notes small mb-0" data-notes="stock">
+                <dt>Scope</dt>
+                <dd>Variants that are switched on, of products that are not archived: what customers can buy. Switched-off variants and archived products are left out.</dd>
+                <dt>Stock value</dt>
+                <dd>Units in stock times the variant's selling price. There is no cost price in the data, so this is not the money tied up in stock and not a profit figure.</dd>
+                <dt>Low stock</dt>
+                <dd>Variants with 1 to @ReportLimits.LowStockThreshold units left.</dd>
+                <dt>Out of stock</dt>
+                <dd>Variants with no units left.</dd>
+            </dl>
+        </div>
+    </div>
+}

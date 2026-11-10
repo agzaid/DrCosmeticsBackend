@@ -1,0 +1,94 @@
+@model CouponIndexModel
+@{
+    ViewData["Title"] = "Coupons";
+    ViewData["Subtitle"] = "Percentage or fixed-amount discounts that customers enter at checkout.";
+    var tabs = new[] { ("all", "All"), ("live", "Live"), ("off", "Switched off"), ("ended", "Ended") };
+}
+@section Actions {
+    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New coupon</a>
+}
+
+<ul class="nav nav-pills mb-3">
+    @foreach (var (key, label) in tabs)
+    {
+        <li class="nav-item">
+            <a class="nav-link @(Model.Filter == key ? "active" : null)" asp-action="Index" asp-route-status="@(key == "all" ? null : key)">
+                @label <span class="opacity-75">(@Model.Counts[key])</span>
+            </a>
+        </li>
+    }
+</ul>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="card">
+        <div class="empty-state" data-empty="coupons">
+            <i class="bi bi-ticket-perforated" aria-hidden="true"></i>
+            <strong>No coupons here</strong>
+            Create a coupon to offer customers a discount code.
+        </div>
+    </div>
+}
+else
+{
+    <div class="card table-panel">
+        <div class="table-responsive">
+            <table class="table admin-table align-middle">
+                <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Discount</th>
+                    <th>Minimum order</th>
+                    <th>Used</th>
+                    <th>Last day</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    var coupon = row.Coupon;
+                    <tr data-coupon="@coupon.Code" data-state="@row.State">
+                        <td class="mono fw-semibold">@coupon.Code</td>
+                        <td>
+                            @if (coupon.Type == "percentage")
+                            {
+                                <span>@coupon.Value.ToString("0.##")% off</span>
+                                @if (coupon.MaxDiscount is { } cap)
+                                {
+                                    <div class="text-muted small">up to @AdminFormat.Money(cap)</div>
+                                }
+                            }
+                            else
+                            {
+                                <span>@AdminFormat.Money(coupon.Value) off</span>
+                            }
+                        </td>
+                        <td class="money">@AdminFormat.Money(coupon.MinOrderAmount)</td>
+                        <td>@coupon.CurrentUsage / @(coupon.UsageLimit == 0 ? "unlimited" : coupon.UsageLimit.ToString())</td>
+                        <td>@AdminFormat.Date(coupon.ExpiryDate)</td>
+                        <td><span class="badge-soft @row.BadgeClass">@row.Label</span></td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Edit" asp-route-id="@coupon.Code" class="btn btn-sm btn-outline-primary">Edit</a>
+                            @if (coupon.Active)
+                            {
+                                <form asp-action="Deactivate" asp-route-id="@coupon.Code" method="post" class="d-inline"
+                                      data-confirm="@($"Switch off coupon {coupon.Code}? Customers will no longer be able to use it.")" data-confirm-ok="Switch off">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Switch off</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-action="Activate" asp-route-id="@coupon.Code" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Switch on</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

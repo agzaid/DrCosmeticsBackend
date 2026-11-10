@@ -1,3 +1,4 @@
+using LumaBeauty.Api.Hosting;
 using Microsoft.AspNetCore.Diagnostics;
 using LumaBeauty.Application.Common;
 using Microsoft.AspNetCore.Antiforgery;
@@ -16,12 +17,33 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        // Below /admin the area's own handler renders an HTML error page from this exception. By the time this runs
+        // that handler has already moved the request to its error path, so the failed request's path comes from the
+        // feature, not from the request.
+        if (httpContext.Features.Get<IExceptionHandlerPathFeature>() is { } failed
+            && AdminArea.Owns(new PathString(failed.Path)))
+        {
+            return false;
+        }
+
         if (exception is AntiforgeryValidationException)
         {
             await ApiResults.WriteProblemAsync(
                 httpContext,
                 AppError.Of(ErrorCodes.CsrfVerificationFailed, "Refresh the page and try again."),
                 StatusCodes.Status400BadRequest,
+                cancellationToken);
+            return true;
+        }
+
+        if (exception is ConcurrencyConflictException)
+        {
+            await ApiResults.WriteProblemAsync(
+                httpContext,
+                AppError.Of(
+                    ErrorCodes.ConcurrencyConflict,
+                    "This record was changed by someone else. Reload it and apply your change again."),
+                StatusCodes.Status409Conflict,
                 cancellationToken);
             return true;
         }

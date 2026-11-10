@@ -1,0 +1,119 @@
+@model StockIndexModel
+@{
+    ViewData["Title"] = "Inventory";
+    ViewData["Subtitle"] = "Stock of every variant of the published products. Adjust a count, or open its history to see every change.";
+    var query = Model.Query;
+    var states = new[] { ("all", "All stock levels"), ("low", "Low stock (1-5)"), ("out", "Out of stock (0)"), ("in", "In stock (more than 5)") };
+    var sorts = new[] { ("stock", "Stock, lowest first"), ("stock-desc", "Stock, highest first"), ("sku", "SKU"), ("product", "Product name") };
+}
+@section Actions {
+    <a asp-action="Ledger" class="btn btn-outline-primary"><i class="bi bi-journal-text" aria-hidden="true"></i> Stock ledger</a>
+}
+
+<form method="get" class="filter-bar" role="search">
+    <div>
+        <label for="stock-search" class="form-label small mb-1">Search</label>
+        <input id="stock-search" name="search" value="@query.Search" class="form-control" placeholder="SKU, product or shade" maxlength="100" autocomplete="off">
+    </div>
+    <div>
+        <label for="stock-state" class="form-label small mb-1">Stock level</label>
+        <select id="stock-state" name="state" class="form-select" data-auto-submit>
+            @foreach (var (value, label) in states)
+            {
+                <option value="@value" selected="@(query.StateOrDefault == value)">@label</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label for="stock-sort" class="form-label small mb-1">Sort by</label>
+        <select id="stock-sort" name="sort" class="form-select" data-auto-submit>
+            @foreach (var (value, label) in sorts)
+            {
+                <option value="@value" selected="@(query.SortOrDefault == value)">@label</option>
+            }
+        </select>
+    </div>
+    <div class="form-check mb-2">
+        <input id="stock-active" type="checkbox" name="activeOnly" value="true" class="form-check-input" checked="@query.ActiveOnly" data-auto-submit>
+        <label for="stock-active" class="form-check-label">Active variants only</label>
+    </div>
+    <div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a asp-action="Index" class="btn btn-outline-primary">Clear</a>
+    </div>
+</form>
+
+@if (Model.Page.Items.Count == 0)
+{
+    <div class="card">
+        <div class="empty-state" data-empty="stock">
+            <i class="bi bi-boxes" aria-hidden="true"></i>
+            <strong>No variants match</strong>
+            Try another search or stock level.
+        </div>
+    </div>
+}
+else
+{
+    <div class="card table-panel">
+        <div class="table-responsive">
+            <table class="table admin-table align-middle">
+                <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>SKU</th>
+                    <th>Shade / size</th>
+                    <th class="text-end">Stock</th>
+                    <th>Active</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var variant in Model.Page.Items)
+                {
+                    <tr data-variant="@variant.VariantId" data-sku="@variant.Sku" data-stock="@variant.Stock">
+                        <td><partial name="_Product" model="variant" /></td>
+                        <td class="mono">@variant.Sku</td>
+                        <td>
+                            @if (variant.ShadeEn is not null)
+                            {
+                                <div>@variant.ShadeEn</div>
+                                @if (!string.IsNullOrWhiteSpace(variant.ShadeAr))
+                                {
+                                    <div class="text-muted small" dir="rtl" lang="ar">@variant.ShadeAr</div>
+                                }
+                            }
+                            @if (!string.IsNullOrWhiteSpace(variant.Size))
+                            {
+                                <div class="text-muted small">@variant.Size</div>
+                            }
+                            @if (variant.ShadeEn is null && string.IsNullOrWhiteSpace(variant.Size))
+                            {
+                                <span class="text-muted">-</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            <span class="badge-soft @StockPill.Class(variant.Stock)" title="@StockPill.Label(variant.Stock)">@variant.Stock</span>
+                        </td>
+                        <td>
+                            @if (variant.IsActive)
+                            {
+                                <span class="badge-soft badge-soft-success">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge-soft badge-soft-secondary">Inactive</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a href="@Url.Action("Adjust", query.ToRouteValues(variant.VariantId))" class="btn btn-sm btn-primary">Adjust</a>
+                            <a asp-action="History" asp-route-id="@variant.VariantId" class="btn btn-sm btn-outline-primary">History</a>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <partial name="_Pager" model="PagerModel.For(Context.Request, Model.Page.Page, Model.Page.PageSize, Model.Page.Total)" />
+}

@@ -33,11 +33,11 @@
     exercise the default limits.
 
 .EXAMPLE
-    .\backend\scripts\Rehearse-Release.ps1 -Action Up -RaiseRateLimits
+    .\scripts\Rehearse-Release.ps1 -Action Up -RaiseRateLimits
     npm run test:e2e -- --attach https://localhost:7443        (with E2E_* variables from the printed summary)
-    .\backend\scripts\Rehearse-Release.ps1 -Action Restart
-    .\backend\scripts\Rehearse-Release.ps1 -Action RestoreRehearsal
-    .\backend\scripts\Rehearse-Release.ps1 -Action Down
+    .\scripts\Rehearse-Release.ps1 -Action Restart
+    .\scripts\Rehearse-Release.ps1 -Action RestoreRehearsal
+    .\scripts\Rehearse-Release.ps1 -Action Down
 #>
 [CmdletBinding()]
 param(
@@ -58,8 +58,8 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-if (-not $Root) { $Root = Join-Path $repoRoot 'artifacts\staging' }
+$backend = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+if (-not $Root) { $Root = Join-Path $backend 'artifacts\staging' }
 $stateFile = Join-Path $Root 'state.json'
 $environmentName = 'Staging'
 
@@ -207,9 +207,9 @@ function Invoke-Up {
     if (Test-Path $stateFile) { Fail "A rehearsal already exists under $Root. Run -Action Down first." }
 
     if (-not $Package) {
-        $Package = (Get-ChildItem (Join-Path $repoRoot 'artifacts\release') -Filter 'LumaBeauty-*.zip' | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+        $Package = (Get-ChildItem (Join-Path $backend 'artifacts\release') -Filter 'LumaBeauty-*.zip' | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
     }
-    if (-not $Package -or -not (Test-Path $Package)) { Fail 'No release package found. Build one with backend\scripts\Build-Release.ps1.' }
+    if (-not $Package -or -not (Test-Path $Package)) { Fail 'No release package found. Build one with scripts\Build-Release.ps1.' }
 
     Step "Package $(Split-Path $Package -Leaf)"
     $expected = ((Get-Content "$Package.sha256" -Raw).Trim() -split '\s+')[0]
@@ -483,7 +483,7 @@ function Invoke-Down {
         Ok 'removed the certificate'
     }
 
-    $evidence = Join-Path $repoRoot ('artifacts\staging-logs-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    $evidence = Join-Path $backend ('artifacts\staging-logs-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
     if (Test-Path (Join-Path $Root 'logs')) { Copy-Item (Join-Path $Root 'logs') $evidence -Recurse }
 
     foreach ($file in (Get-ChildItem (Invoke-Query 'master' "SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(400))")[0].Trim() -Filter "$($state.database)*" -ErrorAction SilentlyContinue)) {

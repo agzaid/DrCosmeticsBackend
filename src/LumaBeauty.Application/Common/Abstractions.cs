@@ -54,6 +54,18 @@ public sealed class CommitOutcomeUnknownException : Exception
     }
 }
 
+/// <summary>
+/// A save found that a row had changed since it was loaded (its row version no longer matched); nothing was written.
+/// The caller is told to reload and apply the change again.
+/// </summary>
+public sealed class ConcurrencyConflictException : Exception
+{
+    public ConcurrencyConflictException(Exception inner)
+        : base("The record was changed by someone else since it was loaded.", inner)
+    {
+    }
+}
+
 /// <summary>Services resolved from one attempt's fresh scope; all share a single DbContext.</summary>
 public sealed class TransactionAttempt
 {
@@ -102,11 +114,37 @@ public interface IImageStorage
     Task<Result<string>> SaveAsync(Stream content, string contentType, CancellationToken cancellationToken = default);
 }
 
+/// <summary>One email for one recipient. The HTML and the plain-text body say the same thing.</summary>
+public sealed record EmailMessage(string ToAddress, string ToName, string Subject, string HtmlBody, string TextBody);
+
+/// <summary>
+/// Outgoing email. A message is handed over for delivery; whether it arrives is the sender's concern, never the
+/// caller's, so a mail server's trouble cannot change what a caller answers.
+/// </summary>
+public interface IEmailSender
+{
+    /// <summary>False until a mail server is configured; <see cref="SendAsync"/> then sends nothing.</summary>
+    bool IsConfigured { get; }
+
+    ValueTask SendAsync(EmailMessage message, CancellationToken cancellationToken = default);
+}
+
 public sealed record AccountProfile(string Id, string Email, string FullName, string? MobileNumber, string Role);
 
 public sealed record AccountCreateResult(bool Succeeded, string? UserId, bool EmailTaken, IReadOnlyList<string> Errors);
 
-public sealed record CredentialCheckResult(bool Succeeded, string? UserId, bool LockedOut);
+/// <param name="LockedOut">The sign-in protection has paused the account (too many wrong passwords), whatever was typed.</param>
+/// <param name="Blocked">An administrator has blocked the account and the password typed was the right one.</param>
+public sealed record CredentialCheckResult(bool Succeeded, string? UserId, bool LockedOut, bool Blocked = false);
+
+/// <summary>What the reset email needs: whom to write to, how to address them, and the single-use token for the link.</summary>
+public sealed record PasswordResetTicket(string Email, string FullName, string Token);
+
+/// <param name="InvalidToken">
+/// The token is wrong, expired or already used, or the account cannot be reset: one answer for all of them.
+/// </param>
+/// <param name="Errors">Why the new password was refused (the token is then still valid).</param>
+public sealed record PasswordResetResult(bool Succeeded, bool InvalidToken, IReadOnlyList<string> Errors);
 
 public interface IAccountService
 {
@@ -119,4 +157,18 @@ public interface IAccountService
     Task<AccountProfile?> GetProfileAsync(string userId, CancellationToken cancellationToken = default);
 
     Task<bool> HasRoleAsync(string userId, string role, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Issues a reset token for the account with this email, or returns null when none may be issued: no such account,
+    /// an administrator's block, or a token was issued for the account moments ago. The caller answers every null the
+    /// same way, so the reply never tells whether an address has an account.
+    /// </summary>
+    Task<PasswordResetTicket?> CreatePasswordResetTicketAsync(string email, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sets a new password when <paramref name="token"/> is the account's current, unexpired reset token. Success ends
+    /// every session of the account.
+    /// </summary>
+    Task<PasswordResetResult> ResetPasswordAsync(
+        string email, string token, string newPassword, CancellationToken cancellationToken = default);
 }

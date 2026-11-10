@@ -1,5 +1,6 @@
 using LumaBeauty.Application.Common;
 using LumaBeauty.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace LumaBeauty.Infrastructure.Persistence;
 
@@ -9,8 +10,17 @@ public sealed class UnitOfWork : IUnitOfWork
 
     public UnitOfWork(ApplicationDbContext context) => _context = context;
 
-    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
-        _context.SaveChangesAsync(cancellationToken);
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            throw new ConcurrencyConflictException(exception);
+        }
+    }
 }
 
 public sealed class SystemClock : IClock

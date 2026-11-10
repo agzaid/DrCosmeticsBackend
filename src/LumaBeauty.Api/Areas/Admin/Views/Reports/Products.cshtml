@@ -1,0 +1,150 @@
+@model ProductsPage
+@{
+    ViewData["Title"] = "Reports";
+    ViewData["Subtitle"] = "Best-selling products by units and by order value. Variants and shades roll up into their product.";
+    var report = Model.Report;
+    var sorts = new[] { (ReportSorts.Value, "Order value"), (ReportSorts.Units, "Units sold") };
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/reports.css")">
+}
+@section Actions {
+    @if (report is not null)
+    {
+        <a asp-action="Export" asp-all-route-data="Model.ExportRoute" class="btn btn-outline-primary" data-export="products">
+            <i class="bi bi-download" aria-hidden="true"></i> Export CSV
+        </a>
+    }
+}
+
+<partial name="_ReportTabs" />
+
+<div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+<form method="get" asp-action="Products" class="filter-bar">
+    <partial name="_RangeFields" model="Model.Range" />
+    <div>
+        <label class="form-label" for="report-category">Category</label>
+        <select id="report-category" name="category" class="form-select">
+            <option value="">All categories</option>
+            @foreach (var option in Model.Filters.Categories)
+            {
+                <option value="@option.Id" selected="@(option.Id == Model.CategoryId)">@option.Label</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="form-label" for="report-brand">Brand</label>
+        <select id="report-brand" name="brand" class="form-select">
+            <option value="">All brands</option>
+            @foreach (var option in Model.Filters.Brands)
+            {
+                <option value="@option.Id" selected="@(option.Id == Model.BrandId)">@option.Label</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="form-label" for="report-sort">Rank by</label>
+        <select id="report-sort" name="sort" class="form-select">
+            @foreach (var (value, label) in sorts)
+            {
+                <option value="@value" selected="@(Model.Sort == value)">@label</option>
+            }
+        </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Show report</button>
+</form>
+<partial name="_Presets" model="Model.Range" />
+
+@if (report is not null)
+{
+    <p class="text-muted" data-report-range="@ReportRoute.Iso(report.Range.From) @ReportRoute.Iso(report.Range.To)">
+        @report.Range.From.ToString("dd MMM yyyy") to @report.Range.To.ToString("dd MMM yyyy"), @report.Range.Days day(s).
+        <span data-totals="products">
+            @report.Totals.Products product(s) sold, @report.Totals.Units unit(s), @AdminFormat.Money(report.Totals.OrderValue).
+        </span>
+        @if (report.Totals.Products > report.Rows.Count)
+        {
+            <span>Showing the top @report.Rows.Count; export the CSV for all of them.</span>
+        }
+    </p>
+
+    @if (report.Rows.Count == 0)
+    {
+        <div class="card">
+            <div class="empty-state" data-empty="products">
+                <i class="bi bi-bag" aria-hidden="true"></i>
+                <strong>No products sold in this range</strong>
+                Try a longer range, or clear the category and brand filters.
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card table-panel mb-4">
+            <div class="table-responsive">
+                <table class="table admin-table align-middle" data-table="products">
+                    <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Product</th>
+                        <th>Brand</th>
+                        <th>Category</th>
+                        <th class="text-end">Units</th>
+                        <th class="text-end">Order value</th>
+                        <th class="text-end">Share</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @{ var rank = 0; }
+                    @foreach (var row in report.Rows)
+                    {
+                        rank++;
+                        var link = Url.Action("Edit", "Products", new { id = row.ProductId });
+                        <tr data-product="@row.ProductId">
+                            <td class="text-muted">@rank</td>
+                            <td>
+                                @if (link is not null)
+                                {
+                                    <a href="@link" class="fw-semibold">@row.Name.En</a>
+                                }
+                                else
+                                {
+                                    <span class="fw-semibold">@row.Name.En</span>
+                                }
+                                <div class="name-ar small text-muted" dir="auto" lang="ar">@row.Name.Ar</div>
+                            </td>
+                            <td>@row.Brand</td>
+                            <td>
+                                @row.Category.En
+                                <div class="name-ar small text-muted" dir="auto" lang="ar">@row.Category.Ar</div>
+                            </td>
+                            <td class="text-end" data-col="units">@row.Units</td>
+                            <td class="text-end money" data-col="order-value">@AdminFormat.Money(row.OrderValue)</td>
+                            <td class="text-end" data-col="share">@row.SharePercent.ToString("0.0")%</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-header">How these figures are defined</div>
+        <div class="card-body">
+            <dl class="report-notes small mb-0" data-notes="products">
+                <dt>Products</dt>
+                <dd>Order lines of orders placed in the range that are not cancelled, added up per product: every variant and shade of a product counts toward that product. Names, brand and category are the product's current ones.</dd>
+                <dt>Units</dt>
+                <dd>The quantity sold.</dd>
+                <dt>Order value</dt>
+                <dd>Unit price times quantity of those lines, before any coupon discount and without delivery fees, so these figures add up to gross sales rather than to the order value of the sales report.</dd>
+                <dt>Share</dt>
+                <dd>The product's order value as a part of the order value of all products matching the filters (not only the rows shown).</dd>
+                <dt>Rows</dt>
+                <dd>The page shows the top @ReportLimits.ProductRows products by the chosen ranking; the CSV export lists every matching product.</dd>
+            </dl>
+        </div>
+    </div>
+}

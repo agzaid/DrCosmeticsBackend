@@ -1,0 +1,38 @@
+/* Banners: the picture in the list and the live preview on the form. */
+.banner-thumb {
+  width: 120px;
+  height: 56px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  background: var(--luma-bg);
+  border: 1px solid var(--luma-border);
+  border-radius: 0.6rem;
+}
+
+.banner-thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--luma-muted);
+}
+
+.banner-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  object-fit: cover;
+  background: var(--luma-bg);
+  border: 1px solid var(--luma-border);
+  border-radius: 0.75rem;
+}
+
+.banner-preview[hidden] { display: none; }
+
+.banner-position {
+  display: inline-block;
+  min-width: 1.75rem;
+  text-align: center;
+  font-weight: 700;
+  color: var(--luma-muted);
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,76 @@
+@model StockAdjustModel
+@{
+    var variant = Model.Variant;
+    var form = Model.Form;
+    ViewData["Title"] = $"Adjust stock: {variant.Sku}";
+    var conflict = ViewData.ModelState[nameof(StockAdjustForm.ExpectedVersion)]?.Errors.Count > 0;
+    ViewData["Stock"] = variant.Stock;
+    var backRoute = form.List.ToRouteValues().ToDictionary(pair => pair.Key, pair => pair.Value?.ToString());
+}
+@section Actions {
+    <a asp-action="History" asp-route-id="@variant.VariantId" class="btn btn-outline-primary">History</a>
+    <a asp-action="Index" asp-all-route-data="@backRoute" class="btn btn-outline-primary">Back to inventory</a>
+}
+@section Scripts {
+    <script src="@Url.AdminAsset("js/pages/stock.js")"></script>
+}
+
+<div class="row g-4">
+    <div class="col-lg-4 order-lg-2">
+        <div class="card" data-variant-card>
+            <div class="card-header">Variant</div>
+            <div class="card-body">
+                <partial name="_Product" model="variant" />
+                <dl class="row mb-0 mt-3 small">
+                    <dt class="col-5">SKU</dt>
+                    <dd class="col-7 mono">@variant.Sku</dd>
+                    @if (variant.ShadeEn is not null)
+                    {
+                        <dt class="col-5">Shade</dt>
+                        <dd class="col-7">@variant.ShadeEn@if (!string.IsNullOrWhiteSpace(variant.ShadeAr)) { <span class="d-block text-muted" dir="rtl" lang="ar">@variant.ShadeAr</span> }</dd>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(variant.Size))
+                    {
+                        <dt class="col-5">Size</dt>
+                        <dd class="col-7">@variant.Size</dd>
+                    }
+                    <dt class="col-5">Status</dt>
+                    <dd class="col-7">@(variant.IsActive ? "Active" : "Inactive")</dd>
+                    <dt class="col-5">Stock now</dt>
+                    <dd class="col-7">
+                        <span class="badge-soft @StockPill.Class(variant.Stock)" data-current-stock="@variant.Stock">@variant.Stock</span>
+                        <span class="text-muted">@StockPill.Label(variant.Stock)</span>
+                    </dd>
+                </dl>
+                @if (Url.Action("Edit", "Products", new { id = variant.ProductId }) is { } productUrl)
+                {
+                    <a href="@productUrl" class="small">Open the product</a>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-8 order-lg-1">
+        <div class="card">
+            <div class="card-body">
+                <form asp-action="Adjust" asp-route-id="@variant.VariantId" method="post" novalidate>
+                    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+                    @if (conflict)
+                    {
+                        <p data-conflict>
+                            <a href="@Url.Action("Adjust", form.List.ToRouteValues(variant.VariantId))" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reload with the current stock
+                            </a>
+                        </p>
+                    }
+
+                    <partial name="_AdjustFields" model="form" />
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary">Save stock</button>
+                        <a asp-action="Index" asp-all-route-data="@backRoute" class="btn btn-outline-primary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

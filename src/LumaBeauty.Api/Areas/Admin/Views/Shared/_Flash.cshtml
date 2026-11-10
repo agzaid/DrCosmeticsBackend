@@ -1,0 +1,7 @@
+@foreach (var message in FlashMessages.Take(TempData))
+{
+    <div class="alert alert-@message.CssClass alert-dismissible fade show" role="@(message.Level == FlashLevel.Error ? "alert" : "status")">
+        @message.Text
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}

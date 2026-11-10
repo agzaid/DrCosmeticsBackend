@@ -136,6 +136,11 @@ public interface IBannerRepository
     Task<IReadOnlyList<PromotionalBanner>> GetAllAsync(CancellationToken cancellationToken = default);
     Task<bool> ExistsAsync(string bannerId, CancellationToken cancellationToken = default);
     Task AddAsync(PromotionalBanner banner, CancellationToken cancellationToken = default);
+
+    /// <summary>The banner, tracked for changes, or null when there is no such banner.</summary>
+    Task<PromotionalBanner?> GetForUpdateAsync(string bannerId, CancellationToken cancellationToken = default);
+
+    void Remove(PromotionalBanner banner);
 }
 
 public interface IWishlistRepository

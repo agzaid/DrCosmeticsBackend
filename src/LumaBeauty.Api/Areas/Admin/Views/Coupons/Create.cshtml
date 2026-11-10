@@ -1,0 +1,19 @@
+@model CouponFormModel
+@{
+    ViewData["Title"] = "New coupon";
+}
+@section Actions {
+    <a asp-action="Index" class="btn btn-outline-primary">Back to coupons</a>
+}
+
+<div class="card">
+    <div class="card-body">
+        <form asp-action="Create" method="post" novalidate>
+            <partial name="_Form" model="Model" />
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="@Url.AdminAsset("js/pages/coupons.js")"></script>
+}

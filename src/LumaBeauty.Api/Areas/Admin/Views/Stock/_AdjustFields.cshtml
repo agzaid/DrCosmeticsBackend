@@ -1,0 +1,59 @@
+@* The fields of the adjust form. ViewData["Stock"] is the variant's stock when the page was drawn (for the preview). *@
+@model StockAdjustForm
+<input asp-for="ExpectedVersion" type="hidden">
+<input asp-for="List.Search" type="hidden">
+<input asp-for="List.State" type="hidden">
+<input asp-for="List.ActiveOnly" type="hidden" value="@(Model.List.ActiveOnly ? "true" : "false")">
+<input asp-for="List.Sort" type="hidden">
+<input asp-for="List.Page" type="hidden">
+
+<fieldset class="mb-3">
+    <legend class="form-label fs-6">How to change the stock</legend>
+    <div class="form-check">
+        <input class="form-check-input" type="radio" name="Mode" id="mode-delta" value="delta" data-stock-mode checked="@(!Model.IsExact)">
+        <label class="form-check-label" for="mode-delta">Add or remove units</label>
+    </div>
+    <div class="form-check">
+        <input class="form-check-input" type="radio" name="Mode" id="mode-set" value="set" data-stock-mode checked="@Model.IsExact">
+        <label class="form-check-label" for="mode-set">Set the counted stock (stock-take correction)</label>
+    </div>
+    <span asp-validation-for="Mode"></span>
+</fieldset>
+
+<div class="row g-3">
+    <div class="col-md-6" data-mode-panel="delta">
+        <label asp-for="Delta" class="form-label required">Change by</label>
+        <input asp-for="Delta" class="form-control" type="number" step="1" inputmode="numeric" placeholder="+10 or -3" data-stock-delta>
+        <span asp-validation-for="Delta"></span>
+        <div class="form-text">A positive number adds units, a negative number removes them. Stock cannot go below zero.</div>
+    </div>
+    <div class="col-md-6" data-mode-panel="set">
+        <label asp-for="NewStock" class="form-label required">Counted stock</label>
+        <input asp-for="NewStock" class="form-control" type="number" min="0" step="1" inputmode="numeric" data-stock-new>
+        <span asp-validation-for="NewStock"></span>
+        <div class="form-text">Replaces the stock. Refused if the stock changed after this page was opened.</div>
+    </div>
+    <div class="col-md-6">
+        <div class="form-text mt-md-4" data-stock-preview data-current="@ViewData["Stock"]" hidden>
+            Stock after the change: <strong data-stock-result></strong>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="ReasonPreset" class="form-label required">Reason</label>
+        <select asp-for="ReasonPreset" class="form-select">
+            <option value="">Choose a reason...</option>
+            @foreach (var preset in StockReasons.Presets)
+            {
+                <option value="@preset" selected="@(Model.ReasonPreset == preset)">@preset</option>
+            }
+        </select>
+        <span asp-validation-for="ReasonPreset"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="ReasonNote" class="form-label">Note</label>
+        <input asp-for="ReasonNote" class="form-control" maxlength="200" autocomplete="off">
+        <span asp-validation-for="ReasonNote"></span>
+        <div class="form-text">Required for "Other"; otherwise added after the reason in the ledger.</div>
+    </div>
+</div>

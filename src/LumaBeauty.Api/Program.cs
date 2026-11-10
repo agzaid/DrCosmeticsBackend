@@ -1,5 +1,6 @@
 using System.Net;
 using System.Threading.RateLimiting;
+using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Common;
 using LumaBeauty.Api.Endpoints;
 using LumaBeauty.Api.Hosting;
@@ -12,6 +13,8 @@ using LumaBeauty.Infrastructure.Storage;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
@@ -48,6 +51,23 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
 
+// The administration pages (Areas/Admin): server-rendered MVC beside the JSON API. Every unsafe request to a
+// controller needs the antiforgery token; there is no opt-in to forget.
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Conventions.Add(new RouteIdParameterConvention());
+});
+builder.Services.AddRouting(options => options.LowercaseUrls = true);
+builder.Services.Configure<CookieTempDataProviderOptions>(options =>
+{
+    options.Cookie.Name = "luma_flash";
+    options.Cookie.SecurePolicy = secureCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.None;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+});
+builder.Services.AddScoped<BrowserSession>();
+builder.Services.AddSingleton<AdminNavigation>();
+
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-XSRF-TOKEN";
@@ -69,16 +89,14 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.ExpireTimeSpan = TimeSpan.FromDays(7);
     options.SlidingExpiration = true;
+    // The API answers an unauthenticated or unauthorised call with the bare status. A browser opening an
+    // administration page is sent to the sign-in or access-denied page instead (see AdminArea.ChallengeAsync).
+    options.LoginPath = AdminArea.LoginPath;
+    options.AccessDeniedPath = AdminArea.AccessDeniedPath;
     options.Events.OnRedirectToLogin = context =>
-    {
-        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        return Task.CompletedTask;
-    };
+        AdminArea.ChallengeAsync(context, StatusCodes.Status401Unauthorized);
     options.Events.OnRedirectToAccessDenied = context =>
-    {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        return Task.CompletedTask;
-    };
+        AdminArea.ChallengeAsync(context, StatusCodes.Status403Forbidden);
 });
 
 // Validate the account's security stamp on every authenticated request (not every 30 minutes) so a rotated
@@ -88,7 +106,7 @@ builder.Services.Configure<SecurityStampValidatorOptions>(options =>
 
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy("Admin", policy => policy.RequireRole("admin"));
+    options.AddPolicy(AdminArea.Policy, policy => policy.RequireRole(AccountRoles.Admin));
     options.AddPolicy("Customer", policy => policy.RequireAuthenticatedUser());
 });
 
@@ -105,6 +123,18 @@ builder.Services.AddRateLimiter(options =>
         var retryAfter = rejection.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait)
             ? ((int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture)
             : null;
+
+        // An administration page answers a refusal with its own error page: the area's status-code middleware renders
+        // it from this bare 429.
+        if (AdminArea.Owns(rejection.HttpContext.Request.Path))
+        {
+            if (retryAfter is not null)
+            {
+                rejection.HttpContext.Response.Headers.RetryAfter = retryAfter;
+            }
+
+            return;
+        }
 
         await ApiResults.WriteProblemAsync(
             rejection.HttpContext,
@@ -202,6 +232,10 @@ if (forwardedHeadersEnabled)
 
 app.UseExceptionHandler();
 
+// An exception below /admin is answered with the area's HTML error page: this second handler re-executes the request
+// at /admin/error. (The JSON handler registered above steps aside for those paths.)
+app.UseWhen(context => AdminArea.Owns(context.Request.Path), admin => admin.UseExceptionHandler(AdminArea.ErrorPath));
+
 if (redirectToHttps)
 {
     app.UseHsts();
@@ -219,12 +253,15 @@ app.UseLumaSecurityHeaders(
             ? custom
             : SecurityHeaders.DefaultContentSecurityPolicy);
 
-// Nothing the API or the health endpoints say may be stored by a browser or an intermediary: orders, addresses and
-// admin lists are personal, and prices and stock change. (Assets and uploads below are cached because their names
-// never repeat, and index.html is revalidated.)
+// Nothing the API, the administration pages or the health endpoints say may be stored by a browser or an
+// intermediary: orders, addresses and admin lists are personal, and prices and stock change. (Assets and uploads
+// below are cached because their names never repeat, administration assets are revalidated, and index.html is
+// revalidated.)
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/health"))
+    if (context.Request.Path.StartsWithSegments("/api")
+        || context.Request.Path.StartsWithSegments("/health")
+        || AdminArea.Owns(context.Request.Path))
     {
         context.Response.OnStarting(() =>
         {
@@ -259,9 +296,23 @@ app.UseStatusCodePages(async statusContext =>
     }
 });
 
+// A bare status below /admin (a failed forgery check, an unknown page, a refused method, a rate limit) is rendered by
+// the area's error page.
+app.UseWhen(
+    context => AdminArea.Owns(context.Request.Path),
+    admin => admin.UseStatusCodePagesWithReExecute(AdminArea.StatusPagePattern));
+app.UseAdminCulture();
+
+// Routing is explicit so that the two re-executing handlers above (exception handler, status-code pages) sit ahead of
+// it: a request they re-execute at the area's error page then goes through routing again and finds that page. With
+// the implicit routing, which runs first, a re-executed request would keep the endpoint of the request that failed.
+app.UseRouting();
+
 if (allowedOrigins.Length > 0)
 {
-    app.UseCors("spa");
+    // The storefront's origin may call the JSON API and read uploads. The administration pages are never a cross-origin
+    // resource, so they get no CORS answer at all.
+    app.UseWhen(context => !AdminArea.Owns(context.Request.Path), cross => cross.UseCors("spa"));
 }
 
 // Uploaded file names are server-generated GUIDs, so a given URL never changes content: cache them for good.
@@ -274,6 +325,9 @@ app.UseStaticFiles(new StaticFileOptions
     OnPrepareResponse = context =>
         context.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable"
 });
+
+// The area's own scripts and styles; before authentication so an asset never costs a security-stamp lookup.
+app.UseAdminAssets(app.Environment.ContentRootPath);
 
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -330,6 +384,18 @@ app.MapCatalogEndpoints();
 app.MapCheckoutEndpoints();
 app.MapCustomerEndpoints();
 app.MapAdminEndpoints();
+
+// The administration pages. Mapped ahead of the fallbacks, which would otherwise answer /admin with the storefront
+// shell. Anything under /admin that is not a page ends as a bare 404, which the area's error page then renders.
+app.MapAreaControllerRoute(
+    name: "admin",
+    areaName: AdminArea.Name,
+    pattern: "admin/{controller=Dashboard}/{action=Index}/{id?}");
+app.MapFallback($"{AdminArea.PathBase}/{{**path}}", context =>
+{
+    context.Response.StatusCode = StatusCodes.Status404NotFound;
+    return Task.CompletedTask;
+});
 
 app.MapFallback("/api/{**slug}", (HttpContext context) =>
     ApiResults.Problem(context, AppError.Of(ErrorCodes.NotFound, "The requested resource was not found.")));

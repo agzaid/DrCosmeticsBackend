@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using LumaBeauty.Application.Common;
 using LumaBeauty.Infrastructure.Identity;
 using LumaBeauty.IntegrationTests.Infrastructure;
 using LumaBeauty.Infrastructure.Persistence;
@@ -186,7 +187,7 @@ public abstract class ApiTestBase : IClassFixture<LumaBeautyApiFixture>
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
 
-        var role = admin ? AccountService.AdminRole : AccountService.CustomerRole;
+        var role = admin ? AccountRoles.Admin : AccountRoles.Customer;
         if (!await roles.RoleExistsAsync(role))
         {
             await roles.CreateAsync(new IdentityRole(role));

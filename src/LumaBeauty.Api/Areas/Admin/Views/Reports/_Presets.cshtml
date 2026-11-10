@@ -1,0 +1,11 @@
+@model RangeBar
+@{
+    var action = ViewContext.RouteData.Values["action"] as string ?? "Index";
+}
+<div class="report-presets" aria-label="Quick ranges">
+    @foreach (var preset in Model.Presets)
+    {
+        <a class="btn btn-sm @(preset.Active ? "btn-primary" : "btn-outline-primary")" asp-action="@action" asp-all-route-data="preset.Route"
+           aria-current="@(preset.Active ? "true" : null)">@preset.Label</a>
+    }
+</div>

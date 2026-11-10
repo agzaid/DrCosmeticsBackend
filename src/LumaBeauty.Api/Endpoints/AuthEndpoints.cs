@@ -3,15 +3,17 @@ using LumaBeauty.Api.Common;
 using LumaBeauty.Application.Auth;
 using LumaBeauty.Application.Common;
 using LumaBeauty.Infrastructure.Checkout;
-using LumaBeauty.Infrastructure.Identity;
 using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Identity;
 
 namespace LumaBeauty.Api.Endpoints;
 
 public sealed record RegisterRequest(string? Email, string? FullName, string? MobileNumber, string? Password);
 
 public sealed record LoginRequest(string? Email, string? Password);
+
+public sealed record ForgotPasswordRequest(string? Email, string? Language);
+
+public sealed record ResetPasswordRequest(string? Email, string? Token, string? NewPassword);
 
 public static class AuthEndpoints
 {
@@ -30,6 +32,7 @@ public static class AuthEndpoints
             HttpContext context,
             RegisterCustomerCommandHandler handler,
             GetCurrentUserQueryHandler getCurrentUser,
+            BrowserSession session,
             CancellationToken cancellationToken) =>
         {
             var result = await handler.HandleAsync(
@@ -40,7 +43,7 @@ public static class AuthEndpoints
                 return ApiResults.Problem(context, result.Error!);
             }
 
-            await SignInAsync(context, result.Value!, persistent: true);
+            await session.SignInAsync(result.Value!, persistent: true);
 
             var me = await getCurrentUser.HandleAsync(result.Value!, cancellationToken);
             return me.IsSuccess
@@ -53,6 +56,7 @@ public static class AuthEndpoints
             HttpContext context,
             LoginCommandHandler handler,
             GetCurrentUserQueryHandler getCurrentUser,
+            BrowserSession session,
             CancellationToken cancellationToken) =>
         {
             var result = await handler.HandleAsync(request.Email, request.Password, cancellationToken);
@@ -61,7 +65,7 @@ public static class AuthEndpoints
                 return ApiResults.Problem(context, result.Error!);
             }
 
-            await SignInAsync(context, result.Value!, persistent: true);
+            await session.SignInAsync(result.Value!, persistent: true);
 
             var me = await getCurrentUser.HandleAsync(result.Value!, cancellationToken);
             return me.IsSuccess
@@ -69,21 +73,9 @@ public static class AuthEndpoints
                 : ApiResults.Problem(context, me.Error!);
         }).RequireRateLimiting("auth").WithName("Login");
 
-        group.MapPost("/auth/logout", async (HttpContext context, ICurrentUser currentUser) =>
+        group.MapPost("/auth/logout", async (ICurrentUser currentUser, BrowserSession session) =>
         {
-            var users = context.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
-            var signInManager = context.RequestServices.GetRequiredService<SignInManager<ApplicationUser>>();
-
-            // Clearing the browser cookie is not enough: the cookie ticket is self-contained, so a copy of it
-            // would keep working until it expires. Rotating the security stamp makes every issued ticket for
-            // this account fail validation immediately (signs the account out on every device).
-            var user = currentUser.Id is null ? null : await users.FindByIdAsync(currentUser.Id);
-            if (user is not null)
-            {
-                await users.UpdateSecurityStampAsync(user);
-            }
-
-            await signInManager.SignOutAsync();
+            await session.SignOutAsync(currentUser.Id);
             return Results.NoContent();
         }).RequireAuthorization("Customer").WithName("Logout");
 
@@ -104,6 +96,26 @@ public static class AuthEndpoints
                 ? Results.Ok(new { user = result.Value })
                 : ApiResults.Problem(context, result.Error!);
         }).RequireAuthorization("Customer").WithName("GetCurrentUser");
+
+        group.MapPost("/auth/forgot-password", async (
+            ForgotPasswordRequest request,
+            HttpContext context,
+            RequestPasswordResetCommandHandler handler,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.HandleAsync(request.Email, request.Language, cancellationToken);
+            return result.IsSuccess ? Results.NoContent() : ApiResults.Problem(context, result.Error!);
+        }).RequireRateLimiting("auth").WithName("ForgotPassword");
+
+        group.MapPost("/auth/reset-password", async (
+            ResetPasswordRequest request,
+            HttpContext context,
+            ResetPasswordCommandHandler handler,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.HandleAsync(request.Email, request.Token, request.NewPassword, cancellationToken);
+            return result.IsSuccess ? Results.NoContent() : ApiResults.Problem(context, result.Error!);
+        }).RequireRateLimiting("auth").WithName("ResetPassword");
 
         group.MapPost("/guest/session", async (
             HttpContext context,
@@ -134,17 +146,5 @@ public static class AuthEndpoints
             context.Response.Cookies.Delete(GuestCookie.Name);
             return Results.NoContent();
         }).WithName("RevokeGuestSession");
-    }
-
-    private static async Task SignInAsync(HttpContext context, string userId, bool persistent)
-    {
-        var users = context.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
-        var signInManager = context.RequestServices.GetRequiredService<SignInManager<ApplicationUser>>();
-
-        var user = await users.FindByIdAsync(userId);
-        if (user is not null)
-        {
-            await signInManager.SignInAsync(user, persistent);
-        }
     }
 }

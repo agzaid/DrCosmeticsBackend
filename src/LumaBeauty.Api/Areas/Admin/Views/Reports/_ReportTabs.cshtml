@@ -1,0 +1,12 @@
+@{
+    var current = ViewContext.RouteData.Values["action"] as string ?? "Index";
+    var tabs = new[] { ("Index", "Sales"), ("Products", "Products"), ("Coupons", "Coupons"), ("Stock", "Stock") };
+}
+<ul class="nav nav-pills mb-3" aria-label="Reports">
+    @foreach (var (action, label) in tabs)
+    {
+        <li class="nav-item">
+            <a class="nav-link @(string.Equals(current, action, StringComparison.OrdinalIgnoreCase) ? "active" : null)" asp-action="@action">@label</a>
+        </li>
+    }
+</ul>

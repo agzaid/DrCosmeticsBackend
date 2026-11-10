@@ -1,0 +1,34 @@
+@* One row of the new-order items table. ViewData["Index"] is the row's position in the posted list (Lines[2]...). The page script fills a copy of a blank row when an item is added. *@
+@model OrderEntryLineView
+@{
+    var index = (string)ViewData["Index"]!;
+    var info = Model.Info;
+    var name = info is null ? null : (string.IsNullOrWhiteSpace(info.ProductName.En) ? info.ProductName.Ar : info.ProductName.En);
+    var shade = info?.ShadeName is null ? null : (string.IsNullOrWhiteSpace(info.ShadeName.En) ? info.ShadeName.Ar : info.ShadeName.En);
+    var meta = info is null ? null : string.Join(" \u00B7 ", new[] { info.Brand, shade, info.Size }.Where(part => !string.IsNullOrWhiteSpace(part)));
+    var image = string.IsNullOrWhiteSpace(info?.Image) ? null : info!.Image;
+    var overStock = info is not null && Model.Quantity > info.AvailableStock;
+}
+<tr data-line data-variant-id="@Model.VariantId">
+    <td>
+        <input type="hidden" name="Lines[@index].VariantId" value="@Model.VariantId">
+        <div class="d-flex align-items-start gap-2">
+            <img class="thumb" src="@image" alt="" data-line-image hidden="@(image is null)">
+            <div class="min-w-0">
+                <div class="fw-semibold" data-line-name>@(name ?? (info is null && Model.VariantId.Length > 0 ? "This item is no longer available" : string.Empty))</div>
+                <div class="small text-muted" data-line-meta>@meta</div>
+                <div class="small text-muted mono" data-line-sku>@info?.VariantSku</div>
+            </div>
+        </div>
+    </td>
+    <td class="text-end money" data-line-price>@(info is null ? "-" : AdminFormat.Money(info.UnitPrice))</td>
+    <td>
+        <input type="number" class="form-control form-control-sm entry-qty" name="Lines[@index].Quantity" value="@Model.Quantity"
+               min="1" max="99" step="1" inputmode="numeric" aria-label="Quantity" data-line-qty>
+        <div class="small text-danger mt-1" data-line-warning hidden="@(!overStock)">@(overStock ? $"Only {info!.AvailableStock} in stock" : null)</div>
+    </td>
+    <td class="text-end money" data-line-total>@(Model.LineTotal is { } total ? AdminFormat.Money(total) : "-")</td>
+    <td class="text-end">
+        <button type="button" class="btn btn-sm btn-outline-danger" data-line-remove aria-label="Remove this item"><i class="bi bi-trash" aria-hidden="true"></i></button>
+    </td>
+</tr>

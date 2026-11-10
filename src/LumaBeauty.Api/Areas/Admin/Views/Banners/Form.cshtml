@@ -1,0 +1,38 @@
+@model BannerPageModel
+@{
+    var editing = Model.Id is not null;
+    ViewData["Title"] = editing ? "Edit banner" : "New banner";
+    ViewData["Subtitle"] = editing
+        ? "Changes show on the storefront's home page as soon as they are saved."
+        : "A new banner goes to the end of the list; use the arrows on the list to move it.";
+    ViewData["Editing"] = editing;
+    ViewData["Categories"] = Model.Categories;
+    ViewData["Coupons"] = Model.Coupons;
+}
+@section Actions {
+    <a asp-action="Index" class="btn btn-outline-primary">Back to banners</a>
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/banners.css")">
+}
+
+<div class="card">
+    <div class="card-body">
+        @if (editing)
+        {
+            <form asp-action="Edit" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" novalidate>
+                <partial name="_Form" model="Model.Form" />
+            </form>
+        }
+        else
+        {
+            <form asp-action="Create" method="post" enctype="multipart/form-data" novalidate>
+                <partial name="_Form" model="Model.Form" />
+            </form>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="@Url.AdminAsset("js/pages/banners.js")"></script>
+}

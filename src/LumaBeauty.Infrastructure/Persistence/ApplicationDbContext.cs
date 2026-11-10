@@ -1,5 +1,6 @@
 using LumaBeauty.Domain.Catalog;
 using LumaBeauty.Domain.Checkout;
+using LumaBeauty.Domain.Competitors;
 using LumaBeauty.Domain.Customers;
 using LumaBeauty.Domain.Inventory;
 using LumaBeauty.Domain.Orders;
@@ -30,6 +31,9 @@ public sealed partial class ApplicationDbContext : IdentityDbContext<Application
     public DbSet<DiscountRedemption> DiscountRedemptions => Set<DiscountRedemption>();
     public DbSet<PromotionalBanner> PromotionalBanners => Set<PromotionalBanner>();
 
+    public DbSet<CompetitorLink> CompetitorLinks => Set<CompetitorLink>();
+    public DbSet<CompetitorPrice> CompetitorPrices => Set<CompetitorPrice>();
+
     public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
     public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
 
@@ -49,6 +53,7 @@ public sealed partial class ApplicationDbContext : IdentityDbContext<Application
         ConfigureCatalog(modelBuilder);
         ConfigureOrders(modelBuilder);
         ConfigurePromotions(modelBuilder);
+        ConfigureCompetitors(modelBuilder);
         ConfigureCustomers(modelBuilder);
         ConfigureCheckout(modelBuilder);
         ConfigureIdentityModel(modelBuilder);

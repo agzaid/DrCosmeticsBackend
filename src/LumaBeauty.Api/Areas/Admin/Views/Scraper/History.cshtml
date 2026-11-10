@@ -1,0 +1,103 @@
+@model ScraperHistoryModel
+@{
+    var view = Model.Row;
+    var row = view.Row;
+    ViewData["Title"] = $"Price history: {row.Sku}";
+    ViewData["Subtitle"] = "Every price read from the other shop's page, newest first, and what was done with it.";
+    var backRoute = Model.Query.ToRouteValues().ToDictionary(pair => pair.Key, pair => pair.Value?.ToString());
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/scraper.css")">
+}
+@section Actions {
+    <a asp-action="Index" asp-all-route-data="@backRoute" class="btn btn-outline-primary">Back to the price scraper</a>
+}
+
+<div class="row g-4">
+    <div class="col-lg-4 order-lg-2">
+        <div class="card">
+            <div class="card-header">Variant</div>
+            <div class="card-body">
+                <partial name="_Product" model="row" />
+                <dl class="row mb-0 mt-3 small">
+                    <dt class="col-5">Our price</dt>
+                    <dd class="col-7 money">@view.YourPriceText</dd>
+                    <dt class="col-5">Other shop</dt>
+                    <dd class="col-7">
+                        @if (view.LinkHref is { } href)
+                        {
+                            <a href="@href" target="_blank" rel="noopener noreferrer nofollow" title="@row.Url"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> @view.Host</a>
+                        }
+                        else
+                        {
+                            <span class="text-muted">Not linked</span>
+                        }
+                    </dd>
+                    @if (view.ErrorText is not null)
+                    {
+                        <dt class="col-5">Last check</dt>
+                        <dd class="col-7 text-danger">@view.ErrorText</dd>
+                    }
+                </dl>
+                @if (Url.Action("Edit", "Products", new { id = row.ProductId }) is { } productUrl)
+                {
+                    <a href="@productUrl" class="small">Open the product</a>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-8 order-lg-1">
+        @if (Model.Readings.Count == 0)
+        {
+            <div class="card">
+                <div class="empty-state" data-empty="history">
+                    <i class="bi bi-clock-history" aria-hidden="true"></i>
+                    <strong>No price has been read yet</strong>
+                    Check the price on the list to read it from the other shop's page.
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="card table-panel">
+                <div class="table-responsive">
+                    <table class="table admin-table align-middle">
+                        <thead>
+                        <tr>
+                            <th>Read</th>
+                            <th class="text-end">Price</th>
+                            <th>Page said</th>
+                            <th>How</th>
+                            <th>Applied</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var reading in Model.Readings)
+                        {
+                            <tr data-reading="@reading.Id">
+                                <td class="text-nowrap">@AdminFormat.Time(reading.ReadAtUtc)</td>
+                                <td class="text-end money">
+                                    @reading.Price.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) @(reading.Currency ?? "?")
+                                </td>
+                                <td class="reading-title" title="@reading.Title">@(reading.Title ?? "-")</td>
+                                <td class="small text-muted">@(reading.Engine == "browser" ? "Browser" : "Plain request"), @reading.Strategy</td>
+                                <td class="small">
+                                    @if (reading.AppliedPrice is { } applied && reading.AppliedAtUtc is { } at)
+                                    {
+                                        <span class="badge-soft badge-soft-success">@AdminFormat.Money(applied)</span>
+                                        <span class="text-muted d-block">@AdminFormat.Time(at)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+</div>

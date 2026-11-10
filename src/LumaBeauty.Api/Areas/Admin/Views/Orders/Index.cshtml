@@ -1,0 +1,92 @@
+@model OrderIndexModel
+@{
+    ViewData["Title"] = "Orders";
+    ViewData["Subtitle"] = "Cash-on-delivery orders from the storefront.";
+    var tabs = new[] { ("all", "All"), ("Pending", "Pending"), ("Confirmed", "Confirmed"), ("Shipped", "Shipped"), ("Delivered", "Delivered"), ("Cancelled", "Cancelled") };
+}
+@section Actions {
+    <a asp-action="New" class="btn btn-primary" data-action="new-order">New order</a>
+}
+
+<ul class="nav nav-pills mb-3">
+    @foreach (var (key, label) in tabs)
+    {
+        <li class="nav-item">
+            <a class="nav-link @(Model.Status == key ? "active" : null)" data-tab="@key" asp-action="Index"
+               asp-route-status="@(key == "all" ? null : key)" asp-route-q="@Model.Search">
+                @label <span class="opacity-75">(@Model.Counts[key])</span>
+            </a>
+        </li>
+    }
+</ul>
+
+<form method="get" asp-action="Index" class="filter-bar">
+    @if (Model.Status != "all")
+    {
+        <input type="hidden" name="status" value="@Model.Status" />
+    }
+    <div>
+        <label class="form-label" for="orderSearch">Search</label>
+        <input id="orderSearch" type="search" name="q" value="@Model.Search" class="form-control" maxlength="100"
+               placeholder="Order number, customer name or mobile">
+    </div>
+    <button type="submit" class="btn btn-primary">Search</button>
+    @if (Model.Search is not null)
+    {
+        <a asp-action="Index" asp-route-status="@(Model.Status == "all" ? null : Model.Status)" class="btn btn-outline-primary">Clear</a>
+    }
+</form>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="card">
+        <div class="empty-state" data-empty="orders">
+            <i class="bi bi-receipt" aria-hidden="true"></i>
+            <strong>No orders here</strong>
+            @(Model.Search is null && Model.Status == "all" ? "Orders placed on the storefront appear here." : "No order matches these filters.")
+        </div>
+    </div>
+}
+else
+{
+    <div class="card table-panel">
+        <div class="table-responsive">
+            <table class="table admin-table align-middle">
+                <thead>
+                <tr>
+                    <th>Order</th>
+                    <th>Placed</th>
+                    <th>Customer</th>
+                    <th class="text-end">Items</th>
+                    <th class="text-end">Total</th>
+                    <th>Payment</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var order in Model.Rows)
+                {
+                    <tr data-order="@order.OrderNumber" data-status="@order.Status" data-payment="@order.PaymentStatus">
+                        <td class="mono fw-semibold">@order.OrderNumber</td>
+                        <td class="text-nowrap">@AdminFormat.Time(order.CreatedAt)</td>
+                        <td>
+                            <div>@order.ShippingAddress.FullName</div>
+                            <div class="text-muted small mono">@order.ShippingAddress.MobileNumber</div>
+                        </td>
+                        <td class="text-end">@OrderPills.Units(order)</td>
+                        <td class="text-end money">@AdminFormat.Money(order.Total)</td>
+                        <td><span class="badge-soft @OrderPills.PaymentClass(order.PaymentStatus)">@OrderPills.PaymentLabel(order.PaymentStatus)</span></td>
+                        <td><span class="badge-soft @OrderPills.StatusClass(order.Status)">@order.Status</span></td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Details" asp-route-id="@order.Id" class="btn btn-sm btn-outline-primary">View</a>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <partial name="_Pager" model="PagerModel.For(Context.Request, Model.Page, Model.PageSize, Model.Total)" />
+}

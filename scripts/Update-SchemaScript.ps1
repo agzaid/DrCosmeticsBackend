@@ -18,8 +18,8 @@
     Write somewhere else (used by -Check internally).
 
 .EXAMPLE
-    .\backend\scripts\Update-SchemaScript.ps1
-    .\backend\scripts\Update-SchemaScript.ps1 -Check
+    .\scripts\Update-SchemaScript.ps1
+    .\scripts\Update-SchemaScript.ps1 -Check
 #>
 [CmdletBinding()]
 param(
@@ -30,8 +30,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$backend = Join-Path $repoRoot 'backend'
+$backend = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $committed = Join-Path $backend 'db\LumaBeauty.sql'
 
 $header = @'
@@ -56,7 +55,7 @@ GO
 
 '@
 
-Push-Location $repoRoot
+Push-Location $backend
 try {
     & dotnet tool restore | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'dotnet tool restore failed' }

@@ -1,0 +1,29 @@
+@model LumaBeauty.Api.Areas.Admin.Models.Account.LoginViewModel
+@{
+    ViewData["Title"] = "Sign in";
+    Layout = "_BareLayout";
+}
+<h1 class="h4 text-center mb-1">Sign in</h1>
+<p class="text-center text-muted small mb-4">Store administrators only.</p>
+
+<form asp-area="Admin" asp-controller="Account" asp-action="Login" method="post" novalidate>
+    <input type="hidden" asp-for="ReturnUrl">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    <div class="mb-3">
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" type="email" autocomplete="username" autofocus>
+        <span asp-validation-for="Email"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Password" class="form-label"></label>
+        <input asp-for="Password" class="form-control" autocomplete="current-password">
+        <span asp-validation-for="Password"></span>
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="RememberMe" class="form-check-input">
+        <label asp-for="RememberMe" class="form-check-label">Keep me signed in on this device</label>
+    </div>
+    <button type="submit" class="btn btn-primary w-100">Sign in</button>
+</form>
+<p class="text-center text-muted small mt-3 mb-0">Several wrong passwords in a row pause sign-in for a while.</p>

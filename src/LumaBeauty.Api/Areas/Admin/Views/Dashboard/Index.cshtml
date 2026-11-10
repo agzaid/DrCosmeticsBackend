@@ -1,0 +1,103 @@
+@model LumaBeauty.Application.Common.AdminMetricsDto
+@{
+    ViewData["Title"] = "Dashboard";
+    ViewData["Subtitle"] = "Calculated from stored orders and inventory. Cancelled orders are left out of order value; collected revenue counts only cash actually collected.";
+    var statuses = new[] { "Pending", "Confirmed", "Shipped", "Delivered", "Cancelled" };
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-4">
+        <div class="metric-card" data-metric="total-sales">
+            <div class="metric-label">Total sales</div>
+            <div class="metric-value money">@AdminFormat.Money(Model.TotalSales)</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-4">
+        <div class="metric-card" data-metric="collected-revenue">
+            <div class="metric-label">Collected revenue</div>
+            <div class="metric-value money">@AdminFormat.Money(Model.CollectedRevenue)</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-4">
+        <div class="metric-card" data-metric="orders">
+            <div class="metric-label">Orders</div>
+            <div class="metric-value">@Model.TotalOrders</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-4">
+        <div class="metric-card" data-metric="average-order">
+            <div class="metric-label">Average order</div>
+            <div class="metric-value money">@AdminFormat.Money(Model.AverageOrderValue)</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-4">
+        <div class="metric-card" data-metric="products">
+            <div class="metric-label">Products</div>
+            <div class="metric-value">@Model.TotalProducts</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-4">
+        <div class="metric-card" data-metric="low-stock">
+            <div class="metric-label">Low stock variants</div>
+            <div class="metric-value">@Model.LowStockCount</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">Orders by status</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var status in statuses)
+                {
+                    <li class="list-group-item d-flex justify-content-between" data-status="@status">
+                        <span>@status</span>
+                        <span class="fw-semibold">@(Model.OrdersByStatus.TryGetValue(status, out var count) ? count : 0)</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Low stock</span>
+                <span class="text-muted small fw-normal">Active variants with 1 to 5 units left</span>
+            </div>
+            @if (Model.LowStockItems.Count == 0)
+            {
+                <div class="empty-state" data-empty="low-stock">
+                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                    <strong>No low-stock variants</strong>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table admin-table align-middle">
+                        <thead>
+                        <tr><th>Product</th><th>SKU</th><th class="text-end">Stock</th></tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var item in Model.LowStockItems)
+                        {
+                            <tr>
+                                <td>
+                                    @item.ProductName.En
+                                    @if (item.ShadeName is not null || !string.IsNullOrWhiteSpace(item.Size))
+                                    {
+                                        <div class="text-muted small">@string.Join(" / ", new[] { item.ShadeName?.En, item.Size }.Where(part => !string.IsNullOrWhiteSpace(part)))</div>
+                                    }
+                                </td>
+                                <td class="mono">@item.VariantSku</td>
+                                <td class="text-end fw-semibold">@item.Stock</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,180 @@
+@model ScraperIndexModel
+@{
+    ViewData["Title"] = "Price scraper";
+    ViewData["Subtitle"] = "Compare each variant with the same item at another shop: link the shop's product page, check the price it shows, and apply it if you want to match or undercut it.";
+    var query = Model.Query;
+    var returnQuery = query.ToReturn();
+    var states = new[]
+    {
+        ("all", "All variants"), ("linked", "With a link"), ("unlinked", "Without a link"),
+        ("cheaper", "Other shop is cheaper"), ("dearer", "Other shop is dearer"), ("failed", "Last check found nothing")
+    };
+    var sorts = new[] { ("product", "Product name"), ("gap", "Where we are dearest"), ("checked", "Longest unchecked") };
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/scraper.css")">
+}
+@section Scripts {
+    <script src="@Url.AdminAsset("js/pages/scraper.js")"></script>
+}
+
+<div data-scraper data-targets-url="@Url.Action("Targets")" data-scrape-url="@Url.Action("Scrape")">
+    <form method="get" class="filter-bar" role="search">
+        <div>
+            <label for="scraper-search" class="form-label small mb-1">Search</label>
+            <input id="scraper-search" name="search" value="@query.Search" class="form-control" placeholder="SKU, product or shade" maxlength="100" autocomplete="off">
+        </div>
+        <div>
+            <label for="scraper-state" class="form-label small mb-1">Show</label>
+            <select id="scraper-state" name="state" class="form-select" data-auto-submit>
+                @foreach (var (value, label) in states)
+                {
+                    <option value="@value" selected="@(query.StateOrDefault == value)">@label</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="scraper-sort" class="form-label small mb-1">Sort by</label>
+            <select id="scraper-sort" name="sort" class="form-select" data-auto-submit>
+                @foreach (var (value, label) in sorts)
+                {
+                    <option value="@value" selected="@(query.SortOrDefault == value)">@label</option>
+                }
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary">Filter</button>
+            <a asp-action="Index" class="btn btn-outline-primary">Clear</a>
+        </div>
+    </form>
+
+    <div class="card mb-3">
+        <div class="card-body scraper-toolbar">
+            <div data-scrape-all hidden>
+                <button type="button" class="btn btn-primary" data-scrape-all-start>
+                    <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Check all linked pages
+                </button>
+                <button type="button" class="btn btn-outline-primary" data-scrape-all-stop hidden>Stop</button>
+            </div>
+
+            <form asp-action="ApplyAll" method="post" class="scraper-apply-all">
+                <input type="hidden" name="Return" value="@returnQuery">
+                <div>
+                    <label for="apply-all-decrease" class="form-label small mb-1">Reduce each price by (EGP)</label>
+                    <input id="apply-all-decrease" name="Decrease" type="number" min="0" step="0.01" inputmode="decimal" value="0" class="form-control">
+                </div>
+                <button type="submit" class="btn btn-outline-primary"
+                        data-confirm="Set every variant to the other shop's latest price, less the reduction? Only recent prices in EGP that were not applied yet are used, and a price that would move by more than half is left alone."
+                        data-confirm-ok="Apply all">
+                    Apply all recent prices
+                </button>
+            </form>
+
+            <div class="scraper-progress" data-scrape-progress hidden role="status" aria-live="polite">
+                <div class="progress" role="progressbar" aria-label="Pages checked" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="progress-bar" data-progress-bar></div>
+                </div>
+                <div class="small mt-1" data-progress-text></div>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="card">
+            <div class="empty-state" data-empty="scraper">
+                <i class="bi bi-radar" aria-hidden="true"></i>
+                <strong>No variants match</strong>
+                Try another search or filter.
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card table-panel">
+            <div class="table-responsive">
+                <table class="table admin-table align-middle scraper-table">
+                    <thead>
+                    <tr>
+                        <th>Variant</th>
+                        <th class="text-end">Our price</th>
+                        <th>Page of the other shop</th>
+                        <th>Their price</th>
+                        <th>Gap</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var view in Model.Rows)
+                    {
+                        var row = view.Row;
+                        <tr data-variant="@row.VariantId" data-sku="@row.Sku">
+                            <td class="scraper-product-cell"><partial name="_Product" model="row" /></td>
+                            <td class="text-end">
+                                <div class="money">@view.YourPriceText</div>
+                                @if (!row.VariantActive)
+                                {
+                                    <span class="badge-soft badge-soft-secondary">Inactive</span>
+                                }
+                            </td>
+                            <td class="scraper-link-cell">
+                                <form asp-action="SaveLink" asp-route-id="@row.VariantId" method="post" novalidate>
+                                    <input type="hidden" name="Return" value="@returnQuery">
+                                    <div class="input-group input-group-sm">
+                                        <input type="url" name="Url" value="@row.Url" class="form-control" maxlength="2000" autocomplete="off"
+                                               placeholder="https://... product page of the other shop" aria-label="Page of the other shop for @row.Sku">
+                                        <button type="submit" class="btn btn-outline-primary">Save</button>
+                                    </div>
+                                </form>
+                                @if (view.HasLink)
+                                {
+                                    <div class="small mt-1 d-flex flex-wrap align-items-center gap-3">
+                                        @if (view.LinkHref is { } href)
+                                        {
+                                            <a href="@href" target="_blank" rel="noopener noreferrer nofollow" title="@row.Url"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> @view.Host</a>
+                                        }
+                                        <form asp-action="RemoveLink" asp-route-id="@row.VariantId" method="post">
+                                            <input type="hidden" name="Return" value="@returnQuery">
+                                            <button type="submit" class="btn btn-link btn-sm p-0 text-danger"
+                                                    data-confirm="Remove the link of @row.Sku? The prices already read are kept." data-confirm-ok="Remove link">Remove link</button>
+                                        </form>
+                                    </div>
+                                }
+                            </td>
+                            <td data-cell="reading" class="scraper-reading">
+                                <div class="fw-semibold money" data-field="price" hidden="@(view.PriceText is null)">@view.PriceText</div>
+                                <div class="small text-muted" data-field="checked" hidden="@(view.CheckedText is null)">@view.CheckedText</div>
+                                <div class="small reading-title" data-field="title" title="@view.Latest?.Title" hidden="@(string.IsNullOrEmpty(view.Latest?.Title))">@view.Latest?.Title</div>
+                                <div class="small text-muted" data-field="applied" hidden="@(view.AppliedText is null)">@view.AppliedText</div>
+                                <div class="small text-danger" data-field="error" hidden="@(view.ErrorText is null)">@view.ErrorText</div>
+                                <div class="small text-muted" data-field="empty" hidden="@(view.PriceText is not null || view.ErrorText is not null)">@(view.HasLink ? "Not checked yet." : "Link a page to compare.")</div>
+                            </td>
+                            <td data-cell="gap">
+                                <span class="badge-soft badge-soft-@view.GapTone" data-field="gap" title="@view.GapTitle" hidden="@(view.GapText is null)">@view.GapText</span>
+                            </td>
+                            <td class="scraper-actions">
+                                <form asp-action="Scrape" asp-route-id="@row.VariantId" method="post" data-scrape-form>
+                                    <input type="hidden" name="Return" value="@returnQuery">
+                                    <button type="submit" class="btn btn-sm btn-primary w-100" disabled="@(!view.HasLink)">Check price</button>
+                                </form>
+                                <form asp-action="Apply" asp-route-id="@row.VariantId" method="post" data-apply-form>
+                                    <input type="hidden" name="Return" value="@returnQuery">
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" name="Decrease" value="0" min="0" step="0.01" inputmode="decimal" class="form-control"
+                                               aria-label="Reduce the price by (EGP) for @row.Sku" title="Reduce the other shop's price by this many EGP">
+                                        <button type="submit" class="btn btn-outline-primary" disabled="@(!view.CanApply)"
+                                                data-apply-button data-confirm="@view.ConfirmText" data-confirm-ok="Apply price">Apply</button>
+                                    </div>
+                                </form>
+                                <div class="small text-muted" data-field="hint" hidden="@(!view.HasLink || view.ApplyHint is null)">@view.ApplyHint</div>
+                                <a asp-action="History" asp-route-id="@row.VariantId" asp-all-route-data="@query.ToRouteValues().ToDictionary(pair => pair.Key, pair => pair.Value?.ToString())" class="small">History</a>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <partial name="_Pager" model="PagerModel.For(Context.Request, Model.Page.Page, Model.Page.PageSize, Model.Page.Total)" />
+    }
+</div>

@@ -1,0 +1,170 @@
+@model CustomerDetailsDto
+@{
+    ViewData["Title"] = string.IsNullOrWhiteSpace(Model.FullName) ? Model.Email : Model.FullName;
+    ViewData["Subtitle"] = Model.Email;
+}
+@section Actions {
+    <a asp-action="Index" class="btn btn-outline-primary">Back to customers</a>
+    @if (Url.Action("New", "Orders", new { customer = Model.Id }) is { } newOrderUrl)
+    {
+        <a href="@newOrderUrl" class="btn btn-outline-primary" data-action="new-order">New order</a>
+    }
+    @if (Model.Access == CustomerAccess.Blocked)
+    {
+        <form asp-action="Unblock" asp-route-id="@Model.Id" method="post" class="d-inline">
+            <button type="submit" class="btn btn-primary" data-action="unblock">Unblock customer</button>
+        </form>
+    }
+    else
+    {
+        <form asp-action="Block" asp-route-id="@Model.Id" method="post" class="d-inline"
+              data-confirm="@($"Block {(string.IsNullOrWhiteSpace(Model.FullName) ? Model.Email : Model.FullName)}? They will be signed out everywhere and cannot sign in until you unblock them.")"
+              data-confirm-ok="Block customer">
+            <button type="submit" class="btn btn-outline-danger" data-action="block">Block customer</button>
+        </form>
+        @if (Model.Access == CustomerAccess.LockedTemporarily)
+        {
+            <form asp-action="Unblock" asp-route-id="@Model.Id" method="post" class="d-inline">
+                <button type="submit" class="btn btn-primary" data-action="unblock">Clear lockout</button>
+            </form>
+        }
+    }
+}
+
+<div class="row g-3 mb-4" data-totals>
+    <div class="col-6 col-lg-3">
+        <div class="metric-card"><div class="metric-label">Orders</div><div class="metric-value" data-total="orders">@Model.OrderCount</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="metric-card"><div class="metric-label">Total spent</div><div class="metric-value money" data-total="spent">@AdminFormat.Money(Model.TotalSpent)</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="metric-card"><div class="metric-label">Average order</div><div class="metric-value money" data-total="average">@AdminFormat.Money(Model.AverageOrder)</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="metric-card"><div class="metric-label">Wishlist items</div><div class="metric-value" data-total="wishlist">@Model.WishlistCount</div></div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">Profile</div>
+            <div class="card-body">
+                <dl class="mb-0" data-profile>
+                    <dt>Name</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(Model.FullName) ? "—" : Model.FullName)</dd>
+                    <dt>E-mail</dt>
+                    <dd>@Model.Email</dd>
+                    <dt>Mobile</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(Model.MobileNumber) ? "—" : Model.MobileNumber)</dd>
+                    <dt>Last order</dt>
+                    <dd>@(Model.LastOrderAtUtc is { } last ? AdminFormat.Time(last) : "—")</dd>
+                    <dt>State</dt>
+                    <dd class="mb-0" data-access="@Model.Access.ToString().ToLowerInvariant()">
+                        <span class="badge-soft @CustomerAccessDisplay.BadgeClass(Model.Access)">@CustomerAccessDisplay.Label(Model.Access)</span>
+                        @if (Model.Access == CustomerAccess.Blocked)
+                        {
+                            <div class="text-muted small mt-1">Cannot sign in and has no active sessions, until unblocked.</div>
+                        }
+                        else if (Model.LockedUntilUtc is { } until)
+                        {
+                            <div class="text-muted small mt-1">Too many wrong passwords. Locked until @AdminFormat.Time(until).</div>
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Addresses</div>
+            @if (Model.Addresses.Count == 0)
+            {
+                <div class="card-body text-muted small" data-empty="addresses">No saved addresses.</div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush" data-addresses>
+                    @foreach (var address in Model.Addresses)
+                    {
+                        <li class="list-group-item" data-address>
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <strong>@(string.IsNullOrWhiteSpace(address.Label) ? address.FullName : address.Label)</strong>
+                                @if (address.IsDefault)
+                                {
+                                    <span class="badge-soft badge-soft-primary" data-default>Default</span>
+                                }
+                            </div>
+                            <div>@address.FullName &middot; <span class="mono">@address.MobileNumber</span></div>
+                            <div class="text-muted small">
+                                @(address.StreetAddress + (string.IsNullOrWhiteSpace(address.BuildingApt) ? string.Empty : ", " + address.BuildingApt)),
+                                @address.City, @address.Governorate
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(address.DeliveryNotes))
+                            {
+                                <div class="text-muted small fst-italic">@address.DeliveryNotes</div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card table-panel">
+            <div class="card-header">Recent orders</div>
+            @if (Model.RecentOrders.Count == 0)
+            {
+                <div class="empty-state" data-empty="orders">
+                    <i class="bi bi-bag" aria-hidden="true"></i>
+                    <strong>No orders yet</strong>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table admin-table align-middle" data-orders>
+                        <thead>
+                        <tr>
+                            <th>Order</th>
+                            <th>Placed</th>
+                            <th>Status</th>
+                            <th class="text-end">Total</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var order in Model.RecentOrders)
+                        {
+                            var orderUrl = Url.Action("Details", "Orders", new { id = order.Id });
+                            <tr data-order="@order.OrderNumber">
+                                <td class="mono fw-semibold">
+                                    @if (orderUrl is not null)
+                                    {
+                                        <a href="@orderUrl">@order.OrderNumber</a>
+                                    }
+                                    else
+                                    {
+                                        @order.OrderNumber
+                                    }
+                                </td>
+                                <td>@AdminFormat.Time(order.CreatedAtUtc)</td>
+                                <td><span class="badge-soft @CustomerAccessDisplay.StatusBadgeClass(order.Status)">@order.Status</span></td>
+                                <td class="text-end money">@AdminFormat.Money(order.Total)</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                @if (Model.OrderCount > Model.RecentOrders.Count)
+                {
+                    <div class="card-body text-muted small">Showing the latest @Model.RecentOrders.Count of @Model.OrderCount orders.</div>
+                }
+            }
+        </div>
+        @if (Model.CancelledOrderCount > 0)
+        {
+            <p class="text-muted small mt-2 mb-0" data-cancelled>@Model.CancelledOrderCount of the orders were cancelled; cancelled orders are not counted in the amounts above.</p>
+        }
+    </div>
+</div>

@@ -1,0 +1,159 @@
+@model ProductIndexModel
+@{
+    ViewData["Title"] = "Products";
+    ViewData["Subtitle"] = "Everything the store sells, with its shades, images and stock at a glance.";
+    var filter = Model.Filter;
+    var sorts = new[]
+    {
+        ("newest", "Newest first"), ("featured", "Featured first"), ("bestSellers", "Best sellers"),
+        ("priceAsc", "Price: low to high"), ("priceDesc", "Price: high to low")
+    };
+}
+@section Actions {
+    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New product</a>
+}
+
+<form method="get" asp-action="Index" class="filter-bar">
+    <div>
+        <label for="filter-search" class="form-label small mb-1">Search</label>
+        <input id="filter-search" name="search" value="@filter.Search" class="form-control" placeholder="Name, brand, sub-category" autocomplete="off">
+    </div>
+    <div>
+        <label for="filter-status" class="form-label small mb-1">Status</label>
+        <select id="filter-status" name="status" class="form-select" data-auto-submit>
+            <option value="all" selected="@(filter.Status == "all")">All</option>
+            <option value="published" selected="@(filter.Status == "published")">Published</option>
+            <option value="archived" selected="@(filter.Status == "archived")">Archived</option>
+        </select>
+    </div>
+    <div>
+        <label for="filter-category" class="form-label small mb-1">Category</label>
+        <select id="filter-category" name="category" class="form-select" data-auto-submit>
+            <option value="">All categories</option>
+            @foreach (var category in Model.Categories)
+            {
+                <option value="@category.Id" selected="@(filter.Category == category.Id)">@category.Name.En</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label for="filter-brand" class="form-label small mb-1">Brand</label>
+        <select id="filter-brand" name="brand" class="form-select" data-auto-submit>
+            <option value="">All brands</option>
+            @foreach (var brand in Model.Brands)
+            {
+                <option value="@brand.Id" selected="@(filter.Brand == brand.Id || filter.Brand == brand.Name)">@brand.Name</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label for="filter-sort" class="form-label small mb-1">Sort</label>
+        <select id="filter-sort" name="sort" class="form-select" data-auto-submit>
+            @foreach (var (key, label) in sorts)
+            {
+                <option value="@key" selected="@(filter.Sort == key)">@label</option>
+            }
+        </select>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-outline-primary">Search</button>
+        <a asp-action="Index" class="btn btn-link">Clear</a>
+    </div>
+</form>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="card">
+        <div class="empty-state" data-empty="products">
+            <i class="bi bi-box-seam" aria-hidden="true"></i>
+            <strong>No products found</strong>
+            Change the filters, or add a product to the catalogue.
+        </div>
+    </div>
+}
+else
+{
+    <div class="card table-panel">
+        <div class="table-responsive">
+            <table class="table admin-table align-middle">
+                <thead>
+                <tr>
+                    <th></th>
+                    <th>Product</th>
+                    <th>Brand</th>
+                    <th>Category</th>
+                    <th class="text-end">From</th>
+                    <th class="text-end">Variants</th>
+                    <th class="text-end">Stock</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    var product = row.Product;
+                    <tr data-product="@product.Id" data-status="@product.Status">
+                        <td>
+                            @if (row.Thumbnail is { } thumbnail)
+                            {
+                                <img class="thumb" src="@thumbnail" alt="" loading="lazy">
+                            }
+                            else
+                            {
+                                <span class="thumb d-inline-flex align-items-center justify-content-center text-muted"><i class="bi bi-image" aria-hidden="true"></i></span>
+                            }
+                        </td>
+                        <td>
+                            <a asp-action="Edit" asp-route-id="@product.Id" class="fw-semibold text-decoration-none">@product.Name.En</a>
+                            @if (!string.IsNullOrWhiteSpace(product.Name.Ar))
+                            {
+                                <div class="text-muted small" dir="rtl">@product.Name.Ar</div>
+                            }
+                        </td>
+                        <td>@product.Brand</td>
+                        <td>@row.CategoryName</td>
+                        <td class="text-end money">@AdminFormat.Money(row.FromPrice)</td>
+                        <td class="text-end">@product.Variants.Count</td>
+                        <td class="text-end" data-stock="@row.TotalStock">
+                            @row.TotalStock
+                            @if (row.HasLowStock)
+                            {
+                                <span class="badge-soft badge-soft-warning ms-1" title="At least one variant has @ProductRow.LowStock or fewer left">Low</span>
+                            }
+                        </td>
+                        <td>
+                            @if (row.IsArchived)
+                            {
+                                <span class="badge-soft badge-soft-secondary">Archived</span>
+                            }
+                            else
+                            {
+                                <span class="badge-soft badge-soft-success">Published</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Edit" asp-route-id="@product.Id" class="btn btn-sm btn-outline-primary">Edit</a>
+                            @if (row.IsArchived)
+                            {
+                                <form asp-action="Restore" asp-route-id="@product.Id" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Restore</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-action="Archive" asp-route-id="@product.Id" method="post" class="d-inline"
+                                      data-confirm="@($"Archive \"{product.Name.En}\"? It will disappear from the store. You can restore it later.")" data-confirm-ok="Archive">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Archive</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <partial name="_Pager" model="PagerModel.For(Context.Request, Model.Page, Model.PageSize, Model.Total)" />
+}

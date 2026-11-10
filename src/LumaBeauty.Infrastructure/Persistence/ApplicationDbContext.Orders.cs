@@ -22,7 +22,7 @@ public sealed partial class ApplicationDbContext
                     "CK_Orders_Status",
                     "[Status] IN ('Pending','Confirmed','Shipped','Delivered','Cancelled')");
                 table.HasCheckConstraint("CK_Orders_PaymentStatus", "[PaymentStatus] IN ('Unpaid','Collected')");
-                table.HasCheckConstraint("CK_Orders_Origin", "[Origin] IN ('Customer','Guest','LegacyImport')");
+                table.HasCheckConstraint("CK_Orders_Origin", "[Origin] IN ('Customer','Guest','LegacyImport','Admin')");
                 table.HasCheckConstraint("CK_Orders_DiscountWithinSubtotal", "[DiscountAmount] <= [Subtotal]");
                 table.HasCheckConstraint(
                     "CK_Orders_TotalArithmetic", "[Total] = [Subtotal] - [DiscountAmount] + [DeliveryFee]");

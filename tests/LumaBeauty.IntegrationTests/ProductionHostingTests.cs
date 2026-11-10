@@ -75,6 +75,28 @@ public sealed class ProductionConfigurationTests
     }
 
     [Theory]
+    [InlineData("http://shop.example.com")]
+    [InlineData("shop.example.com")]
+    public void A_reset_link_base_that_is_not_an_absolute_https_address_is_refused(string value)
+    {
+        var settings = Valid();
+        settings["PasswordReset:LinkBaseUrl"] = value;
+
+        var problems = Validate(settings);
+
+        Assert.Contains(problems, problem => problem.Contains("PasswordReset:LinkBaseUrl", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_https_reset_link_base_is_accepted()
+    {
+        var settings = Valid();
+        settings["PasswordReset:LinkBaseUrl"] = "https://shop.example.com";
+
+        Assert.Empty(Validate(settings));
+    }
+
+    [Theory]
     [InlineData("DataProtection:KeysPath")]
     [InlineData("Uploads:RootPath")]
     public void Durable_folders_must_not_live_inside_the_application_folder(string key)

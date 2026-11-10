@@ -1,0 +1,22 @@
+@model CategoryFormModel
+@{
+    ViewData["Title"] = "New category";
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/reference-data.css")">
+}
+@section Actions {
+    <a asp-action="Index" class="btn btn-outline-primary">Back to categories</a>
+}
+
+<div class="card">
+    <div class="card-body">
+        <form asp-action="Create" method="post" enctype="multipart/form-data" novalidate>
+            <partial name="_Form" model="Model" />
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="@Url.AdminAsset("js/pages/reference-data.js")"></script>
+}

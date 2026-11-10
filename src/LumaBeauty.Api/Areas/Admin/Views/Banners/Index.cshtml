@@ -1,0 +1,155 @@
+@model BannerIndexModel
+@{
+    ViewData["Title"] = "Banners";
+    ViewData["Subtitle"] = "The promotional banners on the storefront's home page, in the order customers see them.";
+}
+@section Actions {
+    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New banner</a>
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/banners.css")">
+}
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="card">
+        <div class="empty-state" data-empty="banners">
+            <i class="bi bi-images" aria-hidden="true"></i>
+            <strong>No banners yet</strong>
+            Add a banner to promote a collection or a coupon on the home page.
+        </div>
+    </div>
+}
+else
+{
+    <p class="text-muted small">@Model.ActiveCount of @Model.Rows.Count shown on the storefront.</p>
+    <div class="card table-panel">
+        <div class="table-responsive">
+            <table class="table admin-table align-middle">
+                <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Banner</th>
+                    <th>Badge</th>
+                    <th>Button</th>
+                    <th>Coupon</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    var banner = row.Banner;
+                    <tr data-banner="@banner.Id" data-position="@row.Position" data-active="@(banner.Active ? "true" : "false")">
+                        <td><span class="banner-position">@row.Position</span></td>
+                        <td>
+                            <div class="d-flex align-items-center gap-3">
+                                @if (string.IsNullOrWhiteSpace(banner.ImageUrl))
+                                {
+                                    <span class="banner-thumb banner-thumb-empty"><i class="bi bi-image" aria-hidden="true"></i></span>
+                                }
+                                else
+                                {
+                                    <img class="banner-thumb" src="@banner.ImageUrl" alt="" loading="lazy">
+                                }
+                                <div>
+                                    <div class="fw-semibold" data-title-en>@banner.Title.En</div>
+                                    <div class="text-muted small" dir="rtl" lang="ar" data-title-ar>@banner.Title.Ar</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            @if (banner.Badge.En.Length == 0 && banner.Badge.Ar.Length == 0)
+                            {
+                                <span class="text-muted">&mdash;</span>
+                            }
+                            else
+                            {
+                                <div data-badge-en>@banner.Badge.En</div>
+                                <div class="text-muted small" dir="rtl" lang="ar">@banner.Badge.Ar</div>
+                            }
+                        </td>
+                        <td>
+                            @if (banner.CtaText.En.Length == 0 && banner.CtaText.Ar.Length == 0)
+                            {
+                                <span class="text-muted">&mdash;</span>
+                            }
+                            else
+                            {
+                                <div>@banner.CtaText.En</div>
+                                <div class="text-muted small" dir="rtl" lang="ar">@banner.CtaText.Ar</div>
+                            }
+                            @if (row.CategoryName is not null)
+                            {
+                                <div class="text-muted small" data-category="@banner.CtaCategory"><i class="bi bi-arrow-right" aria-hidden="true"></i> @row.CategoryName</div>
+                            }
+                        </td>
+                        <td>
+                            @if (row.Coupon is { } linked)
+                            {
+                                var couponUrl = Url.Action("Edit", "Coupons", new { area = "Admin", id = linked.Coupon.Code });
+                                <div>
+                                    @if (couponUrl is not null)
+                                    {
+                                        <a href="@couponUrl" class="mono fw-semibold" data-coupon>@linked.Coupon.Code</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="mono fw-semibold" data-coupon>@linked.Coupon.Code</span>
+                                    }
+                                </div>
+                                <span class="badge-soft @linked.BadgeClass" data-coupon-state="@linked.State">@linked.Label</span>
+                            }
+                            else if (row.CouponMissing)
+                            {
+                                <div class="mono fw-semibold" data-coupon>@banner.DiscountCode</div>
+                                <span class="badge-soft badge-soft-danger" data-coupon-state="Missing">Does not exist</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">&mdash;</span>
+                            }
+                        </td>
+                        <td>
+                            @if (banner.Active)
+                            {
+                                <span class="badge-soft badge-soft-success">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge-soft badge-soft-secondary">Switched off</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <form asp-action="MoveUp" asp-route-id="@banner.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-primary" title="Move up" aria-label="Move @banner.Title.En up"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+                            </form>
+                            <form asp-action="MoveDown" asp-route-id="@banner.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-primary" title="Move down" aria-label="Move @banner.Title.En down"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+                            </form>
+                            <a asp-action="Edit" asp-route-id="@banner.Id" class="btn btn-sm btn-outline-primary">Edit</a>
+                            @if (banner.Active)
+                            {
+                                <form asp-action="Deactivate" asp-route-id="@banner.Id" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Switch off</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-action="Activate" asp-route-id="@banner.Id" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Switch on</button>
+                                </form>
+                            }
+                            <form asp-action="Delete" asp-route-id="@banner.Id" method="post" class="d-inline"
+                                  data-confirm="@($"Delete the banner \"{banner.Title.En}\"? This cannot be undone.")" data-confirm-ok="Delete">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

@@ -95,6 +95,7 @@ public static class ApiResults
         ErrorCodes.NotFound => StatusCodes.Status404NotFound,
         ErrorCodes.InternalError => StatusCodes.Status500InternalServerError,
         ErrorCodes.OutcomeUnknown => StatusCodes.Status503ServiceUnavailable,
+        ErrorCodes.EmailUnavailable => StatusCodes.Status503ServiceUnavailable,
         ErrorCodes.RateLimited => StatusCodes.Status429TooManyRequests,
         ErrorCodes.EmailAlreadyRegistered => StatusCodes.Status409Conflict,
         ErrorCodes.InsufficientStock => StatusCodes.Status409Conflict,
@@ -110,6 +111,7 @@ public static class ApiResults
         ErrorCodes.PaymentConflict => StatusCodes.Status409Conflict,
         ErrorCodes.PaymentCollectedCannotCancel => StatusCodes.Status409Conflict,
         ErrorCodes.PaymentNotEligible => StatusCodes.Status409Conflict,
+        ErrorCodes.ConcurrencyConflict => StatusCodes.Status409Conflict,
         _ => StatusCodes.Status400BadRequest
     };
 
@@ -132,6 +134,9 @@ public static class ApiResults
         ErrorCodes.QuoteExpired => "Quote expired",
         ErrorCodes.CouponNotApplicable => "Coupon cannot be applied",
         ErrorCodes.InventoryConflict => "Stock changed since it was loaded",
+        ErrorCodes.ConcurrencyConflict => "Changed by someone else",
+        ErrorCodes.InvalidResetToken => "Reset link invalid or expired",
+        ErrorCodes.EmailUnavailable => "Email unavailable",
         ErrorCodes.CsrfVerificationFailed => "Request could not be verified",
         ErrorCodes.InternalError => "An unexpected error occurred",
         ErrorCodes.OutcomeUnknown => "The result could not be confirmed",

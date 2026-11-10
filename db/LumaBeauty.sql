@@ -956,3 +956,107 @@ END;
 
 COMMIT;
 GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102113444_AllowAdminOrderOrigin'
+)
+BEGIN
+    ALTER TABLE [Orders] DROP CONSTRAINT [CK_Orders_Origin];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102113444_AllowAdminOrderOrigin'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Orders] ADD CONSTRAINT [CK_Orders_Origin] CHECK ([Origin] IN (''Customer'',''Guest'',''LegacyImport'',''Admin''))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102113444_AllowAdminOrderOrigin'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261102113444_AllowAdminOrderOrigin', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102131312_AddCompetitorPrices'
+)
+BEGIN
+    CREATE TABLE [CompetitorPrices] (
+        [Id] bigint NOT NULL IDENTITY,
+        [VariantId] nvarchar(64) NOT NULL,
+        [Url] nvarchar(2000) NOT NULL,
+        [Price] decimal(18,2) NOT NULL,
+        [Currency] nvarchar(3) NULL,
+        [Strategy] nvarchar(20) NOT NULL,
+        [Engine] nvarchar(20) NOT NULL,
+        [PageTitle] nvarchar(200) NULL,
+        [ReadAtUtc] datetime2 NOT NULL,
+        [AppliedPrice] decimal(18,2) NULL,
+        [AppliedAtUtc] datetime2 NULL,
+        [AppliedBy] nvarchar(450) NULL,
+        CONSTRAINT [PK_CompetitorPrices] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_CompetitorPrices_Applied] CHECK (([AppliedPrice] IS NULL AND [AppliedAtUtc] IS NULL AND [AppliedBy] IS NULL) OR ([AppliedPrice] > 0 AND [AppliedAtUtc] IS NOT NULL AND [AppliedBy] IS NOT NULL)),
+        CONSTRAINT [CK_CompetitorPrices_Currency] CHECK ([Currency] IS NULL OR LEN([Currency]) = 3),
+        CONSTRAINT [CK_CompetitorPrices_Price] CHECK ([Price] > 0),
+        CONSTRAINT [FK_CompetitorPrices_ProductVariants_VariantId] FOREIGN KEY ([VariantId]) REFERENCES [ProductVariants] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102131312_AddCompetitorPrices'
+)
+BEGIN
+    CREATE TABLE [CompetitorLinks] (
+        [VariantId] nvarchar(64) NOT NULL,
+        [Url] nvarchar(2000) NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        [LastCheckedAtUtc] datetime2 NULL,
+        [LastError] nvarchar(300) NULL,
+        [LastPriceId] bigint NULL,
+        CONSTRAINT [PK_CompetitorLinks] PRIMARY KEY ([VariantId]),
+        CONSTRAINT [CK_CompetitorLinks_Url] CHECK (LEN([Url]) > 0),
+        CONSTRAINT [FK_CompetitorLinks_CompetitorPrices_LastPriceId] FOREIGN KEY ([LastPriceId]) REFERENCES [CompetitorPrices] ([Id]),
+        CONSTRAINT [FK_CompetitorLinks_ProductVariants_VariantId] FOREIGN KEY ([VariantId]) REFERENCES [ProductVariants] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102131312_AddCompetitorPrices'
+)
+BEGIN
+    CREATE INDEX [IX_CompetitorLinks_LastPriceId] ON [CompetitorLinks] ([LastPriceId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102131312_AddCompetitorPrices'
+)
+BEGIN
+    CREATE INDEX [IX_CompetitorPrices_VariantId_ReadAtUtc] ON [CompetitorPrices] ([VariantId], [ReadAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261102131312_AddCompetitorPrices'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261102131312_AddCompetitorPrices', N'10.0.14');
+END;
+
+COMMIT;
+GO

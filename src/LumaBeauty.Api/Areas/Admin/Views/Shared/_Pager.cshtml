@@ -1,0 +1,46 @@
+@* Usage: <partial name="_Pager" model="PagerModel.For(Context.Request, Model.Page, Model.PageSize, Model.Total)" /> *@
+@model PagerModel
+@{
+    // At most seven page links around the current page: first, last, and a window of five.
+    var first = Math.Max(1, Model.Page - 2);
+    var last = Math.Min(Model.TotalPages, Model.Page + 2);
+}
+@if (Model.TotalPages > 0)
+{
+    <nav class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3" aria-label="Pages">
+        <span class="text-muted small">Showing @Model.From-@Model.To of @Model.Total</span>
+        @if (Model.TotalPages > 1)
+        {
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(Model.Page <= 1 ? "disabled" : null)">
+                    <a class="page-link" href="@Model.UrlFor(Math.Max(1, Model.Page - 1))" aria-label="Previous page">&laquo;</a>
+                </li>
+                @if (first > 1)
+                {
+                    <li class="page-item"><a class="page-link" href="@Model.UrlFor(1)">1</a></li>
+                    @if (first > 2)
+                    {
+                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                    }
+                }
+                @for (var number = first; number <= last; number++)
+                {
+                    <li class="page-item @(number == Model.Page ? "active" : null)">
+                        <a class="page-link" href="@Model.UrlFor(number)" aria-current="@(number == Model.Page ? "page" : null)">@number</a>
+                    </li>
+                }
+                @if (last < Model.TotalPages)
+                {
+                    @if (last < Model.TotalPages - 1)
+                    {
+                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                    }
+                    <li class="page-item"><a class="page-link" href="@Model.UrlFor(Model.TotalPages)">@Model.TotalPages</a></li>
+                }
+                <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : null)">
+                    <a class="page-link" href="@Model.UrlFor(Math.Min(Model.TotalPages, Model.Page + 1))" aria-label="Next page">&raquo;</a>
+                </li>
+            </ul>
+        }
+    </nav>
+}

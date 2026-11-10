@@ -1,3 +1,4 @@
+using LumaBeauty.Application.Common;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,9 +54,9 @@ public static class IdentitySeeder
                         string.Join("; ", created.Errors.Select(error => error.Description)));
                 }
             }
-            else if (!await users.IsInRoleAsync(existing, AccountService.AdminRole))
+            else if (!await users.IsInRoleAsync(existing, AccountRoles.Admin))
             {
-                await users.AddToRoleAsync(existing, AccountService.AdminRole);
+                await users.AddToRoleAsync(existing, AccountRoles.Admin);
             }
         }
 
@@ -80,7 +81,7 @@ public static class IdentitySeeder
                 var created = await users.CreateAsync(customer, demoPassword);
                 if (created.Succeeded)
                 {
-                    await users.AddToRoleAsync(customer, AccountService.CustomerRole);
+                    await users.AddToRoleAsync(customer, AccountRoles.Customer);
                     logger.LogInformation("Provisioned demo customer {Email}", demoEmail);
                 }
                 else

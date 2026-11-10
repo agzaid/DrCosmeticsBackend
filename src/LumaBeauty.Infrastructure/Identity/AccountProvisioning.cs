@@ -1,3 +1,4 @@
+using LumaBeauty.Application.Common;
 using Microsoft.AspNetCore.Identity;
 
 namespace LumaBeauty.Infrastructure.Identity;
@@ -10,7 +11,7 @@ public static class AccountProvisioning
 {
     public static async Task EnsureRolesAsync(RoleManager<IdentityRole> roles)
     {
-        foreach (var role in new[] { AccountService.AdminRole, AccountService.CustomerRole })
+        foreach (var role in new[] { AccountRoles.Admin, AccountRoles.Customer })
         {
             if (!await roles.RoleExistsAsync(role))
             {
@@ -46,7 +47,7 @@ public static class AccountProvisioning
         var created = await users.CreateAsync(admin, password);
         if (created.Succeeded)
         {
-            await users.AddToRoleAsync(admin, AccountService.AdminRole);
+            await users.AddToRoleAsync(admin, AccountRoles.Admin);
         }
 
         return created;

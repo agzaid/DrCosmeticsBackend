@@ -113,7 +113,7 @@ public sealed class ProductReadQueries : IProductReadQueries
                 .ThenBy(product => product.Id)
         };
 
-        var page = Math.Max(1, request.Page);
+        var page = Paging.ClampPage(request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 60);
 
         var rows = await ordered

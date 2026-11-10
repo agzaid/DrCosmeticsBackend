@@ -1,0 +1,19 @@
+@* A variant's product as a thumbnail with both names, then SKU, shade and size. *@
+@model StockVariantDto
+<div class="d-flex align-items-center gap-2">
+    @if (string.IsNullOrEmpty(Model.ImageUrl))
+    {
+        <span class="thumb" aria-hidden="true"></span>
+    }
+    else
+    {
+        <img class="thumb" src="@Model.ImageUrl" alt="" loading="lazy">
+    }
+    <div>
+        <div class="fw-semibold">@Model.ProductNameEn</div>
+        @if (!string.IsNullOrWhiteSpace(Model.ProductNameAr))
+        {
+            <div class="text-muted small" dir="rtl" lang="ar">@Model.ProductNameAr</div>
+        }
+    </div>
+</div>

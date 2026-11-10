@@ -1,0 +1,23 @@
+@* A variant as a thumbnail with both product names, then its SKU, shade and size. *@
+@model CompetitorRowDto
+@{
+    var detail = string.Join(" \u00B7 ", new[] { Model.ShadeEn, Model.Size }.Where(part => !string.IsNullOrWhiteSpace(part)));
+}
+<div class="d-flex align-items-center gap-2">
+    @if (string.IsNullOrEmpty(Model.ImageUrl))
+    {
+        <span class="thumb" aria-hidden="true"></span>
+    }
+    else
+    {
+        <img class="thumb" src="@Model.ImageUrl" alt="" loading="lazy">
+    }
+    <div class="min-w-0">
+        <div class="fw-semibold">@Model.ProductNameEn</div>
+        @if (!string.IsNullOrWhiteSpace(Model.ProductNameAr))
+        {
+            <div class="text-muted small" dir="rtl" lang="ar">@Model.ProductNameAr</div>
+        }
+        <div class="small text-muted"><span class="mono">@Model.Sku</span>@(detail.Length > 0 ? " \u00B7 " + detail : null)</div>
+    </div>
+</div>

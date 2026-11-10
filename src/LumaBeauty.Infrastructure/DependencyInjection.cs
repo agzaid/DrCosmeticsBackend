@@ -7,8 +7,10 @@ using LumaBeauty.Application.Common;
 using LumaBeauty.Application.Customers;
 using LumaBeauty.Application.Orders;
 using LumaBeauty.Infrastructure.Checkout;
+using LumaBeauty.Infrastructure.Email;
 using LumaBeauty.Infrastructure.Identity;
 using LumaBeauty.Infrastructure.Persistence;
+using LumaBeauty.Infrastructure.PriceScraping;
 using LumaBeauty.Infrastructure.ReadQueries;
 using LumaBeauty.Infrastructure.Repositories;
 using LumaBeauty.Infrastructure.Maintenance;
@@ -58,23 +60,20 @@ public static class DependencyInjection
             .AddSignInManager()
             .AddDefaultTokenProviders();
 
+        // A reset link and the token inside it live for the same time, so the text of the email is true.
+        var passwordResetMinutes = Math.Clamp(configuration.GetValue("PasswordReset:TokenLifetimeMinutes", 60), 5, 1440);
+        services.AddSingleton(new PasswordResetSettings(configuration["PasswordReset:LinkBaseUrl"], passwordResetMinutes));
+        services.Configure<DataProtectionTokenProviderOptions>(options =>
+            options.TokenLifespan = TimeSpan.FromMinutes(passwordResetMinutes));
+        services.AddSingleton<PasswordResetThrottle>();
+        services.AddEmail(configuration);
+
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<ITransactionRunner, TransactionRunner>();
 
-        services.AddScoped<IProductRepository, ProductRepository>();
-        services.AddScoped<IOrderRepository, OrderRepository>();
-        services.AddScoped<IDiscountRepository, DiscountRepository>();
-        services.AddScoped<IInventoryRepository, InventoryRepository>();
-        services.AddScoped<ICustomerAddressRepository, CustomerAddressRepository>();
-        services.AddScoped<IWishlistRepository, WishlistRepository>();
-        services.AddScoped<IBannerRepository, BannerRepository>();
-
-        services.AddScoped<IProductReadQueries, ProductReadQueries>();
-        services.AddScoped<IOrderReadQueries, OrderReadQueries>();
-        services.AddScoped<IPromotionReadQueries, PromotionReadQueries>();
-        services.AddScoped<IAdminOrderReadQueries, AdminOrderReadQueries>();
-        services.AddScoped<IAdminMetricsQueries, AdminMetricsQueries>();
+        RegisterDataAccess(services);
+        services.AddPriceScraping(configuration);
 
         services.AddScoped<IIdempotencyStore, IdempotencyStore>();
         services.AddScoped<IGuestSessionStore, GuestSessionStore>();
@@ -130,43 +129,46 @@ public static class DependencyInjection
         return services;
     }
 
+    /// <summary>
+    /// Repositories and read queries implement the Application layer's interfaces. Every public class in the
+    /// Repositories and ReadQueries folders is registered (scoped) under each of those interfaces, so a new data
+    /// access class needs no registration line.
+    /// </summary>
+    private static void RegisterDataAccess(IServiceCollection services)
+    {
+        var applicationAssembly = typeof(IUnitOfWork).Assembly;
+        var dataAccessNamespaces = new[]
+        {
+            "LumaBeauty.Infrastructure.Repositories",
+            "LumaBeauty.Infrastructure.ReadQueries"
+        };
+
+        foreach (var type in typeof(DependencyInjection).Assembly.GetExportedTypes())
+        {
+            if (type is not { IsClass: true, IsAbstract: false } || !dataAccessNamespaces.Contains(type.Namespace))
+            {
+                continue;
+            }
+
+            foreach (var contract in type.GetInterfaces().Where(contract => contract.Assembly == applicationAssembly))
+            {
+                services.AddScoped(contract, type);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Every public class in the Application layer whose name ends in "Handler" is one use case, registered (scoped)
+    /// as itself. A new use case needs no registration line.
+    /// </summary>
     private static void RegisterHandlers(IServiceCollection services)
     {
-        services.AddScoped<GetProductsQueryHandler>();
-        services.AddScoped<GetProductDetailsQueryHandler>();
-        services.AddScoped<GetReferenceDataQueryHandler>();
-
-        services.AddScoped<QuoteCheckoutQueryHandler>();
-        services.AddScoped<PlaceOrderCommandHandler>();
-        services.AddScoped<GetOrderQueryHandler>();
-        services.AddScoped<GetCheckoutAttemptQueryHandler>();
-        services.AddScoped<GetCustomerOrdersQueryHandler>();
-        services.AddScoped<CancelOrderCommandHandler>();
-        services.AddScoped<ChangeOrderStatusCommandHandler>();
-        services.AddScoped<CollectPaymentCommandHandler>();
-        services.AddScoped<GetAdminOrdersQueryHandler>();
-        services.AddScoped<GetAdminMetricsQueryHandler>();
-
-        services.AddScoped<RegisterCustomerCommandHandler>();
-        services.AddScoped<LoginCommandHandler>();
-        services.AddScoped<GetCurrentUserQueryHandler>();
-
-        services.AddScoped<GetAddressesQueryHandler>();
-        services.AddScoped<AddAddressCommandHandler>();
-        services.AddScoped<DeleteAddressCommandHandler>();
-        services.AddScoped<GetWishlistQueryHandler>();
-        services.AddScoped<AddWishlistCommandHandler>();
-        services.AddScoped<RemoveWishlistCommandHandler>();
-
-        services.AddScoped<GetAdminProductsQueryHandler>();
-        services.AddScoped<CreateProductCommandHandler>();
-        services.AddScoped<UpdateProductCommandHandler>();
-        services.AddScoped<ArchiveProductCommandHandler>();
-        services.AddScoped<AdjustInventoryCommandHandler>();
-        services.AddScoped<GetDiscountsQueryHandler>();
-        services.AddScoped<CreateDiscountCommandHandler>();
-        services.AddScoped<ArchiveDiscountCommandHandler>();
-        services.AddScoped<SaveBannersCommandHandler>();
-        services.AddScoped<UploadImageCommandHandler>();
+        foreach (var type in typeof(IUnitOfWork).Assembly.GetExportedTypes())
+        {
+            if (type is { IsClass: true, IsAbstract: false } && type.Name.EndsWith("Handler", StringComparison.Ordinal))
+            {
+                services.AddScoped(type);
+            }
+        }
     }
 }

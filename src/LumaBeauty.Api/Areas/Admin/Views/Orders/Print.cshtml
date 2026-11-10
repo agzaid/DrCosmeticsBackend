@@ -1,0 +1,124 @@
+@* The order slip / packing list. A page of its own: no menu, no admin chrome, only what goes in the parcel. *@
+@model AdminOrderViewDto
+@{
+    Layout = null;
+    var order = Model.Order;
+    var address = order.ShippingAddress;
+    var unpaid = order.PaymentStatus != "Collected";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Order @order.OrderNumber - Luma</title>
+    <link rel="icon" type="image/svg+xml" href="@Url.AdminAsset("img/favicon.svg")">
+    <link rel="stylesheet" href="@Url.AdminAsset("vendor/bootstrap-5.3.8/css/bootstrap.min.css")">
+    <link rel="stylesheet" href="@Url.AdminAsset("css/admin.css")">
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/orders.css")">
+</head>
+<body class="slip-page">
+<div class="slip" data-slip="@order.OrderNumber">
+    <div class="no-print d-flex justify-content-between mb-3">
+        <a asp-action="Details" asp-route-id="@order.Id" class="btn btn-outline-primary">Back to order</a>
+        <button type="button" class="btn btn-primary" data-print>Print</button>
+    </div>
+
+    <div class="slip-header">
+        <div>
+            <div class="slip-brand">Luma Beauty</div>
+            <div>Order slip</div>
+        </div>
+        <div class="text-end">
+            <div class="fs-5 fw-bold mono">@order.OrderNumber</div>
+            <div>@AdminFormat.Time(order.CreatedAt)</div>
+            <div>Status: @order.Status</div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6">
+            <div class="fw-bold mb-1">Deliver to</div>
+            <div class="slip-box">
+                <div class="fw-semibold">@address.FullName</div>
+                <div class="mono">@address.MobileNumber</div>
+                <div>
+                    @string.Join(", ", new[] { address.StreetAddress, address.BuildingApt }.Where(part => !string.IsNullOrWhiteSpace(part)))
+                </div>
+                <div>@address.City, @address.Governorate</div>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="fw-bold mb-1">Delivery notes</div>
+            <div class="slip-box" data-delivery-notes>@(string.IsNullOrWhiteSpace(address.DeliveryNotes) ? "None" : address.DeliveryNotes)</div>
+        </div>
+    </div>
+
+    <table class="slip-table mb-4">
+        <thead>
+        <tr>
+            <th aria-label="Packed"></th>
+            <th>Product</th>
+            <th>SKU</th>
+            <th class="num">Qty</th>
+            <th class="num">Unit price</th>
+            <th class="num">Line total</th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (var item in order.Items)
+        {
+            <tr data-sku="@item.VariantSku">
+                <td><span class="slip-check"></span></td>
+                <td>
+                    <div class="fw-semibold">@item.ProductName.En</div>
+                    @if (!string.IsNullOrWhiteSpace(item.ProductName.Ar))
+                    {
+                        <div dir="rtl" lang="ar">@item.ProductName.Ar</div>
+                    }
+                    <div class="small">
+                        @item.Brand
+                        @if (item.ShadeName is not null)
+                        {
+                            <span>&middot; @(string.IsNullOrWhiteSpace(item.ShadeName.En) ? item.ShadeName.Ar : item.ShadeName.En)</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(item.Size))
+                        {
+                            <span>&middot; @item.Size</span>
+                        }
+                    </div>
+                </td>
+                <td class="mono">@item.VariantSku</td>
+                <td class="num fw-bold">@item.Quantity</td>
+                <td class="num">@AdminFormat.Money(item.UnitPrice)</td>
+                <td class="num">@AdminFormat.Money(item.UnitPrice * item.Quantity)</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+
+    <div class="slip-totals" data-totals>
+        <div><span>Subtotal</span><span class="money">@AdminFormat.Money(order.Subtotal)</span></div>
+        @if (order.DiscountAmount > 0 || !string.IsNullOrEmpty(order.DiscountCode))
+        {
+            <div><span>Discount @(string.IsNullOrEmpty(order.DiscountCode) ? null : $"({order.DiscountCode})")</span><span class="money">&minus;@AdminFormat.Money(order.DiscountAmount)</span></div>
+        }
+        <div><span>Delivery fee</span><span class="money">@AdminFormat.Money(order.DeliveryFee)</span></div>
+        <div class="grand"><span>Total</span><span class="money">@AdminFormat.Money(order.Total)</span></div>
+    </div>
+
+    <div class="mt-4 slip-box" data-payment-line>
+        @if (unpaid)
+        {
+            <strong>Cash on delivery: collect @AdminFormat.Money(order.Total) from the customer.</strong>
+        }
+        else
+        {
+            <strong>Paid: @AdminFormat.Money(order.PaymentCollectedAmount ?? order.Total) collected@(order.PaymentCollectedAt is { } at ? $" on {AdminFormat.Time(at)}" : null).</strong>
+        }
+    </div>
+</div>
+<script src="@Url.AdminAsset("js/pages/orders.js")"></script>
+</body>
+</html>

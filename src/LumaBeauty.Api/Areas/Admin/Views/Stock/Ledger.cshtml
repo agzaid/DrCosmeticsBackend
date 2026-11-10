@@ -1,0 +1,173 @@
+@model StockLedgerModel
+@{
+    var variant = Model.Variant;
+    var query = Model.Query;
+    ViewData["Title"] = variant is null ? "Stock ledger" : $"Stock history: {variant.Sku}";
+    ViewData["Subtitle"] = variant is null
+        ? "Every change of stock: adjustments, orders placed and orders cancelled. Newest first."
+        : "Every change of this variant's stock. Newest first.";
+}
+@section Actions {
+    @if (variant is not null)
+    {
+        <a asp-action="Adjust" asp-route-id="@variant.VariantId" class="btn btn-primary">Adjust stock</a>
+        <a asp-action="Ledger" class="btn btn-outline-primary">Whole ledger</a>
+    }
+    <a asp-action="Index" class="btn btn-outline-primary">Back to inventory</a>
+}
+
+@if (variant is not null)
+{
+    <div class="card mb-3" data-variant-card>
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <partial name="_Product" model="variant" />
+            <div><span class="text-muted small">SKU</span> <span class="mono">@variant.Sku</span></div>
+            <div>
+                <span class="text-muted small">Stock now</span>
+                <span class="badge-soft @StockPill.Class(variant.Stock)" data-current-stock="@variant.Stock">@variant.Stock</span>
+            </div>
+            @if (Model.Reconciles is { } reconciles)
+            {
+                @if (reconciles)
+                {
+                    <div class="small text-muted" data-reconciled="true">
+                        <i class="bi bi-check-circle text-success" aria-hidden="true"></i>
+                        Adds up: @Model.Page.FirstPreviousStock @(Model.Page.NetChange >= 0 ? "+" : "-") @Math.Abs(Model.Page.NetChange) = @variant.Stock
+                    </div>
+                }
+                else
+                {
+                    <div class="small text-danger" data-reconciled="false">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        Does not add up: @Model.Page.FirstPreviousStock @(Model.Page.NetChange >= 0 ? "+" : "-") @Math.Abs(Model.Page.NetChange) is
+                        @(Model.Page.FirstPreviousStock + Model.Page.NetChange), but the stock is @variant.Stock. Stock was changed outside the recorded adjustments.
+                    </div>
+                }
+            }
+        </div>
+    </div>
+}
+
+<form method="get" class="filter-bar" role="search">
+    @if (variant is null)
+    {
+        <div>
+            <label for="ledger-search" class="form-label small mb-1">Search</label>
+            <input id="ledger-search" name="search" value="@query.Search" class="form-control" placeholder="SKU, product or order number" maxlength="100" autocomplete="off">
+        </div>
+    }
+    <div>
+        <label for="ledger-from" class="form-label small mb-1">From</label>
+        <input id="ledger-from" type="date" name="from" value="@query.From?.ToString("yyyy-MM-dd")" class="form-control">
+    </div>
+    <div>
+        <label for="ledger-to" class="form-label small mb-1">To</label>
+        <input id="ledger-to" type="date" name="to" value="@query.To?.ToString("yyyy-MM-dd")" class="form-control">
+    </div>
+    <div>
+        <label for="ledger-reason" class="form-label small mb-1">Reason contains</label>
+        <input id="ledger-reason" name="reason" value="@query.Reason" class="form-control" maxlength="100" autocomplete="off">
+    </div>
+    <div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        @if (variant is null)
+        {
+            <a asp-action="Ledger" class="btn btn-outline-primary">Clear</a>
+        }
+        else
+        {
+            <a asp-action="History" asp-route-id="@variant.VariantId" class="btn btn-outline-primary">Clear</a>
+        }
+    </div>
+</form>
+
+@if (Model.Page.Items.Count == 0)
+{
+    <div class="card">
+        <div class="empty-state" data-empty="ledger">
+            <i class="bi bi-journal-text" aria-hidden="true"></i>
+            <strong>No entries</strong>
+            @(query.IsFiltered ? "Nothing in the ledger matches these filters." : "No stock change has been recorded yet.")
+        </div>
+    </div>
+}
+else
+{
+    <div class="card table-panel">
+        <div class="table-responsive">
+            <table class="table admin-table align-middle">
+                <thead>
+                <tr>
+                    <th>When</th>
+                    <th>Product</th>
+                    <th class="text-end">Change</th>
+                    <th class="text-end">Stock</th>
+                    <th>Reason</th>
+                    <th>Order</th>
+                    <th>By</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var entry in Model.Page.Items)
+                {
+                    <tr data-entry="@entry.Id" data-sku="@entry.Sku" data-delta="@entry.Delta">
+                        <td class="text-nowrap">@AdminFormat.Time(entry.OccurredAtUtc)</td>
+                        <td>
+                            <div>@entry.ProductNameEn</div>
+                            @if (!string.IsNullOrWhiteSpace(entry.ProductNameAr))
+                            {
+                                <div class="text-muted small" dir="rtl" lang="ar">@entry.ProductNameAr</div>
+                            }
+                            @if (variant is null)
+                            {
+                                <a asp-action="History" asp-route-id="@entry.VariantId" class="mono">@entry.Sku</a>
+                            }
+                            else
+                            {
+                                <span class="mono">@entry.Sku</span>
+                            }
+                        </td>
+                        <td class="text-end money">
+                            <span class="badge-soft @(entry.Delta > 0 ? "badge-soft-success" : entry.Delta < 0 ? "badge-soft-danger" : "badge-soft-secondary")">@(entry.Delta > 0 ? "+" : "")@entry.Delta</span>
+                        </td>
+                        <td class="text-end money">@entry.PreviousStock &rarr; @entry.NewStock</td>
+                        <td>@entry.Reason</td>
+                        <td>
+                            @if (entry.OrderNumber is not null)
+                            {
+                                @if (Url.Action("Details", "Orders", new { id = entry.OrderId }) is { } orderUrl)
+                                {
+                                    <a href="@orderUrl" class="mono">@entry.OrderNumber</a>
+                                }
+                                else
+                                {
+                                    <span class="mono">@entry.OrderNumber</span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted">-</span>
+                            }
+                        </td>
+                        <td>
+                            @if (entry.ActorEmail is not null || entry.ActorName is not null)
+                            {
+                                <div>@(entry.ActorName ?? entry.ActorEmail)</div>
+                                @if (entry.ActorName is not null && entry.ActorEmail is not null)
+                                {
+                                    <div class="text-muted small">@entry.ActorEmail</div>
+                                }
+                            }
+                            else
+                            {
+                                <span class="mono">@entry.ActorId</span>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <partial name="_Pager" model="PagerModel.For(Context.Request, Model.Page.Page, Model.Page.PageSize, Model.Page.Total)" />
+}
