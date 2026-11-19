@@ -28,7 +28,13 @@ public sealed class CatalogSearchTests : CatalogTestBase
         using (var scope = Fixture.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.Brands.Add(new Brand { Id = "zephyrine-atelier", Name = "Zephyrine Atelier", Origin = "France" });
+            db.Brands.Add(new Brand
+            {
+                Id = $"brand-{Guid.NewGuid():N}",
+                Slug = "zephyrine-atelier",
+                Name = "Zephyrine Atelier",
+                Origin = "France"
+            });
             await db.SaveChangesAsync();
         }
 
@@ -38,8 +44,8 @@ public sealed class CatalogSearchTests : CatalogTestBase
             new ProductSpec { Id = "srch-name-ar", NameAr = "كريم الكاكايا الملكي" },
             new ProductSpec { Id = "srch-desc-en", DescriptionEn = "Infused with Marzipan extract" },
             new ProductSpec { Id = "srch-desc-ar", DescriptionAr = "بخلاصة الزعفران الفاخر" },
-            new ProductSpec { Id = "srch-brand-1", BrandId = "zephyrine-atelier" },
-            new ProductSpec { Id = "srch-brand-2", BrandId = "zephyrine-atelier", CategoryId = "tools" },
+            new ProductSpec { Id = "srch-brand-1", BrandSlug = "zephyrine-atelier" },
+            new ProductSpec { Id = "srch-brand-2", BrandSlug = "zephyrine-atelier", CategorySlug = "tools" },
             new ProductSpec { Id = "srch-subcat", SubCategory = "Nailology" },
 
             // Wildcard probes: each literal product has a look-alike that would match if the character were a wildcard.

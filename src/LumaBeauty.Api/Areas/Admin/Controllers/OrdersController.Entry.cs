@@ -3,6 +3,11 @@ using LumaBeauty.Api.Areas.Admin.Models.Orders;
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Checkout;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.UseCases.Customers.Queries.GetCustomerDetails;
+using LumaBeauty.Application.UseCases.Customers.Queries.ListCustomers;
+using LumaBeauty.Application.UseCases.OrderEntry.Commands.PlaceAdminOrder;
+using LumaBeauty.Application.UseCases.OrderEntry.Queries.PreviewAdminOrder;
+using LumaBeauty.Application.UseCases.OrderEntry.Queries.SearchOrderEntryVariants;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LumaBeauty.Api.Areas.Admin.Controllers;
@@ -27,7 +32,7 @@ public sealed partial class OrdersController
 
         if (!string.IsNullOrWhiteSpace(customer))
         {
-            var found = await _customerDetails.HandleAsync(customer, 0, cancellationToken);
+            var found = await _mediator.Send(new GetCustomerDetailsQuery(customer, 0), cancellationToken);
             if (found.IsSuccess)
             {
                 form.StartFor(found.Value!);
@@ -42,8 +47,8 @@ public sealed partial class OrdersController
     {
         if (ModelState.IsValid)
         {
-            var result = await _place.HandleAsync(
-                form.ToEntry(), ActorId, form.SubmissionId ?? string.Empty, cancellationToken);
+            var result = await _mediator.Send(
+                new PlaceAdminOrderCommand(form.ToEntry(), ActorId, form.SubmissionId ?? string.Empty), cancellationToken);
 
             if (result.IsSuccess)
             {
@@ -75,7 +80,8 @@ public sealed partial class OrdersController
             .Select(line => new AdminOrderEntryLine(line.VariantId, line.Quantity))
             .ToList();
 
-        var result = await _preview.HandleAsync(lines, request.DiscountCode, request.WaiveDeliveryFee, cancellationToken);
+        var result = await _mediator.Send(
+            new PreviewAdminOrderQuery(lines, request.DiscountCode, request.WaiveDeliveryFee), cancellationToken);
 
         return Json(result.IsSuccess
             ? new OrderPreviewResponse(true, null, OrderTotalsView.From(result.Value!))
@@ -85,7 +91,7 @@ public sealed partial class OrdersController
     [HttpGet]
     public async Task<IActionResult> FindVariants(string? q, CancellationToken cancellationToken)
     {
-        var found = await _variants.HandleAsync(Capped(q), cancellationToken);
+        var found = await _mediator.Send(new SearchOrderEntryVariantsQuery(Capped(q)), cancellationToken);
         return Json(found.Select(VariantOption.From).ToList());
     }
 
@@ -98,7 +104,7 @@ public sealed partial class OrdersController
             return Json(Array.Empty<CustomerOption>());
         }
 
-        var found = await _customers.HandleAsync(term, CustomerStateFilter.All, 1, cancellationToken);
+        var found = await _mediator.Send(new ListCustomersQuery(term, CustomerStateFilter.All, 1), cancellationToken);
         return Json(found.Items
             .Take(CustomerSuggestions)
             .Select(customer => new CustomerOption(
@@ -110,7 +116,8 @@ public sealed partial class OrdersController
     [HttpGet]
     public async Task<IActionResult> CustomerAddresses(string? customerId, CancellationToken cancellationToken)
     {
-        var found = await _customerDetails.HandleAsync(customerId ?? string.Empty, 0, cancellationToken);
+        var found = await _mediator.Send(
+            new GetCustomerDetailsQuery(customerId ?? string.Empty, 0), cancellationToken);
         if (!found.IsSuccess)
         {
             return Problem(detail: "Customer not found.", statusCode: StatusCodes.Status404NotFound);
@@ -145,10 +152,11 @@ public sealed partial class OrdersController
         CheckoutQuoteDto? quote = null;
         if (asked.Count > 0)
         {
-            var priced = await _preview.HandleAsync(
-                asked.Select(line => new AdminOrderEntryLine(line.VariantId, line.Quantity)).ToList(),
-                form.DiscountCode,
-                form.WaiveDeliveryFee,
+            var priced = await _mediator.Send(
+                new PreviewAdminOrderQuery(
+                    asked.Select(line => new AdminOrderEntryLine(line.VariantId, line.Quantity)).ToList(),
+                    form.DiscountCode,
+                    form.WaiveDeliveryFee),
                 cancellationToken);
             quote = priced.IsSuccess ? priced.Value : null;
         }
@@ -164,7 +172,7 @@ public sealed partial class OrdersController
         CustomerIdentityDto? customer = null;
         if (!string.IsNullOrWhiteSpace(form.CustomerId))
         {
-            var found = await _customerDetails.HandleAsync(form.CustomerId, 0, cancellationToken);
+            var found = await _mediator.Send(new GetCustomerDetailsQuery(form.CustomerId, 0), cancellationToken);
             if (found.IsSuccess)
             {
                 customer = new CustomerIdentityDto(found.Value!.Id, found.Value.FullName, found.Value.Email);

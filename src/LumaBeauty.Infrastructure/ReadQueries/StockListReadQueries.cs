@@ -1,4 +1,5 @@
 using LumaBeauty.Application.Administration;
+using LumaBeauty.Application.UseCases.Stock.Queries.GetStockList;
 using LumaBeauty.Domain.Catalog;
 using LumaBeauty.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -13,32 +14,32 @@ public sealed class StockListReadQueries : IStockListReadQueries
     public StockListReadQueries(ApplicationDbContext db) => _db = db;
 
     public async Task<PagedStockDto> SearchAsync(
-        StockListRequest request, CancellationToken cancellationToken = default)
+        GetStockListQuery query, CancellationToken cancellationToken = default)
     {
         // Retired (archived) products are not stocked any more; their variants stay reachable by address.
-        var query = _db.ProductVariants
+        var variants = _db.ProductVariants
             .AsNoTracking()
             .Where(variant => variant.Product!.Status != ProductStatus.Archived);
 
-        if (request.ActiveOnly)
+        if (query.ActiveOnly)
         {
-            query = query.Where(variant => variant.IsActive);
+            variants = variants.Where(variant => variant.IsActive);
         }
 
-        query = request.State switch
+        variants = query.State switch
         {
-            "out" => query.Where(variant => variant.Stock == 0),
-            "low" => query.Where(variant => variant.Stock > 0 && variant.Stock <= StockLevels.LowMax),
-            "in" => query.Where(variant => variant.Stock > StockLevels.LowMax),
-            _ => query
+            "out" => variants.Where(variant => variant.Stock == 0),
+            "low" => variants.Where(variant => variant.Stock > 0 && variant.Stock <= StockLevels.LowMax),
+            "in" => variants.Where(variant => variant.Stock > StockLevels.LowMax),
+            _ => variants
         };
 
-        if (!string.IsNullOrWhiteSpace(request.Search))
+        if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var term = request.Search.Trim();
+            var term = query.Search.Trim();
             var sku = term.ToUpperInvariant();
 
-            query = query.Where(variant =>
+            variants = variants.Where(variant =>
                 variant.Sku.Contains(sku)
                 || variant.Product!.Name.En.Contains(term)
                 || variant.Product!.Name.Ar.Contains(term)
@@ -46,20 +47,20 @@ public sealed class StockListReadQueries : IStockListReadQueries
                     && (variant.ShadeName.En.Contains(term) || variant.ShadeName.Ar.Contains(term))));
         }
 
-        var total = await query.CountAsync(cancellationToken);
+        var total = await variants.CountAsync(cancellationToken);
 
-        var ordered = request.Sort switch
+        var ordered = query.Sort switch
         {
-            "stock-desc" => query.OrderByDescending(variant => variant.Stock).ThenBy(variant => variant.Sku),
-            "sku" => query.OrderBy(variant => variant.Sku),
-            "product" => query.OrderBy(variant => variant.Product!.Name.En).ThenBy(variant => variant.Sku),
-            _ => query.OrderBy(variant => variant.Stock).ThenBy(variant => variant.Sku)
+            "stock-desc" => variants.OrderByDescending(variant => variant.Stock).ThenBy(variant => variant.Sku),
+            "sku" => variants.OrderBy(variant => variant.Sku),
+            "product" => variants.OrderBy(variant => variant.Product!.Name.En).ThenBy(variant => variant.Sku),
+            _ => variants.OrderBy(variant => variant.Stock).ThenBy(variant => variant.Sku)
         };
 
-        var rows = await Project(ordered.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize))
+        var rows = await Project(ordered.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize))
             .ToListAsync(cancellationToken);
 
-        return new PagedStockDto(rows.Select(Map).ToList(), request.Page, request.PageSize, total);
+        return new PagedStockDto(rows.Select(Map).ToList(), query.Page, query.PageSize, total);
     }
 
     public async Task<StockVariantDto?> GetVariantAsync(

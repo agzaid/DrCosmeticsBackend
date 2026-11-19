@@ -24,6 +24,7 @@ public static class CustomerAccessDisplay
         "Pending" => "badge-soft-warning",
         "Confirmed" => "badge-soft-info",
         "Shipped" => "badge-soft-primary",
+        "OutForDelivery" => "badge-soft-primary",
         "Delivered" => "badge-soft-success",
         "Cancelled" => "badge-soft-danger",
         _ => "badge-soft-secondary"

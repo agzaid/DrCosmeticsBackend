@@ -1,7 +1,13 @@
 using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Areas.Admin.Models.Scraper;
-using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.Competitors.Commands.ApplyAllCompetitorPrices;
+using LumaBeauty.Application.UseCases.Competitors.Commands.ApplyCompetitorPrice;
+using LumaBeauty.Application.UseCases.Competitors.Commands.ScrapeCompetitorPrice;
+using LumaBeauty.Application.UseCases.Competitors.Commands.SetCompetitorLink;
+using LumaBeauty.Application.UseCases.Competitors.Queries.GetCompetitorHistory;
+using LumaBeauty.Application.UseCases.Competitors.Queries.GetCompetitorTargets;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LumaBeauty.Api.Areas.Admin.Controllers;
@@ -18,32 +24,12 @@ public sealed class ScraperController : AdminControllerBase
     private const int ListPageSize = 24;
     private const int SkippedShown = 5;
 
-    private readonly GetCompetitorLinksQueryHandler _list;
-    private readonly GetCompetitorTargetsQueryHandler _targets;
-    private readonly GetCompetitorHistoryQueryHandler _history;
-    private readonly SetCompetitorLinkCommandHandler _setLink;
-    private readonly ScrapeCompetitorPriceCommandHandler _scrape;
-    private readonly ApplyCompetitorPriceCommandHandler _apply;
-    private readonly ApplyAllCompetitorPricesCommandHandler _applyAll;
+    private readonly IMediator _mediator;
     private readonly IClock _clock;
 
-    public ScraperController(
-        GetCompetitorLinksQueryHandler list,
-        GetCompetitorTargetsQueryHandler targets,
-        GetCompetitorHistoryQueryHandler history,
-        SetCompetitorLinkCommandHandler setLink,
-        ScrapeCompetitorPriceCommandHandler scrape,
-        ApplyCompetitorPriceCommandHandler apply,
-        ApplyAllCompetitorPricesCommandHandler applyAll,
-        IClock clock)
+    public ScraperController(IMediator mediator, IClock clock)
     {
-        _list = list;
-        _targets = targets;
-        _history = history;
-        _setLink = setLink;
-        _scrape = scrape;
-        _apply = apply;
-        _applyAll = applyAll;
+        _mediator = mediator;
         _clock = clock;
     }
 
@@ -53,7 +39,7 @@ public sealed class ScraperController : AdminControllerBase
     [HttpGet]
     public async Task<IActionResult> Index([FromQuery] ScraperListQuery query, CancellationToken cancellationToken)
     {
-        var page = await _list.HandleAsync(query.ToRequest(ListPageSize), cancellationToken);
+        var page = await _mediator.Send(query.ToQuery(ListPageSize), cancellationToken);
         var now = _clock.UtcNow;
         return View(new ScraperIndexModel(page, query, page.Items.Select(row => new RowView(row, now)).ToList()));
     }
@@ -62,14 +48,14 @@ public sealed class ScraperController : AdminControllerBase
     [HttpGet]
     public async Task<IActionResult> Targets(CancellationToken cancellationToken)
     {
-        var targets = await _targets.HandleAsync(cancellationToken);
+        var targets = await _mediator.Send(new GetCompetitorTargetsQuery(), cancellationToken);
         return Json(targets.Select(target => new ScrapeTarget(target.VariantId, target.Label)).ToList());
     }
 
     [HttpGet]
     public async Task<IActionResult> History(string id, [FromQuery] ScraperListQuery query, CancellationToken cancellationToken)
     {
-        var result = await _history.HandleAsync(id, cancellationToken);
+        var result = await _mediator.Send(new GetCompetitorHistoryQuery(id), cancellationToken);
         if (!result.IsSuccess)
         {
             return NotFound();
@@ -81,7 +67,7 @@ public sealed class ScraperController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> SaveLink(string id, LinkForm form, CancellationToken cancellationToken)
     {
-        var result = await _setLink.HandleAsync(id, form.Url, cancellationToken);
+        var result = await _mediator.Send(new SetCompetitorLinkCommand(id, form.Url), cancellationToken);
 
         if (result.IsSuccess)
         {
@@ -111,7 +97,7 @@ public sealed class ScraperController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> RemoveLink(string id, ReturnForm form, CancellationToken cancellationToken)
     {
-        var result = await _setLink.HandleAsync(id, null, cancellationToken);
+        var result = await _mediator.Send(new SetCompetitorLinkCommand(id, null), cancellationToken);
 
         if (!result.IsSuccess)
         {
@@ -128,7 +114,7 @@ public sealed class ScraperController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> Scrape(string id, ReturnForm form, CancellationToken cancellationToken)
     {
-        var result = await _scrape.HandleAsync(id, cancellationToken);
+        var result = await _mediator.Send(new ScrapeCompetitorPriceCommand(id), cancellationToken);
 
         if (!result.IsSuccess)
         {
@@ -151,7 +137,7 @@ public sealed class ScraperController : AdminControllerBase
         }
 
         var scraped = result.Value!;
-        var fresh = await _history.HandleAsync(id, cancellationToken);
+        var fresh = await _mediator.Send(new GetCompetitorHistoryQuery(id), cancellationToken);
         if (!fresh.IsSuccess)
         {
             return NotFound();
@@ -178,7 +164,8 @@ public sealed class ScraperController : AdminControllerBase
             return BackToList(form, FlashLevel.Error, "Enter the reduction as a number of pounds, for example 5 or 2.50.");
         }
 
-        var result = await _apply.HandleAsync(id, form.Decrease ?? 0m, ActorId, cancellationToken);
+        var result = await _mediator.Send(
+            new ApplyCompetitorPriceCommand(id, form.Decrease ?? 0m, ActorId), cancellationToken);
 
         if (result.IsSuccess)
         {
@@ -209,7 +196,7 @@ public sealed class ScraperController : AdminControllerBase
             return BackToList(form, FlashLevel.Error, "Enter the reduction as a number of pounds, for example 5 or 2.50.");
         }
 
-        var result = await _applyAll.HandleAsync(form.Decrease ?? 0m, ActorId, cancellationToken);
+        var result = await _mediator.Send(new ApplyAllCompetitorPricesCommand(form.Decrease ?? 0m, ActorId), cancellationToken);
 
         if (!result.IsSuccess)
         {

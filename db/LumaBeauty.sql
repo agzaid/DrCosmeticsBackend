@@ -1060,3 +1060,238 @@ END;
 
 COMMIT;
 GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110110202_AddFileStorage'
+)
+BEGIN
+    IF SCHEMA_ID(N'document') IS NULL EXEC(N'CREATE SCHEMA [document];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110110202_AddFileStorage'
+)
+BEGIN
+    CREATE TABLE [document].[StoredFiles] (
+        [Id] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(20) NOT NULL,
+        [OriginalName] nvarchar(255) NOT NULL,
+        [StoredName] nvarchar(64) NOT NULL,
+        [ContentType] nvarchar(100) NOT NULL,
+        [SizeBytes] bigint NOT NULL,
+        [UploadedBy] nvarchar(450) NULL,
+        [UploadedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_StoredFiles] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_StoredFiles_Kind] CHECK ([Kind] IN ('Image', 'Document')),
+        CONSTRAINT [CK_StoredFiles_SizeBytes] CHECK ([SizeBytes] > 0)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110110202_AddFileStorage'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261110110202_AddFileStorage', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110205913_RenameStoredFilesToFiles'
+)
+BEGIN
+    ALTER TABLE [document].[StoredFiles] DROP CONSTRAINT [PK_StoredFiles];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110205913_RenameStoredFilesToFiles'
+)
+BEGIN
+    ALTER TABLE [document].[StoredFiles] DROP CONSTRAINT [CK_StoredFiles_Kind];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110205913_RenameStoredFilesToFiles'
+)
+BEGIN
+    ALTER TABLE [document].[StoredFiles] DROP CONSTRAINT [CK_StoredFiles_SizeBytes];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110205913_RenameStoredFilesToFiles'
+)
+BEGIN
+    EXEC sp_rename N'[document].[StoredFiles]', N'Files', 'OBJECT';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110205913_RenameStoredFilesToFiles'
+)
+BEGIN
+    ALTER TABLE [document].[Files] ADD CONSTRAINT [PK_Files] PRIMARY KEY ([Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110205913_RenameStoredFilesToFiles'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [document].[Files] ADD CONSTRAINT [CK_Files_Kind] CHECK ([Kind] IN (''Image'', ''Document''))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110205913_RenameStoredFilesToFiles'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [document].[Files] ADD CONSTRAINT [CK_Files_SizeBytes] CHECK ([SizeBytes] > 0)');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110205913_RenameStoredFilesToFiles'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261110205913_RenameStoredFilesToFiles', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    ALTER TABLE [Categories] ADD [Slug] nvarchar(64) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    ALTER TABLE [Brands] ADD [Slug] nvarchar(64) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    EXEC(N'UPDATE [Brands] SET [Slug] = [Id]');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    EXEC(N'UPDATE [Categories] SET [Slug] = [Id]');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    ALTER TABLE [Products] DROP CONSTRAINT [FK_Products_Brands_BrandId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    ALTER TABLE [Products] DROP CONSTRAINT [FK_Products_Categories_CategoryId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    DECLARE @brandMap TABLE (OldId nvarchar(64) PRIMARY KEY, NewId nvarchar(64) NOT NULL);
+    INSERT INTO @brandMap (OldId, NewId)
+    SELECT [Id], CONCAT('brand-', LOWER(REPLACE(CONVERT(nvarchar(36), NEWID()), '-', ''))) FROM [Brands];
+
+    UPDATE p SET p.[BrandId] = m.NewId
+    FROM [Products] p JOIN @brandMap m ON m.OldId = p.[BrandId];
+
+    UPDATE t SET t.[Id] = m.NewId
+    FROM [Brands] t JOIN @brandMap m ON m.OldId = t.[Id];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    DECLARE @categoryMap TABLE (OldId nvarchar(64) PRIMARY KEY, NewId nvarchar(64) NOT NULL);
+    INSERT INTO @categoryMap (OldId, NewId)
+    SELECT [Id], CONCAT('cat-', LOWER(REPLACE(CONVERT(nvarchar(36), NEWID()), '-', ''))) FROM [Categories];
+
+    UPDATE p SET p.[CategoryId] = m.NewId
+    FROM [Products] p JOIN @categoryMap m ON m.OldId = p.[CategoryId];
+
+    UPDATE t SET t.[Id] = m.NewId
+    FROM [Categories] t JOIN @categoryMap m ON m.OldId = t.[Id];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    ALTER TABLE [Products] ADD CONSTRAINT [FK_Products_Brands_BrandId] FOREIGN KEY ([BrandId]) REFERENCES [Brands] ([Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    ALTER TABLE [Products] ADD CONSTRAINT [FK_Products_Categories_CategoryId] FOREIGN KEY ([CategoryId]) REFERENCES [Categories] ([Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Categories_Slug] ON [Categories] ([Slug]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Brands_Slug] ON [Brands] ([Slug]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261110211043_SplitReferenceDataKeysFromSlugs'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261110211043_SplitReferenceDataKeysFromSlugs', N'10.0.14');
+END;
+
+COMMIT;
+GO

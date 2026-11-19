@@ -1,8 +1,10 @@
 /*
- * Product form: everything here is done in the page and posted with the ordinary form, so nothing is sent until "Save".
+ * Product form: the rows are arranged in the page and posted with the ordinary form, so the product itself is not
+ * saved until "Save". An uploaded picture is the exception: the uploader stores it the moment it is chosen (see
+ * file-upload.js) and this file adds the address it gets back as a new row.
  *
- *  - Images: add, remove and reorder the address rows (the first row is the cover), keep the thumbnails in step with the
- *    address typed, and preview files chosen for upload.
+ *  - Images: add, remove and reorder the address rows (the first row is the cover), keep the thumbnails in step with
+ *    the address typed, and add a row for each picture the uploader stores.
  *  - Variants: add a row for a new variant, remove one that is not saved yet, keep the colour picker and hex text in step.
  *
  * Fields are posted as Images[0], Images[1]... and Variants[0].Sku, Variants[1].Sku... The model binder needs those
@@ -85,25 +87,13 @@
       }
     });
 
-    var uploadInput = images.querySelector('[data-upload-input]');
-    var previews = images.querySelector('[data-upload-previews]');
-    if (uploadInput && previews) {
-      uploadInput.addEventListener('change', function () {
-        previews.querySelectorAll('img').forEach(function (preview) {
-          URL.revokeObjectURL(preview.src);
-        });
-        previews.replaceChildren();
-
-        Array.prototype.forEach.call(uploadInput.files, function (file) {
-          var preview = document.createElement('img');
-          preview.className = 'thumb';
-          preview.alt = file.name;
-          preview.title = file.name;
-          preview.src = URL.createObjectURL(file);
-          previews.appendChild(preview);
-        });
-      });
-    }
+    // The uploader has already stored the picture; the row carries its address, which is all the form posts.
+    images.addEventListener('luma:file-uploaded', function (event) {
+      var row = imageTemplate.content.firstElementChild.cloneNode(true);
+      imageList.appendChild(row);
+      row.querySelector('[data-image-url]').value = event.detail.url;
+      refreshImages();
+    });
 
     refreshImages();
   }

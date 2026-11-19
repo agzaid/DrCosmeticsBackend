@@ -73,15 +73,17 @@
     </div>
 
     <div class="col-lg-5">
-        <label class="form-label required" for="ImageFile">Image</label>
+        <span class="form-label required d-block">Image</span>
         <img id="banner-preview" class="banner-preview mb-3" alt="Banner preview" @(hasImage ? null : "hidden")
              src="@(hasImage ? Model.ImageUrl : null)">
         <div class="mb-3">
-            <label asp-for="ImageFile" class="form-label">Upload a picture</label>
-            <input asp-for="ImageFile" type="file" class="form-control" accept="image/jpeg,image/png,image/webp"
-                   data-image-preview="#banner-preview">
-            <span asp-validation-for="ImageFile"></span>
-            <div class="form-text">JPEG, PNG or WebP, up to 5 MB. A chosen picture replaces the address below.</div>
+            <partial name="_Uploader" model="@(new UploaderModel(FileKind.Image, "banner-image-upload")
+                                            {
+                                                Label = "Upload a picture",
+                                                TargetSelector = "#ImageUrl",
+                                                PreviewSelector = "#banner-preview",
+                                                Note = "It is stored as soon as it is chosen and its address appears below."
+                                            })" />
         </div>
         <div class="mb-3">
             <label asp-for="ImageUrl" class="form-label">Or an image address</label>

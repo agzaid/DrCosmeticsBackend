@@ -30,8 +30,8 @@ public abstract class CustomerTestBase : ApiTestBase
         var create = await admin.SendAsync(HttpMethod.Post, "/api/v1/admin/products", new
         {
             name = new { en = nameEn, ar = nameAr },
-            brand,
-            category = "makeup",
+            brandId = await BrandKeyAsync(brand),
+            categoryId = await CategoryKeyAsync("makeup"),
             subCategory = "Lipstick",
             description = new { en = "Original description", ar = "وصف أصلي" },
             ingredients = new { en = "Wax", ar = "شمع" },

@@ -1,4 +1,5 @@
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.UseCases.Orders.Queries.GetAdminOrders;
 using LumaBeauty.Domain.Orders;
 using LumaBeauty.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -23,44 +24,44 @@ public sealed class AdminOrderReadQueries : IAdminOrderReadQueries
     }
 
     public async Task<PagedOrdersDto> SearchAsync(
-        AdminOrderSearchRequest request, CancellationToken cancellationToken = default)
+        GetAdminOrdersQuery query, CancellationToken cancellationToken = default)
     {
-        var query = _db.Orders.AsNoTracking();
+        var orders = _db.Orders.AsNoTracking();
 
-        if (!string.IsNullOrWhiteSpace(request.Status)
-            && request.Status != "all"
-            && Enum.TryParse<FulfillmentStatus>(request.Status, true, out var status))
+        if (!string.IsNullOrWhiteSpace(query.Status)
+            && query.Status != "all"
+            && Enum.TryParse<FulfillmentStatus>(query.Status, true, out var status))
         {
-            query = query.Where(order => order.Status == status);
+            orders = orders.Where(order => order.Status == status);
         }
 
-        if (!string.IsNullOrWhiteSpace(request.Search))
+        if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var term = request.Search.Trim();
+            var term = query.Search.Trim();
             var lower = term.ToLowerInvariant();
 
-            query = query.Where(order =>
+            orders = orders.Where(order =>
                 order.OrderNumber.ToLower().Contains(lower)
                 || order.ShippingAddress.FullName.Contains(term)
                 || order.ShippingAddress.MobileNumber.Contains(term));
         }
 
-        var total = await query.CountAsync(cancellationToken);
+        var total = await orders.CountAsync(cancellationToken);
 
-        var rows = await query
+        var rows = await orders
             .OrderByDescending(order => order.CreatedAtUtc)
             .ThenByDescending(order => order.Id)
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
             .Select(OrderReadQueries.OrderRow.Projection)
             .ToListAsync(cancellationToken);
 
         return new PagedOrdersDto(
             rows.Select(OrderReadQueries.Map).ToList(),
-            request.Page,
-            request.PageSize,
+            query.Page,
+            query.PageSize,
             total,
-            total == 0 ? 0 : (int)Math.Ceiling(total / (double)request.PageSize));
+            total == 0 ? 0 : (int)Math.Ceiling(total / (double)query.PageSize));
     }
 }
 
@@ -125,6 +126,7 @@ public sealed class AdminMetricsQueries : IAdminMetricsQueries
             [nameof(FulfillmentStatus.Pending)] = 0,
             [nameof(FulfillmentStatus.Confirmed)] = 0,
             [nameof(FulfillmentStatus.Shipped)] = 0,
+            [nameof(FulfillmentStatus.OutForDelivery)] = 0,
             [nameof(FulfillmentStatus.Delivered)] = 0,
             [nameof(FulfillmentStatus.Cancelled)] = 0
         };

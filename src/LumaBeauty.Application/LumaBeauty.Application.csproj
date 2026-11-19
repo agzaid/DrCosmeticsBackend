@@ -5,4 +5,12 @@
   <ItemGroup>
     <ProjectReference Include="..\LumaBeauty.Domain\LumaBeauty.Domain.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Validation rules are part of the use case, so the library lives here. It carries no EF Core and no
+         ASP.NET dependency, which is what keeps the Application layer infrastructure-free. -->
+    <PackageReference Include="FluentValidation" />
+    <!-- Messages are looked up by key through IStringLocalizer, so a use case answers in the language of the request
+         without knowing about HTTP. Only the abstractions: the implementation and its registration live in the host. -->
+    <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" />
+  </ItemGroup>
 </Project>

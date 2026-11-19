@@ -13,11 +13,11 @@
         <span asp-validation-for="Slug"></span>
         @if (!editing)
         {
-            <div class="form-text">Lower-case letters and digits with dashes, for example <span class="mono">body-care</span>. It identifies the category in links and products, and it cannot be changed later.</div>
+            <div class="form-text">Lower-case letters and digits with dashes, for example <span class="mono">body-care</span>. It identifies the category in links and on the storefront, and it cannot be changed later.</div>
         }
         else
         {
-            <div class="form-text">The slug cannot be changed: products and links refer to it.</div>
+            <div class="form-text">The slug cannot be changed: links and the storefront refer to it.</div>
         }
     </div>
     <div class="col-md-6">
@@ -52,15 +52,18 @@
     </div>
 
     <div class="col-md-7">
-        <label asp-for="ImageFile" class="form-label">Upload an image</label>
-        <input asp-for="ImageFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" data-image-preview="#category-image-preview">
-        <span asp-validation-for="ImageFile"></span>
-        <div class="form-text">JPEG, PNG or WebP, up to 5 MB. A chosen file replaces the address below.</div>
+        <partial name="_Uploader" model="@(new UploaderModel(FileKind.Image, "category-image-upload")
+                                        {
+                                            Label = "Upload an image",
+                                            TargetSelector = "#ImageUrl",
+                                            PreviewSelector = "#category-image-preview",
+                                            Note = "It is stored as soon as it is chosen and its address appears below."
+                                        })" />
 
         <label asp-for="ImageUrl" class="form-label required mt-3">or paste an image address</label>
         <input asp-for="ImageUrl" class="form-control" maxlength="500" inputmode="url" autocomplete="off" placeholder="https://..." data-url-preview="#category-image-preview">
         <span asp-validation-for="ImageUrl"></span>
-        <div class="form-text">The storefront shows this image on the category's card. One of the two is needed.</div>
+        <div class="form-text">The storefront shows this image on the category's card. Upload one or paste an address.</div>
     </div>
     <div class="col-md-5">
         <span class="form-label d-block">Preview</span>

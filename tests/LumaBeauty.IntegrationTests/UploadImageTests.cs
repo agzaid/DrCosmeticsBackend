@@ -8,23 +8,16 @@ using Microsoft.Extensions.DependencyInjection;
 namespace LumaBeauty.IntegrationTests;
 
 /// <summary>
-/// A-40: POST /admin/images. The "URL survives a restart" half needs a host restart and is covered by the
-/// e2e/--attach run, not by xUnit.
+/// POST /api/v1/files/images: what the front end calls when an administrator picks a picture. The "URL survives a
+/// restart" half needs a host restart and is covered by the e2e/--attach run, not by xUnit.
 /// </summary>
 public sealed class UploadImageTests : AdminTestBase, IDisposable
 {
     private const int FiveMegabytes = 5 * 1024 * 1024;
 
-    // A real 1x1 PNG.
-    private static readonly byte[] TinyPng = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
-
-    private static readonly byte[] TinyJpeg =
-        { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xD9 };
-
-    private static readonly byte[] TinyWebp =
-        Encoding.ASCII.GetBytes("RIFF").Concat(new byte[] { 0x1A, 0x00, 0x00, 0x00 })
-            .Concat(Encoding.ASCII.GetBytes("WEBPVP8 ")).Concat(new byte[18]).ToArray();
+    private static readonly byte[] TinyPng = FileSamples.Png;
+    private static readonly byte[] TinyJpeg = FileSamples.Jpeg;
+    private static readonly byte[] TinyWebp = FileSamples.Webp;
 
     private readonly List<string> _storedPaths = new();
 
@@ -32,7 +25,7 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
     {
     }
 
-    /// <summary>Uploaded files live in the (shared) upload root; remove what each test stored.</summary>
+    /// <summary>Uploaded files live in the (shared) images folder; remove what each test stored.</summary>
     public void Dispose()
     {
         foreach (var path in _storedPaths)
@@ -41,17 +34,14 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
         }
     }
 
-    private string UploadRoot => Fixture.Services.GetRequiredService<ImageStorageOptions>().RootPath;
+    private string ImagesPath => Fixture.Services.GetRequiredService<FileStorageOptions>().ImagesPath;
 
     private int StoredFileCount() =>
-        Directory.Exists(UploadRoot) ? Directory.GetFiles(UploadRoot).Length : 0;
+        Directory.Exists(ImagesPath) ? Directory.GetFiles(ImagesPath).Length : 0;
 
-    private static byte[] PngOfLength(int length)
-    {
-        var bytes = new byte[length];
-        TinyPng.CopyTo(bytes, 0);
-        return bytes;
-    }
+    private Task<int> RecordCountAsync() => ScalarAsync<int>("SELECT COUNT(*) FROM document.Files");
+
+    private static byte[] PngOfLength(int length) => FileSamples.PaddedTo(TinyPng, length);
 
     private async Task<HttpResponseMessage> UploadAsync(
         ApiSession session, byte[] bytes, string fileName, string contentType)
@@ -61,14 +51,14 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
         file.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
         form.Add(file, "file", fileName);
 
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/images") { Content = form };
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/files/images") { Content = form };
         request.Headers.TryAddWithoutValidation("X-XSRF-TOKEN", session.Csrf);
         var response = await session.Client.SendAsync(request);
 
         if (response.StatusCode == HttpStatusCode.Created)
         {
             var url = (await ApiSession.ReadJsonAsync(response))["url"]!.GetValue<string>();
-            _storedPaths.Add(Path.Combine(UploadRoot, Path.GetFileName(url)));
+            _storedPaths.Add(Path.Combine(ImagesPath, Path.GetFileName(url)));
         }
 
         return response;
@@ -82,7 +72,8 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
         var response = await UploadAsync(admin, TinyPng, @"..\..\..\evil name.PNG", "image/png");
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var url = (await ApiSession.ReadJsonAsync(response))["url"]!.GetValue<string>();
+        var body = await ApiSession.ReadJsonAsync(response);
+        var url = body["url"]!.GetValue<string>();
         Assert.Matches(new Regex(@"^/media/[0-9a-f]{32}\.png$"), url);
 
         var served = await NewSession().Client.GetAsync(url);
@@ -90,12 +81,32 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
         Assert.Equal("image/png", served.Content.Headers.ContentType!.MediaType);
         Assert.Equal(TinyPng, await served.Content.ReadAsByteArrayAsync());
 
-        // The file lives directly under the upload root with exactly that generated name.
-        Assert.True(File.Exists(Path.Combine(UploadRoot, url["/media/".Length..])));
+        // The file lives directly in the images folder with exactly that generated name.
+        Assert.True(File.Exists(Path.Combine(ImagesPath, url["/media/".Length..])));
 
         // The same bytes uploaded again get a different name (no overwrite/collision).
         var again = await UploadAsync(admin, TinyPng, "evil name.PNG", "image/png");
         Assert.NotEqual(url, (await ApiSession.ReadJsonAsync(again))["url"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task The_answer_describes_the_stored_file_without_revealing_where_it_is_kept()
+    {
+        var admin = await NewAdminAsync();
+
+        var response = await UploadAsync(admin, TinyPng, @"C:\Users\someone\Pictures\Summer Look.PNG", "image/png");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await ApiSession.ReadJsonAsync(response);
+        Assert.Equal("image", body["kind"]!.GetValue<string>());
+        Assert.Equal("Summer Look.PNG", body["fileName"]!.GetValue<string>());
+        Assert.Equal("image/png", body["contentType"]!.GetValue<string>());
+        Assert.Equal(TinyPng.Length, body["sizeBytes"]!.GetValue<long>());
+        Assert.True(Guid.TryParse(body["id"]!.GetValue<string>(), out _));
+
+        var text = body.ToJsonString();
+        Assert.DoesNotContain(Fixture.StorageRoot.Replace("\\", "\\\\"), text);
+        Assert.DoesNotContain("Pictures", text);
     }
 
     [Theory]
@@ -123,6 +134,7 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
     [InlineData("gif-as-png", "anim.png", "image/png")]
     [InlineData("svg", "logo.svg", "image/svg+xml")]
     [InlineData("png-declared-html", "photo.png", "text/html")]
+    [InlineData("pdf-on-the-images-endpoint", "doc.pdf", "application/pdf")]
     [InlineData("empty", "empty.png", "image/png")]
     public async Task Non_image_or_unsupported_content_is_rejected_with_400_and_nothing_is_stored(
         string kind, string clientName, string declaredType)
@@ -135,9 +147,11 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
             "gif-as-png" => Encoding.ASCII.GetBytes("GIF89a\x01\x00\x01\x00\x80\x00\x00"),
             "svg" => Encoding.ASCII.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"),
             "png-declared-html" => TinyPng,
+            "pdf-on-the-images-endpoint" => FileSamples.Pdf,
             _ => Array.Empty<byte>()
         };
         var filesBefore = StoredFileCount();
+        var recordsBefore = await RecordCountAsync();
 
         var response = await UploadAsync(admin, bytes, clientName, declaredType);
 
@@ -146,6 +160,7 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
         Assert.Equal("ValidationFailed", ErrorCodeOf(body));
         Assert.NotNull(body["errors"]!["file"]);
         Assert.Equal(filesBefore, StoredFileCount());
+        Assert.Equal(recordsBefore, await RecordCountAsync());
     }
 
     [Fact]
@@ -153,16 +168,36 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
     {
         var admin = await NewAdminAsync();
 
-        var notMultipart = await admin.SendAsync(HttpMethod.Post, "/api/v1/admin/images", new { file = "x" });
+        var notMultipart = await admin.SendAsync(HttpMethod.Post, "/api/v1/files/images", new { file = "x" });
         Assert.Equal(HttpStatusCode.BadRequest, notMultipart.StatusCode);
         Assert.NotNull((await ApiSession.ReadJsonAsync(notMultipart))["errors"]!["file"]);
 
         var form = new MultipartFormDataContent { { new StringContent("hello"), "caption" } };
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/images") { Content = form };
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/files/images") { Content = form };
         request.Headers.TryAddWithoutValidation("X-XSRF-TOKEN", admin.Csrf);
         var noFile = await admin.Client.SendAsync(request);
         Assert.Equal(HttpStatusCode.BadRequest, noFile.StatusCode);
         Assert.NotNull((await ApiSession.ReadJsonAsync(noFile))["errors"]!["file"]);
+    }
+
+    [Fact]
+    public async Task A_malformed_multipart_body_is_the_senders_mistake_and_nothing_is_stored()
+    {
+        var admin = await NewAdminAsync();
+        var filesBefore = StoredFileCount();
+        var recordsBefore = await RecordCountAsync();
+        var body = new ByteArrayContent(Encoding.ASCII.GetBytes("--xyz\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\n\r\n"));
+        body.Headers.ContentType = MediaTypeHeaderValue.Parse("multipart/form-data; boundary=xyz");
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/files/images") { Content = body };
+        request.Headers.TryAddWithoutValidation("X-XSRF-TOKEN", admin.Csrf);
+
+        var response = await admin.Client.SendAsync(request);
+
+        // MVC reads the form before the action runs and refuses an unreadable one itself: a 400, never a 500.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("ValidationFailed", ErrorCodeOf(await ApiSession.ReadJsonAsync(response)));
+        Assert.Equal(filesBefore, StoredFileCount());
+        Assert.Equal(recordsBefore, await RecordCountAsync());
     }
 
     [Fact]
@@ -197,6 +232,7 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
         var visitor = NewSession();
         await visitor.RefreshCsrfAsync();
         var filesBefore = StoredFileCount();
+        var recordsBefore = await RecordCountAsync();
 
         var asCustomer = await UploadAsync(customer, TinyPng, "a.png", "image/png");
         var asVisitor = await UploadAsync(visitor, TinyPng, "a.png", "image/png");
@@ -204,6 +240,17 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, asCustomer.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, asVisitor.StatusCode);
         Assert.Equal(filesBefore, StoredFileCount());
+        Assert.Equal(recordsBefore, await RecordCountAsync());
+    }
+
+    [Fact]
+    public async Task The_old_admin_images_route_no_longer_exists()
+    {
+        var admin = await NewAdminAsync();
+
+        var response = await admin.SendAsync(HttpMethod.Post, "/api/v1/admin/images");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Theory]
@@ -211,11 +258,11 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
     [InlineData("/media/%2e%2e/sentinel.txt")]
     [InlineData("/media/..%5Csentinel.txt")]
     [InlineData("/media/%2e%2e%2f%2e%2e%2fsentinel.txt")]
-    public async Task Media_path_cannot_escape_the_upload_root(string path)
+    public async Task Media_path_cannot_escape_the_images_folder(string path)
     {
-        // A file next to (not inside) the upload root: reachable only through traversal.
-        var sentinel = Path.Combine(Path.GetDirectoryName(UploadRoot)!, "sentinel.txt");
-        Directory.CreateDirectory(UploadRoot);
+        // A file next to (not inside) the images folder: reachable only through traversal.
+        var sentinel = Path.Combine(Path.GetDirectoryName(ImagesPath)!, "sentinel.txt");
+        Directory.CreateDirectory(ImagesPath);
         await File.WriteAllTextAsync(sentinel, "TOP-SECRET-SENTINEL");
 
         try
@@ -237,5 +284,55 @@ public sealed class UploadImageTests : AdminTestBase, IDisposable
         var response = await NewSession().Client.GetAsync("/media/" + new string('0', 32) + ".png");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_upload_is_recorded_in_the_document_schema_with_who_stored_what()
+    {
+        var (admin, userId) = await NewLoggedInSessionAsync(admin: true);
+        await admin.RefreshCsrfAsync();
+
+        var response = await UploadAsync(admin, TinyPng, "Brand Logo.png", "image/png");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await ApiSession.ReadJsonAsync(response);
+        var id = Guid.Parse(body["id"]!.GetValue<string>());
+        var storedName = Path.GetFileName(body["url"]!.GetValue<string>());
+
+        Assert.Equal("Image", await ScalarAsync<string>("SELECT Kind FROM document.Files WHERE Id = @id", ("@id", id)));
+        Assert.Equal("Brand Logo.png", await ScalarAsync<string>("SELECT OriginalName FROM document.Files WHERE Id = @id", ("@id", id)));
+        Assert.Equal(storedName, await ScalarAsync<string>("SELECT StoredName FROM document.Files WHERE Id = @id", ("@id", id)));
+        Assert.Equal("image/png", await ScalarAsync<string>("SELECT ContentType FROM document.Files WHERE Id = @id", ("@id", id)));
+        Assert.Equal(TinyPng.Length, await ScalarAsync<long>("SELECT SizeBytes FROM document.Files WHERE Id = @id", ("@id", id)));
+        Assert.Equal(userId, await ScalarAsync<string>("SELECT UploadedBy FROM document.Files WHERE Id = @id", ("@id", id)));
+
+        // The record holds a name, never a folder: the folder is a setting.
+        Assert.DoesNotContain(
+            Path.DirectorySeparatorChar,
+            await ScalarAsync<string>("SELECT StoredName FROM document.Files WHERE Id = @id", ("@id", id)));
+    }
+
+    [Fact]
+    public async Task File_records_live_in_the_document_schema_and_nowhere_else()
+    {
+        Assert.Equal(1, await ScalarAsync<int>(
+            "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'document' AND TABLE_NAME = 'Files'"));
+        Assert.Equal(0, await ScalarAsync<int>(
+            "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'Files'"));
+    }
+
+    [Fact]
+    public async Task An_image_is_kept_in_the_images_folder_and_not_beside_it()
+    {
+        var admin = await NewAdminAsync();
+        var rootFilesBefore = Directory.Exists(Fixture.StorageRoot) ? Directory.GetFiles(Fixture.StorageRoot).Length : 0;
+
+        var response = await UploadAsync(admin, TinyPng, "x.png", "image/png");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var name = Path.GetFileName((await ApiSession.ReadJsonAsync(response))["url"]!.GetValue<string>());
+        Assert.True(File.Exists(Path.Combine(Fixture.StorageRoot, "images", name)));
+        Assert.False(File.Exists(Path.Combine(Fixture.StorageRoot, "documents", name)));
+        Assert.Equal(rootFilesBefore, Directory.GetFiles(Fixture.StorageRoot).Length);
     }
 }

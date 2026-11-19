@@ -7,6 +7,7 @@ public enum FulfillmentStatus
     Pending,
     Confirmed,
     Shipped,
+    OutForDelivery,
     Delivered,
     Cancelled
 }
@@ -30,14 +31,15 @@ public enum OrderOrigin
 public static class FulfillmentTransitions
 {
     /// <summary>
-    /// Pending → Confirmed|Cancelled · Confirmed → Shipped|Cancelled · Shipped → Delivered.
-    /// Delivered and Cancelled are terminal; un-cancel is deliberately not allowed.
+    /// Pending → Confirmed|Cancelled · Confirmed → Shipped|Cancelled · Shipped → OutForDelivery ·
+    /// OutForDelivery → Delivered. Delivered and Cancelled are terminal; un-cancel is deliberately not allowed.
     /// </summary>
     public static bool CanTransition(FulfillmentStatus from, FulfillmentStatus to) => from switch
     {
         FulfillmentStatus.Pending => to is FulfillmentStatus.Confirmed or FulfillmentStatus.Cancelled,
         FulfillmentStatus.Confirmed => to is FulfillmentStatus.Shipped or FulfillmentStatus.Cancelled,
-        FulfillmentStatus.Shipped => to is FulfillmentStatus.Delivered,
+        FulfillmentStatus.Shipped => to is FulfillmentStatus.OutForDelivery,
+        FulfillmentStatus.OutForDelivery => to is FulfillmentStatus.Delivered,
         _ => false
     };
 }

@@ -2,7 +2,6 @@ using System.Net;
 using System.Threading.RateLimiting;
 using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Common;
-using LumaBeauty.Api.Endpoints;
 using LumaBeauty.Api.Hosting;
 using LumaBeauty.Application.Common;
 using LumaBeauty.Infrastructure;
@@ -52,11 +51,48 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
 
 // The administration pages (Areas/Admin): server-rendered MVC beside the JSON API. Every unsafe request to a
-// controller needs the antiforgery token; there is no opt-in to forget.
-builder.Services.AddControllersWithViews(options =>
+// controller needs the antiforgery token; there is no opt-in to forget. The JSON API controllers opt out through
+// ApiControllerBase, because AntiforgeryValidationMiddleware already guards every /api request.
+builder.Services
+    .AddControllersWithViews(options =>
+    {
+        options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+        options.Conventions.Add(new RouteIdParameterConvention());
+    })
+    // ConfigureHttpJsonOptions only reaches minimal endpoints. Controllers read these options, and without the
+    // converter a timestamp SQL Server returns as Unspecified would lose its trailing Z.
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter()));
+
+// [ApiController] otherwise treats every non-nullable reference-type property as [Required] and answers a missing
+// value with a 400 before the use case runs. The API's own validators own those messages, and a DTO that may
+// legitimately carry a null id (a banner being created) must reach the handler that reports it the way the client
+// expects. Minimal endpoints never applied this rule, so switching to controllers must not introduce it.
+builder.Services.Configure<MvcOptions>(options =>
+    options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);
+
+// A model-binding failure on an API controller must look like every other API failure, not like MVC's own
+// ValidationProblemDetails, which the storefront's error reader does not understand.
+builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
-    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
-    options.Conventions.Add(new RouteIdParameterConvention());
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var http = context.HttpContext;
+        var invalid = ApiErrors.Text(http, ErrorMessages.InvalidValue);
+        var fields = context.ModelState
+            .Where(entry => entry.Value is { Errors.Count: > 0 })
+            .ToDictionary(
+                entry => entry.Key.Length == 0 ? "request" : char.ToLowerInvariant(entry.Key[0]) + entry.Key[1..],
+                entry => entry.Value!.Errors
+                    .Select(error => string.IsNullOrEmpty(error.ErrorMessage) ? invalid : error.ErrorMessage)
+                    .ToArray());
+
+        var error = AppError.Validation(fields, ApiErrors.Text(http, ErrorMessages.CorrectTheFields));
+        return new JsonResult(ApiResults.BuildPayload(context.HttpContext, error, StatusCodes.Status400BadRequest))
+        {
+            StatusCode = StatusCodes.Status400BadRequest,
+            ContentType = "application/problem+json"
+        };
+    };
 });
 builder.Services.AddRouting(options => options.LowercaseUrls = true);
 builder.Services.Configure<CookieTempDataProviderOptions>(options =>
@@ -138,7 +174,7 @@ builder.Services.AddRateLimiter(options =>
 
         await ApiResults.WriteProblemAsync(
             rejection.HttpContext,
-            AppError.Of(ErrorCodes.RateLimited, "Too many requests. Please wait a moment and try again."),
+            ApiErrors.RateLimited(rejection.HttpContext),
             StatusCodes.Status429TooManyRequests,
             cancellationToken,
             retryAfter);
@@ -230,6 +266,10 @@ if (forwardedHeadersEnabled)
     app.UseForwardedHeaders();
 }
 
+// The language of the request, before anything that can fail: an error answered by the handler below is worded in the
+// language of the request that failed only because this runs outside it.
+app.UseApiLocalization();
+
 app.UseExceptionHandler();
 
 // An exception below /admin is answered with the area's HTML error page: this second handler re-executes the request
@@ -289,8 +329,8 @@ app.UseStatusCodePages(async statusContext =>
     if (status is StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden)
     {
         var error = status == StatusCodes.Status401Unauthorized
-            ? AppError.Of(ErrorCodes.NotAuthenticated, "Sign in to continue.")
-            : AppError.Of(ErrorCodes.Forbidden, "You do not have access to this resource.");
+            ? ApiErrors.NotAuthenticated(context)
+            : ApiErrors.Forbidden(context);
 
         await ApiResults.WriteProblemAsync(context, error, status, context.RequestAborted);
     }
@@ -315,13 +355,16 @@ if (allowedOrigins.Length > 0)
     app.UseWhen(context => !AdminArea.Owns(context.Request.Path), cross => cross.UseCors("spa"));
 }
 
-// Uploaded file names are server-generated GUIDs, so a given URL never changes content: cache them for good.
-var storageOptions = app.Services.GetRequiredService<ImageStorageOptions>();
-Directory.CreateDirectory(storageOptions.RootPath);
+// Images are served from their own folder. Their names are server-generated GUIDs, so a given URL never changes
+// content: cache them for good. The documents folder is created beside it and is deliberately not served: a document
+// leaves the server only through the files API, which asks for an administrator.
+var storage = app.Services.GetRequiredService<FileStorageOptions>();
+Directory.CreateDirectory(storage.ImagesPath);
+Directory.CreateDirectory(storage.DocumentsPath);
 app.UseStaticFiles(new StaticFileOptions
 {
-    FileProvider = new PhysicalFileProvider(storageOptions.RootPath),
-    RequestPath = storageOptions.PublicBasePath,
+    FileProvider = new PhysicalFileProvider(storage.ImagesPath),
+    RequestPath = storage.PublicBasePath,
     OnPrepareResponse = context =>
         context.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable"
 });
@@ -379,11 +422,10 @@ app.MapGet("/health/live", () => Results.Ok(new { status = "Healthy", version = 
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync })
     .WithTags("Operations");
 
-app.MapAuthEndpoints();
-app.MapCatalogEndpoints();
-app.MapCheckoutEndpoints();
-app.MapCustomerEndpoints();
-app.MapAdminEndpoints();
+
+// Attribute-routed JSON API controllers (/api/v1/...). Mapped before the area route and before the /api
+// fallback, which would otherwise answer every one of them with a 404 problem document.
+app.MapControllers();
 
 // The administration pages. Mapped ahead of the fallbacks, which would otherwise answer /admin with the storefront
 // shell. Anything under /admin that is not a page ends as a bare 404, which the area's error page then renders.
@@ -398,7 +440,7 @@ app.MapFallback($"{AdminArea.PathBase}/{{**path}}", context =>
 });
 
 app.MapFallback("/api/{**slug}", (HttpContext context) =>
-    ApiResults.Problem(context, AppError.Of(ErrorCodes.NotFound, "The requested resource was not found.")));
+    ApiResults.Problem(context, ApiErrors.ResourceNotFound(context)));
 
 // The single-page app is served by this host when its build output is present in the web root. Hashed asset
 // files never change, so they are cached for good; index.html must always be revalidated or a new release

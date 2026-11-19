@@ -1,4 +1,5 @@
 using LumaBeauty.Application.Administration;
+using LumaBeauty.Application.UseCases.Stock.Queries.GetStockLedger;
 using LumaBeauty.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,28 +17,28 @@ public sealed class StockLedgerReadQueries : IStockLedgerReadQueries
     public StockLedgerReadQueries(ApplicationDbContext db) => _db = db;
 
     public async Task<PagedStockLedgerDto> SearchAsync(
-        StockLedgerRequest request, CancellationToken cancellationToken = default)
+        GetStockLedgerQuery query, CancellationToken cancellationToken = default)
     {
         var entries = _db.InventoryAdjustments.AsNoTracking().AsQueryable();
 
-        if (request.VariantId is not null)
+        if (query.VariantId is not null)
         {
-            entries = entries.Where(entry => entry.VariantId == request.VariantId);
+            entries = entries.Where(entry => entry.VariantId == query.VariantId);
         }
 
-        if (request.FromUtc is { } from)
+        if (query.FromUtc is { } from)
         {
             entries = entries.Where(entry => entry.OccurredAtUtc >= from);
         }
 
-        if (request.ToUtc is { } to)
+        if (query.ToUtc is { } to)
         {
             entries = entries.Where(entry => entry.OccurredAtUtc <= to);
         }
 
-        if (request.Reason is not null)
+        if (query.Reason is not null)
         {
-            var reason = request.Reason;
+            var reason = query.Reason;
             entries = entries.Where(entry => entry.Reason.Contains(reason));
         }
 
@@ -53,9 +54,9 @@ public sealed class StockLedgerReadQueries : IStockLedgerReadQueries
             from user in users.DefaultIfEmpty()
             select new { entry, variant, product, order, user };
 
-        if (request.Search is not null)
+        if (query.Search is not null)
         {
-            var term = request.Search;
+            var term = query.Search;
             var upper = term.ToUpperInvariant();
 
             // SKUs and order numbers are machine keys (binary collation): they are matched in upper case.
@@ -71,8 +72,8 @@ public sealed class StockLedgerReadQueries : IStockLedgerReadQueries
         var rows = await joined
             .OrderByDescending(row => row.entry.OccurredAtUtc)
             .ThenByDescending(row => row.entry.Id)
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
             .Select(row => new
             {
                 row.entry.Id,
@@ -98,7 +99,7 @@ public sealed class StockLedgerReadQueries : IStockLedgerReadQueries
         // the sum of everything recorded since.
         var netChange = 0;
         int? firstPreviousStock = null;
-        if (request.VariantId is not null && total > 0)
+        if (query.VariantId is not null && total > 0)
         {
             netChange = await entries.SumAsync(entry => entry.Delta, cancellationToken);
             firstPreviousStock = await entries
@@ -127,8 +128,8 @@ public sealed class StockLedgerReadQueries : IStockLedgerReadQueries
                     row.ActorEmail,
                     string.IsNullOrWhiteSpace(row.ActorName) ? null : row.ActorName))
                 .ToList(),
-            request.Page,
-            request.PageSize,
+            query.Page,
+            query.PageSize,
             total,
             netChange,
             firstPreviousStock);

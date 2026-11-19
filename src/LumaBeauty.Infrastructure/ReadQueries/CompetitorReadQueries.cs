@@ -1,4 +1,5 @@
 using LumaBeauty.Application.Administration;
+using LumaBeauty.Application.UseCases.Competitors.Queries.GetCompetitorLinks;
 using LumaBeauty.Domain.Catalog;
 using LumaBeauty.Domain.Competitors;
 using LumaBeauty.Infrastructure.Persistence;
@@ -16,30 +17,30 @@ public sealed class CompetitorReadQueries : ICompetitorReadQueries
     public CompetitorReadQueries(ApplicationDbContext db) => _db = db;
 
     public async Task<PagedCompetitorsDto> SearchAsync(
-        CompetitorListRequest request, CancellationToken cancellationToken = default)
+        GetCompetitorLinksQuery query, CancellationToken cancellationToken = default)
     {
         // Retired (archived) products are not priced any more; their variants stay reachable by address.
-        var query = Joined(_db.ProductVariants.AsNoTracking()
+        var joined = Joined(_db.ProductVariants.AsNoTracking()
             .Where(variant => variant.Product!.Status != ProductStatus.Archived));
 
-        query = request.State switch
+        joined = query.State switch
         {
-            "linked" => query.Where(row => row.Link != null),
-            "unlinked" => query.Where(row => row.Link == null),
-            "failed" => query.Where(row => row.Link != null && row.Link.LastError != null),
-            "cheaper" => query.Where(row =>
+            "linked" => joined.Where(row => row.Link != null),
+            "unlinked" => joined.Where(row => row.Link == null),
+            "failed" => joined.Where(row => row.Link != null && row.Link.LastError != null),
+            "cheaper" => joined.Where(row =>
                 row.Latest != null && row.Latest.Currency == Egp && row.Latest.Price < row.Variant.Price),
-            "dearer" => query.Where(row =>
+            "dearer" => joined.Where(row =>
                 row.Latest != null && row.Latest.Currency == Egp && row.Latest.Price > row.Variant.Price),
-            _ => query
+            _ => joined
         };
 
-        if (!string.IsNullOrWhiteSpace(request.Search))
+        if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var term = request.Search.Trim();
+            var term = query.Search.Trim();
             var sku = term.ToUpperInvariant();
 
-            query = query.Where(row =>
+            joined = joined.Where(row =>
                 row.Variant.Sku.Contains(sku)
                 || row.Variant.Product!.Name.En.Contains(term)
                 || row.Variant.Product!.Name.Ar.Contains(term)
@@ -47,13 +48,13 @@ public sealed class CompetitorReadQueries : ICompetitorReadQueries
                     && (row.Variant.ShadeName.En.Contains(term) || row.Variant.ShadeName.Ar.Contains(term))));
         }
 
-        var total = await query.CountAsync(cancellationToken);
+        var total = await joined.CountAsync(cancellationToken);
 
-        var ordered = request.Sort switch
+        var ordered = query.Sort switch
         {
             // Where we are dearest first. A variant that cannot be compared (no reading, another currency, a free item)
             // goes last; the share is only worked out for a price above zero, so the division never meets a zero.
-            "gap" => query
+            "gap" => joined
                 .OrderBy(row => row.Latest != null && row.Latest.Currency == Egp && row.Variant.Price > 0 ? 0 : 1)
                 .ThenBy(row => row.Latest != null && row.Variant.Price > 0
                     ? (row.Latest.Price - row.Variant.Price) / row.Variant.Price
@@ -61,21 +62,21 @@ public sealed class CompetitorReadQueries : ICompetitorReadQueries
                 .ThenBy(row => row.Variant.Sku),
 
             // Linked variants first, those never checked before those checked long ago.
-            "checked" => query
+            "checked" => joined
                 .OrderBy(row => row.Link == null ? 1 : 0)
                 .ThenBy(row => row.Link != null && row.Link.LastCheckedAtUtc == null ? 0 : 1)
                 .ThenBy(row => row.Link != null ? row.Link.LastCheckedAtUtc : null)
                 .ThenBy(row => row.Variant.Sku),
 
-            _ => query
+            _ => joined
                 .OrderBy(row => row.Variant.Product!.Name.En)
                 .ThenBy(row => row.Variant.Sku)
         };
 
-        var rows = await Project(ordered.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize))
+        var rows = await Project(ordered.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize))
             .ToListAsync(cancellationToken);
 
-        return new PagedCompetitorsDto(rows.Select(Map).ToList(), request.Page, request.PageSize, total);
+        return new PagedCompetitorsDto(rows.Select(Map).ToList(), query.Page, query.PageSize, total);
     }
 
     public async Task<IReadOnlyList<CompetitorTargetDto>> GetTargetsAsync(

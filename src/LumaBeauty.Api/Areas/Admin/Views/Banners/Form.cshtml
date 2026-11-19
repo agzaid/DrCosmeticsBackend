@@ -20,13 +20,13 @@
     <div class="card-body">
         @if (editing)
         {
-            <form asp-action="Edit" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" novalidate>
+            <form asp-action="Edit" asp-route-id="@Model.Id" method="post" novalidate>
                 <partial name="_Form" model="Model.Form" />
             </form>
         }
         else
         {
-            <form asp-action="Create" method="post" enctype="multipart/form-data" novalidate>
+            <form asp-action="Create" method="post" novalidate>
                 <partial name="_Form" model="Model.Form" />
             </form>
         }

@@ -79,26 +79,31 @@ public sealed class LegacyDatabaseFixture : IAsyncLifetime
     public Task<long> SequenceValueAsync() =>
         ScalarAsync<long>("SELECT CAST(current_value AS bigint) FROM sys.sequences WHERE name = N'OrderNumberSeq'");
 
-    /// <summary>Row count of every user table, for "the database is exactly as it was" assertions.</summary>
+    /// <summary>
+    /// Row count of every user table, for "the database is exactly as it was" assertions. A table in <c>dbo</c> is keyed
+    /// by its name, a table in another schema (<c>document.Files</c>) by schema and name.
+    /// </summary>
     public async Task<SortedDictionary<string, long>> RowCountsAsync()
     {
-        var tables = new List<string>();
+        var tables = new List<(string Schema, string Name)>();
         await using var connection = new SqlConnection(ConnectionString);
         await connection.OpenAsync();
-        await using (var list = new SqlCommand("SELECT name FROM sys.tables ORDER BY name", connection))
+        await using (var list = new SqlCommand(
+            "SELECT SCHEMA_NAME(schema_id), name FROM sys.tables ORDER BY SCHEMA_NAME(schema_id), name", connection))
         await using (var reader = await list.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
             {
-                tables.Add(reader.GetString(0));
+                tables.Add((reader.GetString(0), reader.GetString(1)));
             }
         }
 
         var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
-        foreach (var table in tables)
+        foreach (var (schema, name) in tables)
         {
-            await using var count = new SqlCommand($"SELECT COUNT_BIG(*) FROM {QuoteName(table)}", connection);
-            counts[table] = (long)(await count.ExecuteScalarAsync())!;
+            await using var count = new SqlCommand(
+                $"SELECT COUNT_BIG(*) FROM {QuoteName(schema)}.{QuoteName(name)}", connection);
+            counts[schema == "dbo" ? name : $"{schema}.{name}"] = (long)(await count.ExecuteScalarAsync())!;
         }
 
         return counts;

@@ -3,6 +3,9 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.Brands.Commands.CreateBrand;
+using LumaBeauty.Application.UseCases.Brands.Commands.DeleteBrand;
 using LumaBeauty.Infrastructure.Storage;
 using LumaBeauty.IntegrationTests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,8 +39,8 @@ public sealed class AdminBrandPageTests : AdminAreaTestBase, IDisposable
     private static object Form(string name, string origin = "France", string logoUrl = "") =>
         new { Name = name, Origin = origin, LogoUrl = logoUrl };
 
-    private static Task<HttpResponseMessage> CreateAsync(AdminBrowser admin, object form, IEnumerable<FormFilePart>? files = null) =>
-        admin.PostFormAsync("/admin/brands/create", form, files: files);
+    private static Task<HttpResponseMessage> CreateAsync(AdminBrowser admin, object form) =>
+        admin.PostFormAsync("/admin/brands/create", form);
 
     private async Task<string> CreateBrandAsync(AdminBrowser admin, string name, string origin = "France")
     {
@@ -48,6 +51,10 @@ public sealed class AdminBrandPageTests : AdminAreaTestBase, IDisposable
 
     private Task<string> BrandIdAsync(string name) =>
         ScalarAsync<string>("SELECT Id FROM Brands WHERE Name = @name", ("@name", name));
+
+    /// <summary>The readable half of a brand's identity: what a storefront link carries.</summary>
+    private Task<string> BrandSlugAsync(string name) =>
+        ScalarAsync<string>("SELECT Slug FROM Brands WHERE Name = @name", ("@name", name));
 
     private Task<int> BrandCountAsync(string name) =>
         ScalarAsync<int>("SELECT COUNT(*) FROM Brands WHERE LOWER(Name) = LOWER(@name)", ("@name", name));
@@ -72,7 +79,7 @@ public sealed class AdminBrandPageTests : AdminAreaTestBase, IDisposable
             "/api/v1/admin/products",
             ProductPayload(
                 UniqueName("Brand fixture"), "منتج للعلامة", 100m, new[] { VariantPayload(null, UniqueSku(), 100m, 5) },
-                brand: brandId));
+                brandId, await CategoryKeyAsync("makeup")));
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.Created, $"product create answered {(int)response.StatusCode}: {body}");
         return JsonNode.Parse(body)!["product"]!["id"]!.GetValue<string>();
@@ -85,7 +92,7 @@ public sealed class AdminBrandPageTests : AdminAreaTestBase, IDisposable
         return (await ApiSession.ReadJsonAsync(response))["product"]!;
     }
 
-    private string UploadRoot => Fixture.Services.GetRequiredService<ImageStorageOptions>().RootPath;
+    private string UploadRoot => Fixture.Services.GetRequiredService<FileStorageOptions>().ImagesPath;
 
     private void Remember(string mediaUrl) =>
         _storedPaths.Add(Path.Combine(UploadRoot, Path.GetFileName(mediaUrl)));
@@ -105,9 +112,11 @@ public sealed class AdminBrandPageTests : AdminAreaTestBase, IDisposable
         var list = await admin.GetHtmlAsync("/admin/brands");
         Assert.Contains($"Brand {name} created.", list);
 
-        // Name and origin are trimmed and their inner white space collapsed; the id is a slug of the name.
+        // Name and origin are trimmed and their inner white space collapsed; the slug is made from the name, while
+        // the key the row is found by is minted and tells nobody anything.
         var id = await BrandIdAsync(name);
-        Assert.Equal($"maison-{token}", id);
+        Assert.Matches("^brand-[0-9a-f]{32}$", id);
+        Assert.Equal($"maison-{token}", await BrandSlugAsync(name));
         Assert.Equal("France / Egypt", await ScalarAsync<string>("SELECT Origin FROM Brands WHERE Id = @id", ("@id", id)));
         Assert.Equal("https://example.com/logo.png", await ScalarAsync<string>("SELECT LogoUrl FROM Brands WHERE Id = @id", ("@id", id)));
         Assert.Contains($"data-brand=\"{id}\"", list);
@@ -119,6 +128,7 @@ public sealed class AdminBrandPageTests : AdminAreaTestBase, IDisposable
         Assert.Equal(name, published["name"]!.GetValue<string>());
         Assert.Equal("France / Egypt", published["origin"]!.GetValue<string>());
         Assert.Equal("https://example.com/logo.png", published["logoUrl"]!.GetValue<string>());
+        Assert.Equal($"maison-{token}", published["slug"]!.GetValue<string>());
         var names = publicBrands.Select(brand => brand["name"]!.GetValue<string>()).ToList();
         Assert.Equal(names.OrderBy(value => value, StringComparer.OrdinalIgnoreCase), names);
     }
@@ -254,22 +264,22 @@ public sealed class AdminBrandPageTests : AdminAreaTestBase, IDisposable
     }
 
     [Fact]
-    public async Task A_logo_uploaded_with_the_form_is_stored_served_and_replaces_a_pasted_address()
+    public async Task A_logo_uploaded_from_the_form_is_stored_saved_with_the_brand_and_served()
     {
         var admin = await NewAdminBrowserAsync();
-        var token = Token();
-        var name = $"Logo brand {token}";
+        var name = $"Logo brand {Token()}";
 
-        var response = await CreateAsync(
-            admin,
-            Form(name, logoUrl: "https://example.com/ignored.png"),
-            files: new[] { new FormFilePart("LogoFile", "my logo.png", "image/png", TinyPng) });
+        // What the page does: the uploader stores the picture, then the form posts the address it was given.
+        var logo = await admin.UploadImageAsync(
+            new FormFilePart("my logo.png", "image/png", TinyPng), "/admin/brands/create");
+        Remember(logo);
+        Assert.Matches(new Regex(@"^/media/[0-9a-f]{32}\.png$"), logo);
+
+        var response = await CreateAsync(admin, Form(name, logoUrl: logo));
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         var id = await BrandIdAsync(name);
-        var logo = await ScalarAsync<string>("SELECT LogoUrl FROM Brands WHERE Id = @id", ("@id", id));
-        Remember(logo);
-        Assert.Matches(new Regex(@"^/media/[0-9a-f]{32}\.png$"), logo);
+        Assert.Equal(logo, await ScalarAsync<string>("SELECT LogoUrl FROM Brands WHERE Id = @id", ("@id", id)));
         Assert.Equal(logo, (await PublicBrandAsync(id))!["logoUrl"]!.GetValue<string>());
         Assert.Contains($"src=\"{logo}\"", await admin.GetHtmlAsync("/admin/brands"));
 
@@ -277,64 +287,35 @@ public sealed class AdminBrandPageTests : AdminAreaTestBase, IDisposable
         Assert.Equal(HttpStatusCode.OK, served.StatusCode);
         Assert.Equal(TinyPng, await served.Content.ReadAsByteArrayAsync());
 
-        // The edit page shows the stored logo in the preview, and editing with a new file swaps it.
+        // The edit page shows the stored logo in the preview, and a second upload swaps it.
         var edit = await admin.GetHtmlAsync($"/admin/brands/edit/{id}");
         Assert.Equal(logo, AdminBrowser.FieldValue(edit, "LogoUrl"));
         Assert.Matches($"<img id=\"logo-preview\"[^>]*src=\"{Regex.Escape(logo)}\"", edit);
         Assert.DoesNotMatch("<img id=\"logo-preview\"[^>]*\\shidden", edit);
 
+        var second = await admin.UploadImageAsync(
+            new FormFilePart("second.png", "image/png", TinyPng), $"/admin/brands/edit/{id}");
+        Remember(second);
+        Assert.NotEqual(logo, second);
+
         var replaced = await admin.PostFormAsync(
-            $"/admin/brands/edit/{id}",
-            Form(name, logoUrl: logo),
-            tokenPage: $"/admin/brands/edit/{id}",
-            files: new[] { new FormFilePart("LogoFile", "second.png", "image/png", TinyPng) });
+            $"/admin/brands/edit/{id}", Form(name, logoUrl: second), tokenPage: $"/admin/brands/edit/{id}");
         Assert.Equal(HttpStatusCode.Redirect, replaced.StatusCode);
-        var swapped = await ScalarAsync<string>("SELECT LogoUrl FROM Brands WHERE Id = @id", ("@id", id));
-        Remember(swapped);
-        Assert.NotEqual(logo, swapped);
-        Assert.Matches(new Regex(@"^/media/[0-9a-f]{32}\.png$"), swapped);
-    }
-
-    [Theory]
-    [InlineData("shell.png", "image/png", "<?php echo 1; ?>")]
-    [InlineData("page.jpg", "image/jpeg", "<html><script>alert(1)</script></html>")]
-    [InlineData("logo.svg", "image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>")]
-    public async Task A_file_that_is_not_an_image_is_refused_beside_the_file_field_and_no_brand_is_created(
-        string fileName, string contentType, string content)
-    {
-        var admin = await NewAdminBrowserAsync();
-        var name = $"Bad logo {Token()}";
-
-        var response = await CreateAsync(
-            admin,
-            Form(name),
-            files: new[] { new FormFilePart("LogoFile", fileName, contentType, System.Text.Encoding.UTF8.GetBytes(content)) });
-        var html = await response.Content.ReadAsStringAsync();
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("Upload a JPEG, PNG or WebP image", MessageBeside(html, "LogoFile"));
-        Assert.Equal(name, AdminBrowser.FieldValue(html, "Name"));
-        Assert.Equal(0, await BrandCountAsync(name));
+        Assert.Equal(second, await ScalarAsync<string>("SELECT LogoUrl FROM Brands WHERE Id = @id", ("@id", id)));
     }
 
     [Fact]
-    public async Task A_logo_over_the_size_limit_is_refused_and_the_brand_keeps_its_old_logo()
+    public async Task The_form_uploads_pictures_to_the_files_api_and_fills_the_logo_address()
     {
         var admin = await NewAdminBrowserAsync();
-        var name = $"Big logo {Token()}";
-        var id = await CreateBrandAsync(admin, name);
-        var huge = new byte[5 * 1024 * 1024 + 1];
-        TinyPng.CopyTo(huge, 0);
 
-        var response = await admin.PostFormAsync(
-            $"/admin/brands/edit/{id}",
-            Form(name, logoUrl: "https://example.com/keep.png"),
-            tokenPage: $"/admin/brands/edit/{id}",
-            files: new[] { new FormFilePart("LogoFile", "huge.png", "image/png", huge) });
+        var html = await admin.GetHtmlAsync("/admin/brands/create");
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("The image must be 5 MB or smaller.", MessageBeside(await response.Content.ReadAsStringAsync(), "LogoFile"));
-        Assert.Null(await ScalarAsync<string?>("SELECT LogoUrl FROM Brands WHERE Id = @id", ("@id", id)));
+        // No file is posted with the form: the control uploads, and the address field is what the form carries.
+        Assert.DoesNotContain("enctype=\"multipart/form-data\"", html);
+        Assert.DoesNotContain("name=\"LogoFile\"", html);
+        Assert.Matches("data-uploader-kind=\"images\"[^>]*data-uploader-target=\"#LogoUrl\"", html);
+        Assert.Contains("data-uploader-preview=\"#logo-preview\"", html);
     }
 
     [Fact]
@@ -385,11 +366,11 @@ public sealed class AdminBrandPageTests : AdminAreaTestBase, IDisposable
     }
 
     private Task<Result<BrandDto>> CreateByHandlerAsync(string? name, string? origin = null, string? logo = null) =>
-        InScopeAsync(services => services.GetRequiredService<CreateBrandCommandHandler>()
-            .HandleAsync(new BrandWriteDto(name, origin, logo)));
+        InScopeAsync(services => services.GetRequiredService<IMediator>()
+            .Send(new CreateBrandCommand(new BrandWriteDto(name, origin, logo)), CancellationToken.None));
 
     [Fact]
-    public async Task The_handler_stores_names_trimmed_and_collapsed_and_makes_collision_free_ascii_ids()
+    public async Task The_handler_stores_names_trimmed_and_collapsed_and_makes_collision_free_ascii_slugs()
     {
         var token = Token();
 
@@ -399,25 +380,30 @@ public sealed class AdminBrandPageTests : AdminAreaTestBase, IDisposable
         var arabic = await CreateByHandlerAsync(ArabicOnlyName());
 
         Assert.Equal($"Crème Éclat {token}", first.Value!.Name);
-        Assert.Equal($"creme-eclat-{token}", first.Value.Id);
-        Assert.Equal($"creme-eclat-{token}-2", clash.Value!.Id);
-        Assert.Equal($"creme-eclat-{token}-3", third.Value!.Id);
-        Assert.Matches(@"^brand(-\d+)?$", arabic.Value!.Id);
+        Assert.Equal($"creme-eclat-{token}", first.Value.Slug);
+        Assert.Equal($"creme-eclat-{token}-2", clash.Value!.Slug);
+        Assert.Equal($"creme-eclat-{token}-3", third.Value!.Slug);
+        Assert.Matches(@"^brand(-\d+)?$", arabic.Value!.Slug);
+
+        // The key is minted, so a brand that was renamed or re-slugged keeps it.
+        Assert.All(
+            new[] { first, clash, third, arabic },
+            result => Assert.Matches("^brand-[0-9a-f]{32}$", result.Value!.Id));
         Assert.Equal(
-            new[] { first.Value.Id, clash.Value.Id, third.Value.Id },
-            (await PublicBrandsAsync()).Select(brand => brand["id"]!.GetValue<string>())
+            new[] { first.Value.Slug, clash.Value.Slug, third.Value.Slug },
+            (await PublicBrandsAsync()).Select(brand => brand["slug"]!.GetValue<string>())
             .Where(value => value.Contains(token)).OrderBy(value => value, StringComparer.Ordinal).ToArray());
     }
 
     [Fact]
-    public async Task The_word_all_is_never_a_brand_name_or_id_because_the_storefront_reads_it_as_every_brand()
+    public async Task The_word_all_is_never_a_brand_name_or_slug_because_the_storefront_reads_it_as_every_brand()
     {
         var refused = await CreateByHandlerAsync(" ALL ");
         var punctuated = await CreateByHandlerAsync("All!");
 
         Assert.False(refused.IsSuccess);
         Assert.Contains("name", refused.Error!.Fields!.Keys);
-        Assert.Matches(@"^all-\d+$", punctuated.Value!.Id);
+        Assert.Matches(@"^all-\d+$", punctuated.Value!.Slug);
     }
 
     [Fact]
@@ -458,8 +444,10 @@ public sealed class AdminBrandPageTests : AdminAreaTestBase, IDisposable
         var id = created.Value!.Id;
         await AddProductAsync(id);
 
-        var blocked = await InScopeAsync(services => services.GetRequiredService<DeleteBrandCommandHandler>().HandleAsync(id));
-        var missing = await InScopeAsync(services => services.GetRequiredService<DeleteBrandCommandHandler>().HandleAsync("no-such-brand"));
+        var blocked = await InScopeAsync(services => services.GetRequiredService<IMediator>()
+            .Send(new DeleteBrandCommand(id), CancellationToken.None));
+        var missing = await InScopeAsync(services => services.GetRequiredService<IMediator>()
+            .Send(new DeleteBrandCommand("no-such-brand"), CancellationToken.None));
 
         Assert.Equal(DeleteBrandCommandHandler.InUseCode, blocked.Error!.Code);
         Assert.Contains("1 product uses it", blocked.Error.Message);

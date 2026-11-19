@@ -1,7 +1,7 @@
 /*
  * Banner form: shows the picture whose address is typed or pasted, as soon as it looks like an address the server
- * accepts (admin.js already previews a chosen file through data-image-preview). The page works without this script;
- * the preview is a convenience.
+ * accepts. An uploaded picture lands in the same field (file-upload.js fills it and raises an input event), so this
+ * one listener covers both. The page works without this script; the preview is a convenience.
  */
 (function () {
   'use strict';

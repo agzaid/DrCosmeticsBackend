@@ -286,17 +286,27 @@ public sealed class AdminOrderPageTests : AdminAreaTestBase
 
         var shippedPage = await FollowBackAsync(admin, order, await ChangeStatusAsync(admin, order, "Shipped"));
         Assert.Equal("Shipped", await StatusOfAsync(order));
-        Assert.True(OffersStatus(shippedPage, "Delivered"));
+        Assert.True(OffersStatus(shippedPage, "OutForDelivery"));
+        Assert.False(OffersStatus(shippedPage, "Delivered"));
         Assert.False(OffersStatus(shippedPage, "Cancelled"));
         Assert.Contains("action=\"/admin/orders/collectpayment/", shippedPage);
+
+        var outForDeliveryPage = await FollowBackAsync(
+            admin, order, await ChangeStatusAsync(admin, order, "OutForDelivery"));
+        Assert.Equal("OutForDelivery", await StatusOfAsync(order));
+        Assert.True(OffersStatus(outForDeliveryPage, "Delivered"));
+        Assert.False(OffersStatus(outForDeliveryPage, "Cancelled"));
+        Assert.Contains("action=\"/admin/orders/collectpayment/", outForDeliveryPage);
 
         var deliveredPage = await FollowBackAsync(admin, order, await ChangeStatusAsync(admin, order, "Delivered"));
         Assert.Equal("Delivered", await StatusOfAsync(order));
         Assert.DoesNotContain("data-status-actions", deliveredPage);
 
         // The same history the customer sees through the API, in order, with the note the administrator typed.
-        Assert.Equal(new[] { "Pending", "Confirmed", "Shipped", "Delivered" }, await HistoryOfAsync(order));
-        Assert.Equal(4, Regex.Matches(deliveredPage, "data-history-status=").Count);
+        Assert.Equal(
+            new[] { "Pending", "Confirmed", "Shipped", "OutForDelivery", "Delivered" },
+            await HistoryOfAsync(order));
+        Assert.Equal(5, Regex.Matches(deliveredPage, "data-history-status=").Count);
     }
 
     [Fact]
@@ -325,7 +335,7 @@ public sealed class AdminOrderPageTests : AdminAreaTestBase
         var order = await PlaceAsync();
 
         // Pending cannot jump to Shipped or Delivered, and a nonsense status is not accepted either.
-        foreach (var forged in new[] { "Shipped", "Delivered", "Nonsense" })
+        foreach (var forged in new[] { "Shipped", "OutForDelivery", "Delivered", "Nonsense" })
         {
             var page = await FollowBackAsync(admin, order, await ChangeStatusAsync(admin, order, forged));
             Assert.Contains("alert-danger", page);
@@ -335,10 +345,10 @@ public sealed class AdminOrderPageTests : AdminAreaTestBase
         var shipped = Decoded(await FollowBackAsync(admin, order, await ChangeStatusAsync(admin, order, "Shipped")));
         Assert.Contains("An order in 'Pending' cannot move to 'Shipped'.", shipped);
 
-        await MoveAsync(admin, order, "Confirmed", "Shipped", "Delivered");
+        await MoveAsync(admin, order, "Confirmed", "Shipped", "OutForDelivery", "Delivered");
 
         // Delivered is final: nothing leaves it, including a cancellation.
-        foreach (var forged in new[] { "Cancelled", "Pending", "Shipped" })
+        foreach (var forged in new[] { "Cancelled", "Pending", "Shipped", "OutForDelivery" })
         {
             var page = Decoded(await FollowBackAsync(admin, order, await ChangeStatusAsync(admin, order, forged)));
             Assert.Contains("alert-danger", page);
@@ -346,7 +356,9 @@ public sealed class AdminOrderPageTests : AdminAreaTestBase
             Assert.Equal("Delivered", await StatusOfAsync(order));
         }
 
-        Assert.Equal(new[] { "Pending", "Confirmed", "Shipped", "Delivered" }, await HistoryOfAsync(order));
+        Assert.Equal(
+            new[] { "Pending", "Confirmed", "Shipped", "OutForDelivery", "Delivered" },
+            await HistoryOfAsync(order));
     }
 
     [Fact]
@@ -395,7 +407,7 @@ public sealed class AdminOrderPageTests : AdminAreaTestBase
         var order = await PlaceAsync(quantity: 2);
 
         var early = Decoded(await FollowBackAsync(admin, order, await CollectCashAsync(admin, order, order.Total.ToString("0.00", CultureInfo.InvariantCulture))));
-        Assert.Contains("Cash is collected only after the order is shipped or delivered.", early);
+        Assert.Contains("Cash is collected only after the order is shipped or out for delivery.", early);
         Assert.Equal("Unpaid", await PaymentOfAsync(order));
 
         await MoveAsync(admin, order, "Confirmed", "Shipped");
@@ -430,7 +442,7 @@ public sealed class AdminOrderPageTests : AdminAreaTestBase
         Assert.Equal(order.Total, await ScalarAsync<decimal>("SELECT PaymentCollectedAmount FROM Orders WHERE Id = @id", ("@id", order.OrderId)));
 
         // Delivering a collected order is still fine, and the payment stays.
-        await MoveAsync(admin, order, "Delivered");
+        await MoveAsync(admin, order, "OutForDelivery", "Delivered");
         Assert.Equal("Collected", await PaymentOfAsync(order));
     }
 

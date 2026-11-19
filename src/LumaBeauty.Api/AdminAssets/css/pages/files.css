@@ -1,0 +1,7 @@
+/* The file library: the address cell, which holds a long generated name and must not stretch the table. */
+.file-address {
+  display: inline-block;
+  max-width: 20rem;
+  overflow-wrap: anywhere;
+  color: var(--luma-muted);
+}

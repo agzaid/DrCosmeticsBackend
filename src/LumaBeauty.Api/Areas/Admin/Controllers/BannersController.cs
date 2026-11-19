@@ -2,8 +2,17 @@ using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Areas.Admin.Models.Banners;
 using LumaBeauty.Api.Areas.Admin.Models.Coupons;
 using LumaBeauty.Application.Administration;
-using LumaBeauty.Application.Catalog;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.Banners.Commands.CreateBanner;
+using LumaBeauty.Application.UseCases.Banners.Commands.DeleteBanner;
+using LumaBeauty.Application.UseCases.Banners.Commands.MoveBanner;
+using LumaBeauty.Application.UseCases.Banners.Commands.SetBannerActive;
+using LumaBeauty.Application.UseCases.Banners.Commands.UpdateBanner;
+using LumaBeauty.Application.UseCases.Banners.Queries.GetBanner;
+using LumaBeauty.Application.UseCases.Banners.Queries.GetBanners;
+using LumaBeauty.Application.UseCases.Categories.Queries.GetCategories;
+using LumaBeauty.Application.UseCases.Discounts.Queries.GetDiscounts;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LumaBeauty.Api.Areas.Admin.Controllers;
@@ -16,49 +25,23 @@ namespace LumaBeauty.Api.Areas.Admin.Controllers;
 [AdminNav("Banners", "images", 210, Group = "Marketing")]
 public sealed class BannersController : AdminControllerBase
 {
-    private readonly GetReferenceDataQueryHandler _reference;
-    private readonly GetDiscountsQueryHandler _coupons;
-    private readonly GetBannerQueryHandler _details;
-    private readonly CreateBannerCommandHandler _create;
-    private readonly UpdateBannerCommandHandler _update;
-    private readonly DeleteBannerCommandHandler _delete;
-    private readonly MoveBannerCommandHandler _move;
-    private readonly SetBannerActiveCommandHandler _setActive;
-    private readonly UploadImageCommandHandler _upload;
+    private readonly IMediator _mediator;
     private readonly IClock _clock;
 
-    public BannersController(
-        GetReferenceDataQueryHandler reference,
-        GetDiscountsQueryHandler coupons,
-        GetBannerQueryHandler details,
-        CreateBannerCommandHandler create,
-        UpdateBannerCommandHandler update,
-        DeleteBannerCommandHandler delete,
-        MoveBannerCommandHandler move,
-        SetBannerActiveCommandHandler setActive,
-        UploadImageCommandHandler upload,
-        IClock clock)
+    public BannersController(IMediator mediator, IClock clock)
     {
-        _reference = reference;
-        _coupons = coupons;
-        _details = details;
-        _create = create;
-        _update = update;
-        _delete = delete;
-        _move = move;
-        _setActive = setActive;
-        _upload = upload;
+        _mediator = mediator;
         _clock = clock;
     }
 
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        var banners = await _reference.GetBannersAsync(activeOnly: false, cancellationToken);
-        var categories = (await _reference.GetCategoriesAsync(cancellationToken))
-            .ToDictionary(category => category.Id, StringComparer.Ordinal);
+        var banners = await _mediator.Send(new GetBannersQuery(false), cancellationToken);
+        var categories = (await _mediator.Send(new GetCategoriesQuery(), cancellationToken))
+            .ToDictionary(category => category.Slug, StringComparer.Ordinal);
         var now = _clock.UtcNow;
-        var coupons = (await _coupons.HandleAsync(cancellationToken))
+        var coupons = (await _mediator.Send(new GetDiscountsQuery(), cancellationToken))
             .ToDictionary(coupon => coupon.Code, StringComparer.OrdinalIgnoreCase);
 
         var rows = banners
@@ -83,9 +66,9 @@ public sealed class BannersController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> Create(BannerFormModel form, CancellationToken cancellationToken)
     {
-        if (ModelState.IsValid && await UploadPictureAsync(form, cancellationToken))
+        if (ModelState.IsValid)
         {
-            var result = await _create.HandleAsync(form.ToWriteDto(), cancellationToken);
+            var result = await _mediator.Send(new CreateBannerCommand(form.ToWriteDto()), cancellationToken);
             if (result.IsSuccess)
             {
                 Flash(FlashLevel.Success, $"Banner \"{result.Value!.Title.En}\" added at the end of the list.");
@@ -101,7 +84,7 @@ public sealed class BannersController : AdminControllerBase
     [HttpGet]
     public async Task<IActionResult> Edit(string id, CancellationToken cancellationToken)
     {
-        var banner = await _details.HandleAsync(id, cancellationToken);
+        var banner = await _mediator.Send(new GetBannerQuery(id), cancellationToken);
         return banner.IsSuccess
             ? View("Form", await PageAsync(BannerFormModel.From(banner.Value!), id, cancellationToken))
             : NotFound();
@@ -111,14 +94,14 @@ public sealed class BannersController : AdminControllerBase
     public async Task<IActionResult> Edit(string id, BannerFormModel form, CancellationToken cancellationToken)
     {
         // Checked before anything is uploaded: a picture sent for a banner that does not exist is not stored.
-        if (!(await _details.HandleAsync(id, cancellationToken)).IsSuccess)
+        if (!(await _mediator.Send(new GetBannerQuery(id), cancellationToken)).IsSuccess)
         {
             return NotFound();
         }
 
-        if (ModelState.IsValid && await UploadPictureAsync(form, cancellationToken))
+        if (ModelState.IsValid)
         {
-            var result = await _update.HandleAsync(id, form.ToWriteDto(), cancellationToken);
+            var result = await _mediator.Send(new UpdateBannerCommand(id, form.ToWriteDto()), cancellationToken);
             if (result.IsSuccess)
             {
                 Flash(FlashLevel.Success, $"Banner \"{result.Value!.Title.En}\" saved.");
@@ -155,7 +138,7 @@ public sealed class BannersController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
     {
-        var result = await _delete.HandleAsync(id, cancellationToken);
+        var result = await _mediator.Send(new DeleteBannerCommand(id), cancellationToken);
         if (result.IsSuccess)
         {
             Flash(FlashLevel.Success, $"Banner \"{result.Value!.Title.En}\" deleted.");
@@ -168,7 +151,7 @@ public sealed class BannersController : AdminControllerBase
     private async Task<IActionResult> MoveAsync(
         string id, BannerMoveDirection direction, CancellationToken cancellationToken)
     {
-        var result = await _move.HandleAsync(id, direction, cancellationToken);
+        var result = await _mediator.Send(new MoveBannerCommand(id, direction), cancellationToken);
         if (!result.IsSuccess)
         {
             return Failed(result.Error!);
@@ -191,7 +174,7 @@ public sealed class BannersController : AdminControllerBase
 
     private async Task<IActionResult> SwitchAsync(string id, bool active, CancellationToken cancellationToken)
     {
-        var result = await _setActive.HandleAsync(id, active, cancellationToken);
+        var result = await _mediator.Send(new SetBannerActiveCommand(id, active), cancellationToken);
         if (!result.IsSuccess)
         {
             return Failed(result.Error!);
@@ -212,35 +195,11 @@ public sealed class BannersController : AdminControllerBase
         return RedirectToAction(nameof(Index));
     }
 
-    /// <summary>
-    /// A chosen picture is stored first and its address becomes the form's image, so the page shows it again if
-    /// another field is wrong. A refused picture is reported beside the file field.
-    /// </summary>
-    private async Task<bool> UploadPictureAsync(BannerFormModel form, CancellationToken cancellationToken)
-    {
-        if (form.ImageFile is not { Length: > 0 } file)
-        {
-            return true;
-        }
-
-        await using var content = file.OpenReadStream();
-        var uploaded = await _upload.HandleAsync(content, file.ContentType, cancellationToken);
-        if (!uploaded.IsSuccess)
-        {
-            ModelState.AddModelError(nameof(BannerFormModel.ImageFile), uploaded.Error!.Message);
-            return false;
-        }
-
-        form.ImageUrl = uploaded.Value!.Url;
-        ModelState.Remove(nameof(BannerFormModel.ImageUrl));
-        return true;
-    }
-
     private async Task<BannerPageModel> PageAsync(BannerFormModel form, string? id, CancellationToken cancellationToken) =>
         BannerPageModel.Build(
             form,
             id,
-            await _reference.GetCategoriesAsync(cancellationToken),
-            await _coupons.HandleAsync(cancellationToken),
+            await _mediator.Send(new GetCategoriesQuery(), cancellationToken),
+            await _mediator.Send(new GetDiscountsQuery(), cancellationToken),
             _clock.UtcNow);
 }

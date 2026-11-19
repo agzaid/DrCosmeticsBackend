@@ -2,6 +2,13 @@ using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Areas.Admin.Models.Reports;
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.Reports.Queries.ExportReport;
+using LumaBeauty.Application.UseCases.Reports.Queries.GetCouponReport;
+using LumaBeauty.Application.UseCases.Reports.Queries.GetProductSalesReport;
+using LumaBeauty.Application.UseCases.Reports.Queries.GetReportFilterOptions;
+using LumaBeauty.Application.UseCases.Reports.Queries.GetSalesReport;
+using LumaBeauty.Application.UseCases.Reports.Queries.GetStockReport;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LumaBeauty.Api.Areas.Admin.Controllers;
@@ -15,36 +22,19 @@ namespace LumaBeauty.Api.Areas.Admin.Controllers;
 [AdminNav("Reports", "graph-up", 400, Group = "Insights")]
 public sealed class ReportsController : AdminControllerBase
 {
-    private readonly GetSalesReportQueryHandler _sales;
-    private readonly GetProductSalesReportQueryHandler _products;
-    private readonly GetCouponReportQueryHandler _coupons;
-    private readonly GetStockReportQueryHandler _stock;
-    private readonly GetReportFilterOptionsQueryHandler _filters;
-    private readonly ExportReportQueryHandler _export;
+    private readonly IMediator _mediator;
     private readonly IClock _clock;
 
-    public ReportsController(
-        GetSalesReportQueryHandler sales,
-        GetProductSalesReportQueryHandler products,
-        GetCouponReportQueryHandler coupons,
-        GetStockReportQueryHandler stock,
-        GetReportFilterOptionsQueryHandler filters,
-        ExportReportQueryHandler export,
-        IClock clock)
+    public ReportsController(IMediator mediator, IClock clock)
     {
-        _sales = sales;
-        _products = products;
-        _coupons = coupons;
-        _stock = stock;
-        _filters = filters;
-        _export = export;
+        _mediator = mediator;
         _clock = clock;
     }
 
     [HttpGet]
     public async Task<IActionResult> Index(string? from, string? to, string? group, CancellationToken cancellationToken)
     {
-        var result = await _sales.HandleAsync(new SalesReportRequest(Period(from, to), group), cancellationToken);
+        var result = await _mediator.Send(new GetSalesReportQuery(Period(from, to), group), cancellationToken);
         if (!result.IsSuccess)
         {
             ModelState.AddAppError(result.Error!);
@@ -63,8 +53,9 @@ public sealed class ReportsController : AdminControllerBase
     public async Task<IActionResult> Products(
         string? from, string? to, string? category, string? brand, string? sort, CancellationToken cancellationToken)
     {
-        var result = await _products.HandleAsync(
-            new ProductSalesReportRequest(Period(from, to), category, brand, sort, ReportLimits.ProductRows), cancellationToken);
+        var result = await _mediator.Send(
+            new GetProductSalesReportQuery(Period(from, to), category, brand, sort, ReportLimits.ProductRows),
+            cancellationToken);
         if (!result.IsSuccess)
         {
             ModelState.AddAppError(result.Error!);
@@ -78,13 +69,13 @@ public sealed class ReportsController : AdminControllerBase
             category,
             brand,
             report,
-            await _filters.HandleAsync(cancellationToken)));
+            await _mediator.Send(new GetReportFilterOptionsQuery(), cancellationToken)));
     }
 
     [HttpGet]
     public async Task<IActionResult> Coupons(string? from, string? to, CancellationToken cancellationToken)
     {
-        var result = await _coupons.HandleAsync(new CouponReportRequest(Period(from, to)), cancellationToken);
+        var result = await _mediator.Send(new GetCouponReportQuery(Period(from, to)), cancellationToken);
         if (!result.IsSuccess)
         {
             ModelState.AddAppError(result.Error!);
@@ -96,13 +87,13 @@ public sealed class ReportsController : AdminControllerBase
     [HttpGet]
     public async Task<IActionResult> Stock(string? category, string? brand, CancellationToken cancellationToken)
     {
-        var result = await _stock.HandleAsync(new StockReportRequest(category, brand), cancellationToken);
+        var result = await _mediator.Send(new GetStockReportQuery(category, brand), cancellationToken);
         if (!result.IsSuccess)
         {
             ModelState.AddAppError(result.Error!);
         }
 
-        return View(new StockPage(category, brand, result.Value, await _filters.HandleAsync(cancellationToken)));
+        return View(new StockPage(category, brand, result.Value, await _mediator.Send(new GetReportFilterOptionsQuery(), cancellationToken)));
     }
 
     /// <summary>
@@ -121,8 +112,9 @@ public sealed class ReportsController : AdminControllerBase
         string? sort,
         CancellationToken cancellationToken)
     {
-        var result = await _export.HandleAsync(
-            new ReportExportRequest(report, Period(from, to), group, category, brand, sort), cancellationToken);
+        var result = await _mediator.Send(
+            new ExportReportQuery(report, Period(from, to), group, category, brand, sort),
+            cancellationToken);
 
         if (result.IsSuccess)
         {

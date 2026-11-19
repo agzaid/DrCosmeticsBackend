@@ -22,9 +22,12 @@ public sealed class CatalogReferenceDataTests : CatalogTestBase
         var body = await GetJsonOkAsync(NewSession(), "/api/v1/categories");
 
         var categories = body["categories"]!.AsArray();
+
+        // The slug is the storefront's handle on a category; the id beside it is a minted key no link carries.
         Assert.Equal(
             new[] { "makeup", "skincare", "haircare", "fragrance", "tools" },
-            categories.Select(c => c!["id"]!.GetValue<string>()));
+            categories.Select(c => c!["slug"]!.GetValue<string>()));
+        Assert.All(categories, c => Assert.StartsWith("cat-", c!["id"]!.GetValue<string>()));
 
         var makeup = categories[0]!;
         Assert.Equal("Makeup", makeup["name"]!["en"]!.GetValue<string>());
@@ -44,9 +47,9 @@ public sealed class CatalogReferenceDataTests : CatalogTestBase
         Assert.Equal(names.OrderBy(n => n, StringComparer.OrdinalIgnoreCase), names);
         Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
 
-        var signature = brands.Single(b => b["id"]!.GetValue<string>() == "luma-signature");
+        var signature = brands.Single(b => b["slug"]!.GetValue<string>() == "luma-signature");
         Assert.Equal("Luma Signature", signature["name"]!.GetValue<string>());
-        Assert.All(brands, b => Assert.False(string.IsNullOrWhiteSpace(b["id"]!.GetValue<string>())));
+        Assert.All(brands, b => Assert.StartsWith("brand-", b["id"]!.GetValue<string>()));
     }
 
     private static object BannerPayload(JsonNode existing, int order, bool active) => new
@@ -171,12 +174,12 @@ public sealed class CatalogReferenceDataTests : CatalogTestBase
         {
             new ProductSpec
             {
-                Id = publishedId, NameEn = $"{token} live", CategoryId = "tools", BrandId = "silk-artisans",
+                Id = publishedId, NameEn = $"{token} live", CategorySlug = "tools", BrandSlug = "silk-artisans",
                 SubCategory = token, Price = 120m
             },
             new ProductSpec
             {
-                Id = archivedId, NameEn = $"{token} gone", CategoryId = "tools", BrandId = "silk-artisans",
+                Id = archivedId, NameEn = $"{token} gone", CategorySlug = "tools", BrandSlug = "silk-artisans",
                 SubCategory = token, Price = 120m, Status = ProductStatus.Archived,
                 IsFeatured = true, IsBestSeller = true, CreatedAtUtc = new DateTime(2099, 1, 1, 0, 0, 0, DateTimeKind.Utc)
             }

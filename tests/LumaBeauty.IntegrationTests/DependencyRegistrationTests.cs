@@ -1,4 +1,5 @@
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LumaBeauty.IntegrationTests;
@@ -15,17 +16,22 @@ public sealed class DependencyRegistrationTests : ApiTestBase
     }
 
     [Fact]
-    public void Every_application_handler_can_be_created()
+    public void Every_use_case_handler_can_be_created()
     {
         using var scope = Fixture.Services.CreateScope();
-        var handlers = typeof(IUnitOfWork).Assembly.GetExportedTypes()
-            .Where(type => type is { IsClass: true, IsAbstract: false } && type.Name.EndsWith("Handler", StringComparison.Ordinal))
+
+        var contracts = typeof(IUnitOfWork).Assembly.GetExportedTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false })
+            .SelectMany(type => type.GetInterfaces())
+            .Where(contract => contract.IsGenericType
+                && contract.GetGenericTypeDefinition() == typeof(IRequestHandler<,>))
+            .Distinct()
             .ToList();
 
-        Assert.NotEmpty(handlers);
-        foreach (var handler in handlers)
+        Assert.NotEmpty(contracts);
+        foreach (var contract in contracts)
         {
-            Assert.NotNull(scope.ServiceProvider.GetRequiredService(handler));
+            Assert.NotNull(scope.ServiceProvider.GetRequiredService(contract));
         }
     }
 

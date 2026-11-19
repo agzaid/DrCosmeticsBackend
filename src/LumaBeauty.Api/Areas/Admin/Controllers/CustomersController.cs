@@ -2,6 +2,11 @@ using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Areas.Admin.Models.Customers;
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.Customers.Commands.BlockCustomer;
+using LumaBeauty.Application.UseCases.Customers.Commands.UnblockCustomer;
+using LumaBeauty.Application.UseCases.Customers.Queries.GetCustomerDetails;
+using LumaBeauty.Application.UseCases.Customers.Queries.ListCustomers;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LumaBeauty.Api.Areas.Admin.Controllers;
@@ -15,48 +20,35 @@ public sealed class CustomersController : AdminControllerBase
 {
     private const int RecentOrders = 20;
 
-    private readonly ListCustomersQueryHandler _list;
-    private readonly GetCustomerDetailsQueryHandler _details;
-    private readonly BlockCustomerCommandHandler _block;
-    private readonly UnblockCustomerCommandHandler _unblock;
+    private readonly IMediator _mediator;
 
-    public CustomersController(
-        ListCustomersQueryHandler list,
-        GetCustomerDetailsQueryHandler details,
-        BlockCustomerCommandHandler block,
-        UnblockCustomerCommandHandler unblock)
-    {
-        _list = list;
-        _details = details;
-        _block = block;
-        _unblock = unblock;
-    }
+    public CustomersController(IMediator mediator) => _mediator = mediator;
 
     [HttpGet]
     public async Task<IActionResult> Index(string? q, string? state, int page = 1, CancellationToken cancellationToken = default)
     {
-        var result = await _list.HandleAsync(q, state, page, cancellationToken);
+        var result = await _mediator.Send(new ListCustomersQuery(q, state, page), cancellationToken);
         return View(new CustomerIndexModel(result, string.IsNullOrWhiteSpace(q) ? null : q.Trim(), CustomerStateFilter.Normalize(state)));
     }
 
     [HttpGet]
     public async Task<IActionResult> Details(string id, CancellationToken cancellationToken)
     {
-        var result = await _details.HandleAsync(id, RecentOrders, cancellationToken);
+        var result = await _mediator.Send(new GetCustomerDetailsQuery(id, RecentOrders), cancellationToken);
         return result.IsSuccess ? View(result.Value!) : NotFound();
     }
 
     [HttpPost]
     public async Task<IActionResult> Block(string id, CancellationToken cancellationToken)
     {
-        var result = await _block.HandleAsync(id, cancellationToken);
+        var result = await _mediator.Send(new BlockCustomerCommand(id), cancellationToken);
         return Respond(result, id, c => $"{DisplayName(c)} is blocked. Their sessions ended and they cannot sign in.");
     }
 
     [HttpPost]
     public async Task<IActionResult> Unblock(string id, CancellationToken cancellationToken)
     {
-        var result = await _unblock.HandleAsync(id, cancellationToken);
+        var result = await _mediator.Send(new UnblockCustomerCommand(id), cancellationToken);
         return Respond(result, id, c => $"{DisplayName(c)} is unblocked and can sign in again.");
     }
 

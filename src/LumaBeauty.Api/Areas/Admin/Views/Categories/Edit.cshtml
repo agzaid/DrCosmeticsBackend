@@ -3,7 +3,7 @@
     ViewData["Title"] = $"Category {Model.Category.Name.En}";
     ViewData["Editing"] = true;
     var category = Model.Category;
-    var productsUrl = category.ProductCount > 0 ? Url.Action("Index", "Products", new { category = category.Id }) : null;
+    var productsUrl = category.ProductCount > 0 ? Url.Action("Index", "Products", new { category = category.Slug }) : null;
 }
 @section Styles {
     <link rel="stylesheet" href="@Url.AdminAsset("css/pages/reference-data.css")">
@@ -16,7 +16,7 @@
     <div class="col-xl-9">
         <div class="card">
             <div class="card-body">
-                <form asp-action="Edit" asp-route-id="@category.Id" method="post" enctype="multipart/form-data" novalidate>
+                <form asp-action="Edit" asp-route-id="@category.Id" method="post" novalidate>
                     <partial name="_Form" model="Model.Form" />
                 </form>
             </div>
@@ -28,7 +28,7 @@
             <div class="card-body">
                 <dl class="mb-0">
                     <dt>Slug</dt>
-                    <dd class="mono" data-category-id>@category.Id</dd>
+                    <dd class="mono" data-category-id="@category.Id">@category.Slug</dd>
                     <dt>Products</dt>
                     <dd class="mb-0" data-products="@category.ProductCount">
                         @if (productsUrl is not null)

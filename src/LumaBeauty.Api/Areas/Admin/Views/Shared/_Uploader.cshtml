@@ -1,0 +1,17 @@
+@*
+    The uploader every administration form uses for a file. Choosing a file sends it to the files API at once
+    (file-upload.js); the form itself only ever posts the address that comes back, so a page never carries bytes and
+    the rules — the folder, the record in the document schema, which formats are accepted — are the API's for every
+    caller. Razor drops an attribute whose value is null, so the optional selectors simply vanish when unused.
+*@
+@using LumaBeauty.Api.Areas.Admin.Models.Files
+@model UploaderModel
+<div data-uploader data-uploader-kind="@Model.Route" data-uploader-target="@Model.TargetSelector"
+     data-uploader-preview="@Model.PreviewSelector">
+    <label for="@Model.InputId" class="form-label">@Model.Label</label>
+    <input id="@Model.InputId" type="file" class="form-control" accept="@Model.Accept" multiple="@Model.Multiple"
+           data-uploader-input>
+    <div class="form-text">@Model.Hint</div>
+    <p class="form-text mb-0" data-uploader-status role="status" hidden></p>
+    <span class="field-validation-error" data-uploader-error role="alert" hidden></span>
+</div>

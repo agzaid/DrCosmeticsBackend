@@ -14,8 +14,8 @@ public sealed class LocalizedFormText
 
 /// <summary>
 /// The category form, for creating and for editing. The lengths are the database's; the other rules (a free slug,
-/// what counts as an image address) live in the handlers. The image comes either from <see cref="ImageFile"/>
-/// (uploaded and then stored as an address) or from a pasted <see cref="ImageUrl"/>; a chosen file wins.
+/// what counts as an image address) live in the handlers. The form carries only an address: a picture is uploaded
+/// to the files API by the page before it is saved, and <see cref="ImageUrl"/> is what comes back.
 /// </summary>
 public sealed class CategoryFormModel
 {
@@ -34,8 +34,6 @@ public sealed class CategoryFormModel
     [StringLength(500, ErrorMessage = "The image address is at most 500 characters.")]
     public string? ImageUrl { get; set; }
 
-    public IFormFile? ImageFile { get; set; }
-
     public CategoryWriteDto ToWriteDto() => new(
         Slug,
         new LocalizedDto(Name.En ?? string.Empty, Name.Ar ?? string.Empty),
@@ -45,7 +43,7 @@ public sealed class CategoryFormModel
 
     public static CategoryFormModel From(CategoryAdminDto category) => new()
     {
-        Slug = category.Id,
+        Slug = category.Slug,
         Name = new LocalizedFormText { En = category.Name.En, Ar = category.Name.Ar },
         Description = new LocalizedFormText { En = category.Description.En, Ar = category.Description.Ar },
         IconName = category.IconName,

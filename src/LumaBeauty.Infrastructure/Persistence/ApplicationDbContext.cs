@@ -2,9 +2,11 @@ using LumaBeauty.Domain.Catalog;
 using LumaBeauty.Domain.Checkout;
 using LumaBeauty.Domain.Competitors;
 using LumaBeauty.Domain.Customers;
+using LumaBeauty.Domain.Files;
 using LumaBeauty.Domain.Inventory;
 using LumaBeauty.Domain.Orders;
 using LumaBeauty.Domain.Promotions;
+using LumaBeauty.Domain.Settings;
 using LumaBeauty.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -42,6 +44,10 @@ public sealed partial class ApplicationDbContext : IdentityDbContext<Application
     public DbSet<CheckoutIdempotency> CheckoutIdempotency => Set<CheckoutIdempotency>();
     public DbSet<GuestSession> GuestSessions => Set<GuestSession>();
 
+    public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+
+    public DbSet<StoreSettings> StoreSettings => Set<StoreSettings>();
+
     public const string MachineKeyCollation = "Latin1_General_100_BIN2";
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -56,6 +62,8 @@ public sealed partial class ApplicationDbContext : IdentityDbContext<Application
         ConfigureCompetitors(modelBuilder);
         ConfigureCustomers(modelBuilder);
         ConfigureCheckout(modelBuilder);
+        ConfigureFiles(modelBuilder);
+        ConfigureSettings(modelBuilder);
         ConfigureIdentityModel(modelBuilder);
     }
 }

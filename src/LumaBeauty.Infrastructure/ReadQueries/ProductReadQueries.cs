@@ -33,15 +33,17 @@ public sealed class ProductReadQueries : IProductReadQueries
             query = query.Where(product => request.Ids.Contains(product.Id));
         }
 
+        // The storefront names a department and a make by their slug: that is what its links carry.
         if (!string.IsNullOrWhiteSpace(request.Category) && request.Category != "all")
         {
-            query = query.Where(product => product.CategoryId == request.Category);
+            var category = request.Category.Trim();
+            query = query.Where(product => product.Category!.Slug == category);
         }
 
         if (!string.IsNullOrWhiteSpace(request.Brand) && request.Brand != "all")
         {
             var brand = request.Brand.Trim();
-            query = query.Where(product => product.Brand!.Name == brand || product.BrandId == brand);
+            query = query.Where(product => product.Brand!.Slug == brand);
         }
 
         if (!string.IsNullOrWhiteSpace(request.SkinType) && request.SkinType != "all")
@@ -70,7 +72,7 @@ public sealed class ProductReadQueries : IProductReadQueries
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var needle = "%" + EscapeLike(request.Search.Trim()) + "%";
+            var needle = SearchText.Containing(request.Search.Trim());
             query = query.Where(product =>
                 EF.Functions.Like(product.Name.En, needle)
                 || EF.Functions.Like(product.Name.Ar, needle)
@@ -152,6 +154,7 @@ public sealed class ProductReadQueries : IProductReadQueries
             .Select(category => new
             {
                 category.Id,
+                category.Slug,
                 NameEn = category.Name.En,
                 NameAr = category.Name.Ar,
                 DescriptionEn = category.Description.En,
@@ -163,6 +166,7 @@ public sealed class ProductReadQueries : IProductReadQueries
 
         return rows.Select(row => new CategoryDto(
                 row.Id,
+                row.Slug,
                 new LocalizedDto(row.NameEn, row.NameAr),
                 new LocalizedDto(row.DescriptionEn, row.DescriptionAr),
                 row.IconName,
@@ -175,10 +179,10 @@ public sealed class ProductReadQueries : IProductReadQueries
         var rows = await _db.Brands
             .AsNoTracking()
             .OrderBy(brand => brand.Name)
-            .Select(brand => new { brand.Id, brand.Name, brand.Origin, brand.LogoUrl })
+            .Select(brand => new { brand.Id, brand.Slug, brand.Name, brand.Origin, brand.LogoUrl })
             .ToListAsync(cancellationToken);
 
-        return rows.Select(row => new BrandDto(row.Id, row.Name, row.Origin, row.LogoUrl)).ToList();
+        return rows.Select(row => new BrandDto(row.Id, row.Slug, row.Name, row.Origin, row.LogoUrl)).ToList();
     }
 
     public async Task<IReadOnlyList<BannerDto>> GetBannersAsync(
@@ -229,8 +233,10 @@ public sealed class ProductReadQueries : IProductReadQueries
     {
         Id = row.Id,
         Name = new LocalizedDto(row.NameEn, row.NameAr),
+        BrandId = row.BrandId,
         Brand = row.BrandName,
-        Category = row.CategoryId,
+        CategoryId = row.CategoryId,
+        Category = row.CategorySlug,
         SubCategory = row.SubCategory,
         Description = new LocalizedDto(row.DescriptionEn, row.DescriptionAr),
         Ingredients = new LocalizedDto(row.IngredientsEn, row.IngredientsAr),
@@ -267,11 +273,6 @@ public sealed class ProductReadQueries : IProductReadQueries
     private static DateTime Utc(DateTime value) =>
         value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
-    private static string EscapeLike(string value) => value
-        .Replace("[", "[[]")
-        .Replace("%", "[%]")
-        .Replace("_", "[_]");
-
     private sealed class ProductRow
     {
         public static readonly Expression<Func<Product, ProductRow>> Projection = product => new ProductRow
@@ -279,8 +280,10 @@ public sealed class ProductReadQueries : IProductReadQueries
             Id = product.Id,
             NameEn = product.Name.En,
             NameAr = product.Name.Ar,
+            BrandId = product.BrandId,
             BrandName = product.Brand!.Name,
             CategoryId = product.CategoryId,
+            CategorySlug = product.Category!.Slug,
             SubCategory = product.SubCategory,
             DescriptionEn = product.Description.En,
             DescriptionAr = product.Description.Ar,
@@ -324,8 +327,10 @@ public sealed class ProductReadQueries : IProductReadQueries
         public string Id { get; set; } = string.Empty;
         public string NameEn { get; set; } = string.Empty;
         public string NameAr { get; set; } = string.Empty;
+        public string BrandId { get; set; } = string.Empty;
         public string BrandName { get; set; } = string.Empty;
         public string CategoryId { get; set; } = string.Empty;
+        public string CategorySlug { get; set; } = string.Empty;
         public string? SubCategory { get; set; }
         public string DescriptionEn { get; set; } = string.Empty;
         public string DescriptionAr { get; set; } = string.Empty;

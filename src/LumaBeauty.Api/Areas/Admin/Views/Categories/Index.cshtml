@@ -38,7 +38,7 @@ else
                 <tbody>
                 @foreach (var category in Model.Categories)
                 {
-                    var productsUrl = category.ProductCount > 0 ? Url.Action("Index", "Products", new { category = category.Id }) : null;
+                    var productsUrl = category.ProductCount > 0 ? Url.Action("Index", "Products", new { category = category.Slug }) : null;
                     <tr data-category="@category.Id">
                         <td>
                             @if (!string.IsNullOrEmpty(category.ImageUrl))
@@ -52,7 +52,7 @@ else
                         </td>
                         <td class="cell-wrap">
                             <span class="fw-semibold">@category.Name.En</span>
-                            <div class="mono text-muted">@category.Id</div>
+                            <div class="mono text-muted" title="Slug">@category.Slug</div>
                         </td>
                         <td class="cell-wrap" dir="rtl" lang="ar">@category.Name.Ar</td>
                         <td class="mono">@(string.IsNullOrEmpty(category.IconName) ? "-" : category.IconName)</td>

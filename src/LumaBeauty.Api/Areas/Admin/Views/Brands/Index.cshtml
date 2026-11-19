@@ -50,12 +50,12 @@ else
                         </td>
                         <td class="cell-wrap">
                             <span class="fw-semibold">@brand.Name</span>
-                            <div class="mono text-muted">@brand.Id</div>
+                            <div class="mono text-muted" title="Slug">@brand.Slug</div>
                         </td>
                         <td class="cell-wrap">@(string.IsNullOrEmpty(brand.Origin) ? "-" : brand.Origin)</td>
                         <td data-products="@brand.ProductCount">
                             @{
-                                var productsUrl = brand.ProductCount > 0 ? Url.Action("Index", "Products", new { brand = brand.Id }) : null;
+                                var productsUrl = brand.ProductCount > 0 ? Url.Action("Index", "Products", new { brand = brand.Slug }) : null;
                             }
                             @if (productsUrl is not null)
                             {

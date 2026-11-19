@@ -70,8 +70,10 @@ public sealed partial class AdminAreaRulesTests
             @"\b\w*DbContext\b",
             @"\b(?:UserManager|SignInManager|RoleManager)\b",
             @"\b\w+Repository\b",
-            @"\b\w*(?:ReadQueries|Queries)\b",
-            @"\bIImageStorage\b"
+            // A type that ends in Queries is a read port (IProductReadQueries). The bare word is only ever the
+            // "Queries" segment of a use-case namespace (UseCases.Brands.Queries.GetBrandAdmin), so it needs a prefix.
+            @"\b\w+(?:ReadQueries|Queries)\b",
+            @"\bIFileStorage\b"
         };
 
         AssertNoProblems(Offences(

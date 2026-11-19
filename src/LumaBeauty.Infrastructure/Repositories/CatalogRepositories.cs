@@ -75,14 +75,8 @@ public sealed class ProductRepository : IProductRepository
             variant => variant.Sku == sku && (exceptVariantId == null || variant.Id != exceptVariantId),
             cancellationToken);
 
-    public async Task<Brand?> FindBrandAsync(string brandIdOrName, CancellationToken cancellationToken = default)
-    {
-        var value = (brandIdOrName ?? string.Empty).Trim();
-        return await _db.Brands
-            .AsNoTracking()
-            .FirstOrDefaultAsync(
-                brand => brand.Id == value || brand.Name == value, cancellationToken);
-    }
+    public Task<Brand?> FindBrandAsync(string brandId, CancellationToken cancellationToken = default) =>
+        _db.Brands.AsNoTracking().FirstOrDefaultAsync(brand => brand.Id == brandId, cancellationToken);
 
     public Task<Category?> FindCategoryAsync(string categoryId, CancellationToken cancellationToken = default) =>
         _db.Categories.AsNoTracking()

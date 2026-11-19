@@ -18,7 +18,7 @@ backend/
     LumaBeauty.Domain           entities, value objects, invariants (no EF/AspNet/Identity)
     LumaBeauty.Application      use cases, DTOs, validation, ports, pricing rules
     LumaBeauty.Infrastructure   EF Core, SQL Server, Identity, repositories, read queries, storage, retention, import
-    LumaBeauty.Api              minimal-API endpoints, the server-rendered administration area (/admin), auth/CSRF, hosting hardening, health, composition
+    LumaBeauty.Api              JSON API controllers, the server-rendered administration area (/admin), auth/CSRF, hosting hardening, health, composition
   tools/
     LumaBeauty.LegacyData       import the prototype's db.json and independently reconcile SQL against it
   tests/
@@ -137,7 +137,7 @@ cookies remain first-party. Calling the HTTPS API straight from the HTTP page do
 
 - API: <https://localhost:7108> — OpenAPI document `/openapi/v1.json`, Swagger UI `/swagger` (Development, or
   `OpenApi:Enabled=true`). It needs the development certificate: `dotnet dev-certs https --trust` (once).
-- Health: `/health/live` (process) and `/health/ready` (database, schema, upload folder, release version)
+- Health: `/health/live` (process) and `/health/ready` (database, schema, upload folders, release version)
 - `npm run dev:api` and the IDE's `https` launch profile (`Properties/launchSettings.json`, `applicationUrl`
   `https://localhost:7108;http://localhost:5001`) start the same API on the same address, so either works with the
   storefront. The IDE and `dotnet watch` also open Swagger by themselves (`launchBrowser`, `"launchUrl": "swagger"`);
@@ -156,13 +156,38 @@ Development by `AdminSetup:*` (section 4) and elsewhere by `dotnet LumaBeauty.Ap
 | Menu | What it does |
 |---|---|
 | Dashboard | the shop's figures (the API's own `GET /admin/metrics`), recent orders, low stock |
-| Catalog | products with variants, shades and images; brands; categories; stock levels, adjustments and the ledger; **price scraper** (another shop's price for each variant, and applying it) |
+| Catalog | products with variants, shades and images; brands; categories; stock levels, adjustments and the ledger; **files** (every uploaded picture and document); **price scraper** (another shop's price for each variant, and applying it) |
 | Marketing | coupons (usage, redemptions); homepage banners (order, switch on/off) |
 | Sales | orders (status, cancel, cash on delivery, printable slip, **new order for a customer**); customers (profile, addresses, orders, block/unblock) |
 | Insights | sales, product, coupon and stock reports with CSV export |
 
 How it is built (the reasons are `DECISIONS.md` section 18):
 
+- Every HTTP entry point — the JSON controllers under `Controllers/` and the administration controllers under
+  `Areas/Admin/Controllers/` — injects one `IMediator` and sends a request record
+  (`await _mediator.Send(new CreateBrandCommand(input), cancellationToken)`). No controller resolves a use-case class
+  directly; `ArchitectureTests.Controllers_reach_the_application_only_through_the_mediator` fails the build if one does.
+  The contracts are `Application/Common/Mediation` (no dependencies); the implementation is
+  `Infrastructure/Mediation/Mediator.cs`, which resolves the handler once per request type and caches the invoker.
+- A use case is one file: `Application/UseCases/<Aggregate>/<Queries|Commands>/<Name>/<Name>Query.cs` (or `…Command.cs`),
+  holding the request record and its sealed handler, in a namespace that spells the same path
+  (`UseCases.Brands.Commands.CreateBrand`). The handler implements `IRequestHandler<XxxCommand, Result<T>>` and names its
+  request parameter `query` or `command`. Registration is by convention — any class implementing that interface is
+  registered scoped — so a new use case needs no registration line. `ArchitectureTests.Every_use_case_follows_the_layout_its_name_dictates`
+  fails the build when a use case is misplaced or misnamed.
+- A query carries its filter values as flat parameters (`GetStockListQuery(string? Search, string? State, bool ActiveOnly, …,
+  int Page, int PageSize)`), the controller passes them one by one, and a read port that serves it takes the query itself.
+  A command that arrives with a body wraps that body (`CreateBrandCommand(BrandWriteDto Input)`).
+  Each aggregate keeps what its use cases share in `Common/` (rules, error codes) and its validators in `Validators/`;
+  the public DTOs and ports stay in `Application/<Area>/…Contracts.cs`.
+- Validation runs in the pipeline (`Common/Validation/ValidationBehavior`) before the handler, through
+  FluentValidation validators registered from the Application assembly. A failed request answers with
+  `Result.Fail(AppError.Validation(fields, …))` — **never an exception** — because the field messages have to reach
+  a Razor form's `ModelState` and the storefront's problem-details `errors` object. Field names are declared with
+  `OverridePropertyName` in the exact casing the form or the JSON body uses (`name`, `name.ar`, `logoUrl`).
+- A pure shape, range or format check on the request belongs in a validator under
+  `UseCases/<Aggregate>/Validators/`. A rule that needs a loaded entity, a database answer, or a per-caller
+  composition stays in the handler — see `REFACTOR_PLAN_MEDIATOR.md` §13.1 for the three rule sets that stay, and why.
 - Controllers call Application handlers only; `AdminAreaRulesTests` fails the build of anything that reaches into
   Infrastructure, EF or Identity, that has an action without an HTTP verb, that changes data on a GET, that links to a
   page that does not exist, or that puts script inline in a view (the Content-Security-Policy would block it).
@@ -172,8 +197,50 @@ How it is built (the reasons are `DECISIONS.md` section 18):
   are vendored with their licences. The folder is published with the application.
 - The pages are in English; product, brand and category text keeps its English and Arabic fields.
 - Adding a module: derive from `AdminControllerBase`, mark it `[AdminNav("Title", "bootstrap-icon", order, Group = "…")]`,
-  give it a `GET Index`, add Application handlers for what it reads and changes, and follow `CouponsController` (the
-  reference module). The sidebar finds it by itself.
+  give it a `GET Index`, add the use cases it needs under `Application/UseCases/<Aggregate>/` (one folder per use case,
+  record and handler in one file, optional validator in `Validators/`), and follow `CouponsController` (the reference
+  module). Every action sends through `IMediator`; the sidebar finds the module by itself.
+
+### Files: images and documents (`/api/v1/files`)
+
+Everything a person uploads goes through one use case (`UseCases/Files`) and one controller (`FilesController`): one folder
+layout, one set of rules and one table for it. Every caller uses the API — the storefront's admin screens, and the
+administration pages, whose forms carry an address and never a file.
+
+| Request | What it does |
+|---|---|
+| `POST /api/v1/files/images` | stores a JPEG, PNG or WebP (≤ 5 MB) and answers `201 { id, kind, fileName, contentType, sizeBytes, url, uploadedAtUtc }`; `url` is `/media/<guid>.<ext>`, a public address |
+| `POST /api/v1/files/documents` | stores a PDF, Word `.docx`, Excel `.xlsx`, CSV or text file (≤ 8 MB); `url` is `/api/v1/files/<id>`, never a public file |
+| `GET /api/v1/files/{id}` | sends a stored file back as an attachment (administrator only) |
+| `GET /api/v1/files` | one page of what was uploaded, newest first (`?kind=image\|document`, `?search=`, `?page=`, `?pageSize=`), administrator only |
+
+- **One uploader, every page.** `Views/Shared/_Uploader.cshtml` plus `AdminAssets/js/file-upload.js` is the control the
+  brand, category, banner, product and file pages use. A chosen file is sent to the API at once and the address that comes
+  back fills the form's address field (`data-uploader-target`) and its preview; each stored file also raises
+  `luma:file-uploaded`, which is how the product form adds an image row per picture. A form therefore posts no bytes and
+  needs no `enctype`; a picture that was stored survives a refused save, because it is just text in a field. Pasting an
+  address by hand still works, which is what the pages do without JavaScript.
+- **The library is `Catalog → Files` (`/admin/files`)** and the storefront admin's *Files & Documents* tab. It lists what
+  has been uploaded with its size, kind and address, uploads either kind, and is the only way to reach a document, which
+  has no public address. Nothing deletes a file yet: an abandoned upload stays until someone clears the folder.
+- **Where the files live is one setting**, `FileStorage:RootPath` in `appsettings`: images in `<RootPath>\images` (served at
+  `/media`), documents in `<RootPath>\documents`. In `appsettings.Development.json` it is `D:\Programming\luma-beauty`; anywhere
+  else it is required, absolute and outside the application folder (`DEPLOYMENT.md` section 6). To move the files, move the two
+  folders and change that one value: the database records hold no path. `ImagesFolder`, `DocumentsFolder` and `PublicBasePath`
+  sit beside it with the defaults above.
+- **What is recorded is in its own schema**: `document.Files` (id, kind, the name as uploaded, the generated name on disk,
+  the content type recognised, size, who uploaded it, when). Everything else stays in `dbo`.
+- **What a file is, is decided by its bytes**, never by its name or the type the browser declared (`FileSignatures`), and it is
+  stored under a generated name, so a client cannot choose a path or an extension. The rules (formats, 5 MB / 8 MB) are code in
+  `Application/Files/FilePolicy.cs`. `UploadFileCommandValidator` checks what can be known before the bytes are read; the handler
+  checks the bytes. A file is written before its record and taken back if the record cannot be saved, so neither exists alone.
+- **Messages are localized.** The caller sends `Accept-Language: en` or `ar` (the storefront sends the language its visitor
+  chose). A refusal's `errors.file` and `detail`, every error `title` and the answers the pipeline words itself (401, 403, 404,
+  413, 429, 500 …) come back in that language, and in English for anything else. Only the UI culture follows the header; number
+  and date formatting stay fixed. The text is in resource files (`Application/Localization/ApplicationMessages(.ar).resx`,
+  `Api/Common/ApiMessages(.ar).resx`) and `MessageCatalogTests` fails the build when a message has no English or no Arabic text.
+  Messages that older use cases word themselves are still English, and the `/admin` pages stay English (their culture is
+  pinned): to move one over, give it a key and both texts.
 
 ### Price scraper (`/admin/scraper`, Catalog → Price scraper)
 

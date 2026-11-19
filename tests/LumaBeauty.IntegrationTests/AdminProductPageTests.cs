@@ -34,7 +34,12 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         string ShadeAr = "",
         string Hex = "");
 
-    private static Fields ProductFields(
+    /// <summary>
+    /// A filled product form. <paramref name="brand"/> is a brand's display name and <paramref name="category"/> a
+    /// category's slug — what a person reads on the page; the form posts the keys behind them, which is what the two
+    /// select lists offer. An empty string stays empty, so a test can still prove the form asks for a choice.
+    /// </summary>
+    private async Task<Fields> ProductFieldsAsync(
         string name,
         V[] variants,
         string[]? images = null,
@@ -49,8 +54,8 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         {
             { "Name.En", name },
             { "Name.Ar", "منتج " + name },
-            { "Brand", brand },
-            { "Category", category },
+            { "BrandId", brand.Length == 0 ? string.Empty : await BrandKeyAsync(brand) },
+            { "CategoryId", category.Length == 0 ? string.Empty : await CategoryKeyAsync(category) },
             { "SubCategory", "Lips" },
             { "Description.En", "A lovely product" },
             { "Description.Ar", "منتج جميل" },
@@ -99,13 +104,11 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
 
     private static string Sku() => UniqueSku();
 
-    private static Task<HttpResponseMessage> CreateAsync(
-        AdminBrowser admin, Fields fields, IEnumerable<FormFilePart>? files = null) =>
-        admin.PostFormAsync("/admin/products/create", fields, files: files);
+    private static Task<HttpResponseMessage> CreateAsync(AdminBrowser admin, Fields fields) =>
+        admin.PostFormAsync("/admin/products/create", fields);
 
-    private static Task<HttpResponseMessage> EditAsync(
-        AdminBrowser admin, string id, Fields fields, IEnumerable<FormFilePart>? files = null) =>
-        admin.PostFormAsync($"/admin/products/edit/{id}", fields, files: files);
+    private static Task<HttpResponseMessage> EditAsync(AdminBrowser admin, string id, Fields fields) =>
+        admin.PostFormAsync($"/admin/products/edit/{id}", fields);
 
     private Task<string> ProductIdByNameAsync(string name) =>
         ScalarAsync<string>("SELECT Id FROM Products WHERE NameEn = @name", ("@name", name));
@@ -140,7 +143,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
 
     private static int RowCount(string html) => Regex.Matches(html, "data-product=\"").Count;
 
-    private string UploadRoot => Fixture.Services.GetRequiredService<ImageStorageOptions>().RootPath;
+    private string UploadRoot => Fixture.Services.GetRequiredService<FileStorageOptions>().ImagesPath;
 
     private async Task<string> NewProductAsync(
         ApiSession admin, string name, decimal price = 100m, int stock = 20, string brand = "Luma Signature",
@@ -149,7 +152,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         var response = await admin.SendAsync(
             HttpMethod.Post,
             "/api/v1/admin/products",
-            ProductPayload(name, "منتج", price, new[] { VariantPayload(null, Sku(), price, stock) }, brand, category, status));
+            await ProductPayloadAsync(name, "منتج", price, new[] { VariantPayload(null, Sku(), price, stock) }, brand, category, status));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await ApiSession.ReadJsonAsync(response))["product"]!["id"]!.GetValue<string>();
     }
@@ -166,7 +169,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
 
         var response = await CreateAsync(
             admin,
-            ProductFields(
+            await ProductFieldsAsync(
                 name,
                 new[]
                 {
@@ -217,7 +220,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
 
         var response = await CreateAsync(
             admin,
-            ProductFields(
+            await ProductFieldsAsync(
                 name,
                 new[] { new V(Sku(), price: "-4", stock: "-1", Hex: "pink") },
                 price: "-5"));
@@ -242,7 +245,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
 
         var response = await CreateAsync(
             admin,
-            ProductFields(
+            await ProductFieldsAsync(
                 string.Empty,
                 new[] { new V(Sku()), new V(sku), new V(sku.ToLowerInvariant()) },
                 brand: "Luma Signature"));
@@ -255,11 +258,11 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         Assert.Equal(0, await ScalarAsync<int>("SELECT COUNT(*) FROM ProductVariants WHERE Sku = @sku", ("@sku", sku)));
 
         var noBrand = await CreateAsync(
-            admin, ProductFields(UniqueName("No Brand"), new[] { new V(Sku()) }, brand: "", category: ""));
+            admin, await ProductFieldsAsync(UniqueName("No Brand"), new[] { new V(Sku()) }, brand: "", category: ""));
         var noBrandHtml = await noBrand.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.OK, noBrand.StatusCode);
-        AssertMessageBeside(noBrandHtml, "Brand", "Choose a brand.");
-        AssertMessageBeside(noBrandHtml, "Category", "Choose a category.");
+        AssertMessageBeside(noBrandHtml, "BrandId", "Choose a brand.");
+        AssertMessageBeside(noBrandHtml, "CategoryId", "Choose a category.");
     }
 
     [Fact]
@@ -271,7 +274,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         var takenSku = await ScalarAsync<string>("SELECT Sku FROM ProductVariants WHERE ProductId = @id", ("@id", takenId));
         var name = UniqueName("Clashing Sku");
 
-        var response = await CreateAsync(admin, ProductFields(name, new[] { new V(Sku()), new V(takenSku.ToLowerInvariant()) }));
+        var response = await CreateAsync(admin, await ProductFieldsAsync(name, new[] { new V(Sku()), new V(takenSku.ToLowerInvariant()) }));
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -287,11 +290,11 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         var admin = await NewAdminBrowserAsync();
         var name = UniqueName("Nothing To Buy");
 
-        var none = await CreateAsync(admin, ProductFields(name, Array.Empty<V>()));
+        var none = await CreateAsync(admin, await ProductFieldsAsync(name, Array.Empty<V>()));
         AssertMessageBeside(await none.Content.ReadAsStringAsync(), "Variants", "At least one purchasable variant is required");
 
         var bad = await CreateAsync(
-            admin, ProductFields(name, new[] { new V(Sku()) }, images: new[] { "https://example.com/ok.jpg", "javascript:alert(1)" }));
+            admin, await ProductFieldsAsync(name, new[] { new V(Sku()) }, images: new[] { "https://example.com/ok.jpg", "javascript:alert(1)" }));
         var html = await bad.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.OK, bad.StatusCode);
         AssertMessageBeside(html, "Images[1]", "Use a full http(s) address or a /media/ path.");
@@ -323,7 +326,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         Assert.Matches("data-current-stock>20<", page);
 
         var newSku = Sku();
-        var fields = ProductFields(
+        var fields = await ProductFieldsAsync(
             created["name"]!["en"]!.GetValue<string>(),
             new[]
             {
@@ -369,7 +372,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         // A customer bought three while the administrator had the form open.
         await SetStockAsync(variantId, 7);
         var response = await EditAsync(
-            admin, id, ProductFields(created["name"]!["en"]!.GetValue<string>(), new[] { new V(sku, price: "100", stock: "10", Id: variantId) }));
+            admin, id, await ProductFieldsAsync(created["name"]!["en"]!.GetValue<string>(), new[] { new V(sku, price: "100", stock: "10", Id: variantId) }));
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal(7, await StockOfAsync(variantId));
@@ -388,7 +391,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         var response = await EditAsync(
             admin,
             mine["id"]!.GetValue<string>(),
-            ProductFields(
+            await ProductFieldsAsync(
                 mine["name"]!["en"]!.GetValue<string>(),
                 new[] { new V(otherSku, price: "1", stock: "10", Id: otherVariant["id"]!.GetValue<string>()) }));
 
@@ -409,7 +412,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         var variantId = VariantBySku(created, sku)["id"]!.GetValue<string>();
 
         var response = await EditAsync(
-            admin, id, ProductFields(string.Empty, new[] { new V(sku, price: "5", stock: "10", Id: variantId) }, price: "77"));
+            admin, id, await ProductFieldsAsync(string.Empty, new[] { new V(sku, price: "5", stock: "10", Id: variantId) }, price: "77"));
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -424,47 +427,31 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
     // ------------------------------------------------------------------------------------------------ uploads
 
     [Fact]
-    public async Task A_valid_image_is_uploaded_when_the_form_is_saved_and_an_invalid_one_is_refused_on_its_field()
+    public async Task An_uploaded_picture_is_stored_added_as_an_image_row_and_reaches_the_storefront()
     {
         var admin = await NewAdminBrowserAsync();
         var name = UniqueName("Pictured");
         string? storedFile = null;
         try
         {
+            // What the page does: each chosen picture is stored at once and its address becomes another image row.
+            var picture = await admin.UploadImageAsync(
+                new FormFilePart("my photo.png", "image/png", TinyPng), "/admin/products/create");
+            Assert.Matches("^/media/[0-9a-f]{32}\\.png$", picture);
+            storedFile = Path.Combine(UploadRoot, Path.GetFileName(picture));
+
             var response = await CreateAsync(
                 admin,
-                ProductFields(name, new[] { new V(Sku()) }, images: new[] { "https://example.com/first.jpg" }),
-                new[] { new FormFilePart("Uploads", "my photo.png", "image/png", TinyPng) });
+                await ProductFieldsAsync(name, new[] { new V(Sku()) }, images: new[] { "https://example.com/first.jpg", picture }));
 
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
             var id = await ProductIdByNameAsync(name);
             var images = (await StorefrontProductAsync(id))["images"]!.AsArray().Select(image => image!.GetValue<string>()).ToList();
-            Assert.Equal(2, images.Count);
-            Assert.Equal("https://example.com/first.jpg", images[0]);
-            Assert.Matches("^/media/[0-9a-f]{32}\\.png$", images[1]);
-            storedFile = Path.Combine(UploadRoot, Path.GetFileName(images[1]));
+            Assert.Equal(new[] { "https://example.com/first.jpg", picture }, images);
 
-            var served = await NewSession().Client.GetAsync(images[1]);
+            var served = await NewSession().Client.GetAsync(picture);
             Assert.Equal(HttpStatusCode.OK, served.StatusCode);
             Assert.Equal(TinyPng, await served.Content.ReadAsByteArrayAsync());
-
-            // Not an image: the content type says PNG, the bytes say otherwise.
-            var badName = UniqueName("Not Pictured");
-            var fake = await CreateAsync(
-                admin,
-                ProductFields(badName, new[] { new V(Sku()) }),
-                new[] { new FormFilePart("Uploads", "evil.png", "image/png", System.Text.Encoding.ASCII.GetBytes("<?php echo 1;")) });
-            var fakeHtml = await fake.Content.ReadAsStringAsync();
-            Assert.Equal(HttpStatusCode.OK, fake.StatusCode);
-            Assert.Contains("data-valmsg-for=\"Uploads\"", fakeHtml);
-            Assert.Equal(0, await ProductCountAsync(badName));
-
-            var wrongType = await CreateAsync(
-                admin,
-                ProductFields(badName, new[] { new V(Sku()) }),
-                new[] { new FormFilePart("Uploads", "notes.txt", "text/plain", TinyPng) });
-            Assert.Contains("data-valmsg-for=\"Uploads\"", await wrongType.Content.ReadAsStringAsync());
-            Assert.Equal(0, await ProductCountAsync(badName));
         }
         finally
         {
@@ -473,6 +460,19 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
                 File.Delete(storedFile);
             }
         }
+    }
+
+    [Fact]
+    public async Task The_product_form_uploads_pictures_to_the_files_api_instead_of_posting_them()
+    {
+        var admin = await NewAdminBrowserAsync();
+
+        var html = await admin.GetHtmlAsync("/admin/products/create");
+
+        Assert.DoesNotContain("enctype=\"multipart/form-data\"", html);
+        Assert.DoesNotContain("name=\"Uploads\"", html);
+        Assert.Contains("data-uploader-kind=\"images\"", html);
+        Assert.Contains("id=\"product-uploads\"", html);
     }
 
     // --------------------------------------------------------------------------------- archive and restore
@@ -519,10 +519,10 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         var variant = created["variants"]![0]!;
         V Same() => new(variant["sku"]!.GetValue<string>(), "100", "10", Id: variant["id"]!.GetValue<string>());
 
-        await EditAsync(admin, id, ProductFields(created["name"]!["en"]!.GetValue<string>(), new[] { Same() }, status: "archived"));
+        await EditAsync(admin, id, await ProductFieldsAsync(created["name"]!["en"]!.GetValue<string>(), new[] { Same() }, status: "archived"));
         Assert.Equal(HttpStatusCode.NotFound, await StorefrontStatusAsync(id));
 
-        await EditAsync(admin, id, ProductFields(created["name"]!["en"]!.GetValue<string>(), new[] { Same() }, status: "published"));
+        await EditAsync(admin, id, await ProductFieldsAsync(created["name"]!["en"]!.GetValue<string>(), new[] { Same() }, status: "published"));
         Assert.Equal(HttpStatusCode.OK, await StorefrontStatusAsync(id));
     }
 
@@ -535,7 +535,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/admin/products/edit/{missing}")).StatusCode);
         Assert.Equal(
             HttpStatusCode.NotFound,
-            (await admin.PostFormAsync($"/admin/products/edit/{missing}", ProductFields("x", new[] { new V(Sku()) }), tokenPage: "/admin/products")).StatusCode);
+            (await admin.PostFormAsync($"/admin/products/edit/{missing}", await ProductFieldsAsync("x", new[] { new V(Sku()) }), tokenPage: "/admin/products")).StatusCode);
         Assert.Equal(
             HttpStatusCode.NotFound,
             (await admin.PostFormAsync($"/admin/products/archive/{missing}", new { }, tokenPage: "/admin/products")).StatusCode);
@@ -605,20 +605,21 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         Assert.Equal(24, RowCount(await admin.GetHtmlAsync($"/admin/products?{search}&status=published")));
         Assert.Contains("of 25", await admin.GetHtmlAsync($"/admin/products?{search}&status=all"));
 
-        // Category and brand: one product in a different brand and category.
-        var otherBrandId = await ScalarAsync<string>("SELECT TOP 1 Id FROM Brands WHERE Name <> 'Luma Signature' ORDER BY Id");
-        var otherBrand = await ScalarAsync<string>("SELECT Name FROM Brands WHERE Id = @id", ("@id", otherBrandId));
-        var otherCategory = await ScalarAsync<string>("SELECT TOP 1 Id FROM Categories WHERE Id <> 'makeup' ORDER BY Id");
+        // Category and brand: one product in a different brand and category. Both filters travel as slugs.
+        var otherBrand = await ScalarAsync<string>("SELECT TOP 1 Name FROM Brands WHERE Name <> 'Luma Signature' ORDER BY Slug");
+        var otherBrandSlug = await ScalarAsync<string>("SELECT Slug FROM Brands WHERE Name = @name", ("@name", otherBrand));
+        var otherCategory = await ScalarAsync<string>("SELECT TOP 1 Slug FROM Categories WHERE Slug <> 'makeup' ORDER BY Slug");
         var odd = await NewProductAsync(apiAdmin, $"Odd {token}", 50m, brand: otherBrand, category: otherCategory);
 
         var byCategory = await admin.GetHtmlAsync($"/admin/products?{search}&category={otherCategory}");
         Assert.Equal(1, RowCount(byCategory));
         Assert.Contains($"data-product=\"{odd}\"", byCategory);
-        var byBrandId = await admin.GetHtmlAsync($"/admin/products?{search}&brand={otherBrandId}");
-        Assert.Equal(1, RowCount(byBrandId));
-        Assert.Contains($"data-product=\"{odd}\"", byBrandId);
+        var byBrand = await admin.GetHtmlAsync($"/admin/products?{search}&brand={otherBrandSlug}");
+        Assert.Equal(1, RowCount(byBrand));
+        Assert.Contains($"data-product=\"{odd}\"", byBrand);
+        // The brand's display name is no longer an identifier, so it selects nothing rather than the brand.
         var byBrandName = await admin.GetHtmlAsync($"/admin/products?{search}&brand={Uri.EscapeDataString(otherBrand)}");
-        Assert.Contains($"data-product=\"{odd}\"", byBrandName);
+        Assert.Equal(0, RowCount(byBrandName));
         // The paging links keep the filter.
         Assert.Matches("href=\"[^\"]*search=[^\"]*page=2\"", first);
     }
@@ -679,7 +680,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         }
 
         // A page shown again after a refusal is the same page.
-        var refused = await (await CreateAsync(admin, ProductFields(string.Empty, new[] { new V(Sku()) }))).Content.ReadAsStringAsync();
+        var refused = await (await CreateAsync(admin, await ProductFieldsAsync(string.Empty, new[] { new V(Sku()) }))).Content.ReadAsStringAsync();
         HtmlAssert.CspClean(refused, "refused create");
     }
 

@@ -2,6 +2,10 @@ using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Areas.Admin.Models.Stock;
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.Stock.Commands.AdjustInventory;
+using LumaBeauty.Application.UseCases.Stock.Queries.GetStockLedger;
+using LumaBeauty.Application.UseCases.Stock.Queries.GetStockVariant;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LumaBeauty.Api.Areas.Admin.Controllers;
@@ -17,27 +21,14 @@ public sealed class StockController : AdminControllerBase
     private const int ListPageSize = 24;
     private const int LedgerPageSize = 30;
 
-    private readonly GetStockListQueryHandler _list;
-    private readonly GetStockVariantQueryHandler _variant;
-    private readonly GetStockLedgerQueryHandler _ledger;
-    private readonly AdjustInventoryCommandHandler _adjust;
+    private readonly IMediator _mediator;
 
-    public StockController(
-        GetStockListQueryHandler list,
-        GetStockVariantQueryHandler variant,
-        GetStockLedgerQueryHandler ledger,
-        AdjustInventoryCommandHandler adjust)
-    {
-        _list = list;
-        _variant = variant;
-        _ledger = ledger;
-        _adjust = adjust;
-    }
+    public StockController(IMediator mediator) => _mediator = mediator;
 
     [HttpGet]
     public async Task<IActionResult> Index([FromQuery] StockListQuery query, CancellationToken cancellationToken)
     {
-        var page = await _list.HandleAsync(query.ToRequest(ListPageSize), cancellationToken);
+        var page = await _mediator.Send(query.ToQuery(ListPageSize), cancellationToken);
         return View(new StockIndexModel(page, query));
     }
 
@@ -48,7 +39,7 @@ public sealed class StockController : AdminControllerBase
     public async Task<IActionResult> ShowAdjustment(
         string id, [FromQuery] StockListQuery query, CancellationToken cancellationToken)
     {
-        var variant = await _variant.HandleAsync(id, cancellationToken);
+        var variant = await _mediator.Send(new GetStockVariantQuery(id), cancellationToken);
         if (!variant.IsSuccess)
         {
             return NotFound();
@@ -61,7 +52,7 @@ public sealed class StockController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> Adjust(string id, StockAdjustForm form, CancellationToken cancellationToken)
     {
-        var loaded = await _variant.HandleAsync(id, cancellationToken);
+        var loaded = await _mediator.Send(new GetStockVariantQuery(id), cancellationToken);
         if (!loaded.IsSuccess)
         {
             return NotFound();
@@ -89,7 +80,7 @@ public sealed class StockController : AdminControllerBase
             form.IsExact ? form.ExpectedVersion : null,
             StockReasons.Compose(form.ReasonPreset!, form.ReasonNote));
 
-        var result = await _adjust.HandleAsync(request, ActorId, cancellationToken);
+        var result = await _mediator.Send(new AdjustInventoryCommand(request, ActorId), cancellationToken);
         if (result.IsSuccess)
         {
             await FlashChangeAsync(variant, cancellationToken);
@@ -105,7 +96,7 @@ public sealed class StockController : AdminControllerBase
         if (error.Code == ErrorCodes.InventoryConflict)
         {
             // Show the stock as it is now beside the refusal.
-            var fresh = (await _variant.HandleAsync(id, cancellationToken)).Value ?? variant;
+            var fresh = (await _mediator.Send(new GetStockVariantQuery(id), cancellationToken)).Value ?? variant;
             ExplainConflict(form, fresh);
             if (!form.IsExact)
             {
@@ -124,7 +115,7 @@ public sealed class StockController : AdminControllerBase
     [HttpGet]
     public async Task<IActionResult> Ledger([FromQuery] StockLedgerQuery query, CancellationToken cancellationToken)
     {
-        var page = await _ledger.HandleAsync(query.ToRequest(null, LedgerPageSize), cancellationToken);
+        var page = await _mediator.Send(query.ToQuery(null, LedgerPageSize), cancellationToken);
         return View("Ledger", new StockLedgerModel(page, query, null));
     }
 
@@ -132,21 +123,23 @@ public sealed class StockController : AdminControllerBase
     public async Task<IActionResult> History(
         string id, [FromQuery] StockLedgerQuery query, CancellationToken cancellationToken)
     {
-        var variant = await _variant.HandleAsync(id, cancellationToken);
+        var variant = await _mediator.Send(new GetStockVariantQuery(id), cancellationToken);
         if (!variant.IsSuccess)
         {
             return NotFound();
         }
 
-        var page = await _ledger.HandleAsync(query.ToRequest(variant.Value!.VariantId, LedgerPageSize), cancellationToken);
+        var page = await _mediator.Send(
+            query.ToQuery(variant.Value!.VariantId, LedgerPageSize), cancellationToken);
         return View("Ledger", new StockLedgerModel(page, query, variant.Value));
     }
 
     /// <summary>"SKU: 12 -> 20", from the ledger row the adjustment has just written.</summary>
     private async Task FlashChangeAsync(StockVariantDto variant, CancellationToken cancellationToken)
     {
-        var latest = (await _ledger.HandleAsync(
-            new StockLedgerRequest(variant.VariantId, null, null, null, null, 1, 1), cancellationToken)).Items.FirstOrDefault();
+        var latest = (await _mediator.Send(
+            new GetStockLedgerQuery(variant.VariantId, null, null, null, null, 1, 1),
+            cancellationToken)).Items.FirstOrDefault();
 
         Flash(
             FlashLevel.Success,

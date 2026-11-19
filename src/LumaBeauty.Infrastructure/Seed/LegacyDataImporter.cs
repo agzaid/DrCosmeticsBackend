@@ -160,19 +160,24 @@ public sealed class LegacyDataImporter
 
     private LegacyImportResult AddCatalog(LegacyDataset dataset, DateTime now, LegacyImportResult result)
     {
+        // The prototype names brands and categories by a slug. Each becomes a key of its own here; the slug stays on
+        // the row, because storefront links and banner buttons carry it.
         var brandIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var categoryIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var brands = 0;
 
         foreach (var brand in dataset.Brands)
         {
+            var id = $"brand-{Guid.NewGuid():N}";
             _db.Brands.Add(new Brand
             {
-                Id = brand.Id,
+                Id = id,
+                Slug = brand.Id,
                 Name = brand.Name,
                 Origin = brand.Origin ?? string.Empty,
                 LogoUrl = brand.LogoUrl
             });
-            brandIds[brand.Name] = brand.Id;
+            brandIds[brand.Name] = id;
             brands++;
         }
 
@@ -182,8 +187,14 @@ public sealed class LegacyDataImporter
         {
             if (!brandIds.ContainsKey(product.Brand))
             {
-                var id = Slug(product.Brand);
-                _db.Brands.Add(new Brand { Id = id, Name = product.Brand, Origin = "Egypt" });
+                var id = $"brand-{Guid.NewGuid():N}";
+                _db.Brands.Add(new Brand
+                {
+                    Id = id,
+                    Slug = Slug(product.Brand),
+                    Name = product.Brand,
+                    Origin = "Egypt"
+                });
                 brandIds[product.Brand] = id;
                 brands++;
             }
@@ -192,15 +203,18 @@ public sealed class LegacyDataImporter
         var categoryIndex = 0;
         foreach (var category in dataset.Categories)
         {
+            var id = $"cat-{Guid.NewGuid():N}";
             _db.Categories.Add(new Category
             {
-                Id = category.Id,
+                Id = id,
+                Slug = category.Id,
                 Name = Localized(category.Name),
                 Description = Localized(category.Description),
                 IconName = category.IconName ?? string.Empty,
                 ImageUrl = category.ImageUrl ?? string.Empty,
                 SortOrder = categoryIndex++
             });
+            categoryIds[category.Id] = id;
         }
 
         var bannerIndex = 0;
@@ -249,7 +263,7 @@ public sealed class LegacyDataImporter
                 Id = product.Id,
                 Name = Localized(product.Name),
                 BrandId = brandIds[product.Brand],
-                CategoryId = product.Category,
+                CategoryId = categoryIds[product.Category],
                 SubCategory = product.SubCategory,
                 Description = Localized(product.Description),
                 Ingredients = Localized(product.Ingredients),

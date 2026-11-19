@@ -54,7 +54,7 @@ public sealed class AdminProductTests : AdminTestBase
         var response = await admin.SendAsync(
             HttpMethod.Post,
             "/api/v1/admin/products",
-            ProductPayload(name, "ملمع افتراضي", 150m, new[] { VariantPayload(null, skuInput, 150m, 7) }));
+            await ProductPayloadAsync(name, "ملمع افتراضي", 150m, new[] { VariantPayload(null, skuInput, 150m, 7) }));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = (await ApiSession.ReadJsonAsync(response))["product"]!;
@@ -114,7 +114,7 @@ public sealed class AdminProductTests : AdminTestBase
         var response = await admin.SendAsync(
             HttpMethod.Post,
             "/api/v1/admin/products",
-            ProductPayload(secondName, "منتج ثان", 100m, new[] { VariantPayload(null, sku.ToLowerInvariant(), 100m, 3) }));
+            await ProductPayloadAsync(secondName, "منتج ثان", 100m, new[] { VariantPayload(null, sku.ToLowerInvariant(), 100m, 3) }));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("SkuAlreadyExists", ErrorCodeOf(await ApiSession.ReadJsonAsync(response)));
@@ -132,7 +132,7 @@ public sealed class AdminProductTests : AdminTestBase
         var response = await admin.SendAsync(
             HttpMethod.Post,
             "/api/v1/admin/products",
-            ProductPayload(
+            await ProductPayloadAsync(
                 name,
                 "توأم",
                 100m,
@@ -146,21 +146,62 @@ public sealed class AdminProductTests : AdminTestBase
         Assert.Equal(0, await AdminSearchTotalAsync(admin, name));
     }
 
+    /// <summary>
+    /// A SKU is the shop's own code and no shopper ever reads it, so the form may leave it blank: one is minted on
+    /// create, and on edit a blank box keeps the code the variant already carries.
+    /// </summary>
+    [Fact]
+    public async Task A_blank_sku_is_minted_on_create_and_leaves_an_existing_one_alone_on_edit()
+    {
+        var admin = await NewAdminAsync();
+        var name = UniqueName("No Sku Typed");
+
+        var response = await admin.SendAsync(
+            HttpMethod.Post,
+            "/api/v1/admin/products",
+            await ProductPayloadAsync(name, "بدون رمز", 100m, new[] { VariantPayload(null, "   ", 100m, 3) }));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = (await ApiSession.ReadJsonAsync(response))["product"]!;
+        var productId = created["id"]!.GetValue<string>();
+        var variantId = created["variants"]![0]!["id"]!.GetValue<string>();
+        var minted = created["variants"]![0]!["sku"]!.GetValue<string>();
+        Assert.Matches("^SKU-[0-9A-F]{32}$", minted);
+
+        // Saving again with the box still blank keeps that code; a new variant with no code is given one of its own.
+        var edit = await admin.SendAsync(
+            HttpMethod.Put,
+            $"/api/v1/admin/products/{productId}",
+            await ProductPayloadAsync(
+                name, "بدون رمز", 100m,
+                new[]
+                {
+                    VariantPayload(variantId, string.Empty, 100m, 3),
+                    VariantPayload(null, string.Empty, 120m, 2)
+                }));
+
+        Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
+        var skus = SkusOf(await AdminProductAsync(admin, productId));
+        Assert.Equal(minted, skus[0]);
+        Assert.Matches("^SKU-[0-9A-F]{32}$", skus[1]);
+        Assert.NotEqual(skus[0], skus[1]);
+    }
+
     [Theory]
-    [InlineData("brand", "No Such Brand")]
-    [InlineData("category", "no-such-category")]
+    [InlineData("brandId", "No Such Brand")]
+    [InlineData("categoryId", "no-such-category")]
     public async Task Unknown_brand_or_category_is_a_400_on_that_field_and_creates_nothing(string field, string value)
     {
         var admin = await NewAdminAsync();
         var name = UniqueName("Unknown Reference");
-        var brand = field == "brand" ? value : "Luma Signature";
-        var category = field == "category" ? value : "makeup";
+        var brandId = field == "brandId" ? value : await BrandKeyAsync("Luma Signature");
+        var categoryId = field == "categoryId" ? value : await CategoryKeyAsync("makeup");
 
         var response = await admin.SendAsync(
             HttpMethod.Post,
             "/api/v1/admin/products",
             ProductPayload(
-                name, "مرجع مجهول", 100m, new[] { VariantPayload(null, UniqueSku(), 100m, 3) }, brand, category));
+                name, "مرجع مجهول", 100m, new[] { VariantPayload(null, UniqueSku(), 100m, 3) }, brandId, categoryId));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await ApiSession.ReadJsonAsync(response);
@@ -171,25 +212,35 @@ public sealed class AdminProductTests : AdminTestBase
         Assert.Equal(0, await AdminSearchTotalAsync(admin, name));
     }
 
-    [Fact]
-    public async Task Brand_resolves_by_display_name_and_by_slug()
+    /// <summary>
+    /// A product is saved against the brand's key. The two spellings a person reads — the brand's name and the slug
+    /// the storefront links to — identify nothing any more, and each is refused on the brandId field.
+    /// </summary>
+    [Theory]
+    [InlineData("Luma Signature")]
+    [InlineData("luma-signature")]
+    public async Task Brand_resolves_by_key_only(string spelling)
     {
         var admin = await NewAdminAsync();
 
-        var byName = await CreateProductAsync(
-            admin, UniqueName("By Name"), 100m, VariantPayload(null, UniqueSku(), 100m, 1));
-        Assert.Equal("Luma Signature", byName["brand"]!.GetValue<string>());
+        var byKey = await CreateProductAsync(
+            admin, UniqueName("By Key"), 100m, VariantPayload(null, UniqueSku(), 100m, 1));
+        Assert.Equal(await BrandKeyAsync("Luma Signature"), byKey["brandId"]!.GetValue<string>());
+        Assert.Equal("Luma Signature", byKey["brand"]!.GetValue<string>());
 
+        var name = UniqueName("By Spelling");
         var response = await admin.SendAsync(
             HttpMethod.Post,
             "/api/v1/admin/products",
             ProductPayload(
-                UniqueName("By Slug"), "بالمعرف", 100m, new[] { VariantPayload(null, UniqueSku(), 100m, 1) },
-                brand: "luma-signature"));
+                name, "بالاسم", 100m, new[] { VariantPayload(null, UniqueSku(), 100m, 1) },
+                spelling, await CategoryKeyAsync("makeup")));
 
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var bySlug = (await ApiSession.ReadJsonAsync(response))["product"]!;
-        Assert.Equal("Luma Signature", bySlug["brand"]!.GetValue<string>());
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await ApiSession.ReadJsonAsync(response);
+        Assert.Equal("ValidationFailed", ErrorCodeOf(body));
+        Assert.NotNull(body["errors"]!["brandId"]);
+        Assert.Equal(0, await AdminSearchTotalAsync(admin, name));
     }
 
     [Fact]
@@ -213,7 +264,7 @@ public sealed class AdminProductTests : AdminTestBase
         var response = await admin.SendAsync(
             HttpMethod.Put,
             $"/api/v1/admin/products/{productId}",
-            ProductPayload(
+            await ProductPayloadAsync(
                 renamed, "اسم جديد", 175m,
                 new[] { VariantPayload(variantAId, skuA, 175m, 10) }));
 
@@ -256,7 +307,7 @@ public sealed class AdminProductTests : AdminTestBase
         var response = await admin.SendAsync(
             HttpMethod.Put,
             $"/api/v1/admin/products/{productId}",
-            ProductPayload(
+            await ProductPayloadAsync(
                 name, "نمو", 100m,
                 new[]
                 {
@@ -294,7 +345,7 @@ public sealed class AdminProductTests : AdminTestBase
         var response = await admin.SendAsync(
             HttpMethod.Put,
             $"/api/v1/admin/products/{productId}",
-            ProductPayload(
+            await ProductPayloadAsync(
                 name, "ترتيب", 100m,
                 skus.Select((sku, index) => VariantPayload(existing[index], sku, 100m + index, 5))
                     .Append(VariantPayload(null, added, 150m, 3))
@@ -309,12 +360,12 @@ public sealed class AdminProductTests : AdminTestBase
         product["variants"]!.AsArray().Select(variant => variant!["sku"]!.GetValue<string>()).ToArray();
 
     [Fact]
-    public async Task Put_rejects_a_stock_change_on_an_existing_variant_with_the_variant_field_path()
+    public async Task Put_sets_the_stock_of_an_existing_variant_and_records_it_in_the_ledger()
     {
         var admin = await NewAdminAsync();
         var skuA = UniqueSku();
         var skuB = UniqueSku();
-        var name = UniqueName("Stock Guard");
+        var name = UniqueName("Stock Through The Form");
         var created = await CreateProductAsync(
             admin, name, 100m,
             VariantPayload(null, skuA, 100m, 10),
@@ -322,11 +373,13 @@ public sealed class AdminProductTests : AdminTestBase
         var productId = created["id"]!.GetValue<string>();
         var variantAId = VariantBySku(created, skuA)["id"]!.GetValue<string>();
         var variantBId = VariantBySku(created, skuB)["id"]!.GetValue<string>();
+        var ledgerA = await LedgerHighWaterAsync(variantAId);
+        var ledgerB = await LedgerHighWaterAsync(variantBId);
 
         var response = await admin.SendAsync(
             HttpMethod.Put,
             $"/api/v1/admin/products/{productId}",
-            ProductPayload(
+            await ProductPayloadAsync(
                 name + " Changed", "تغيير", 999m,
                 new[]
                 {
@@ -334,18 +387,23 @@ public sealed class AdminProductTests : AdminTestBase
                     VariantPayload(variantBId, skuB, 100m, 40)
                 }));
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var body = await ApiSession.ReadJsonAsync(response);
-        Assert.Equal("ValidationFailed", ErrorCodeOf(body));
-        Assert.NotNull(body["errors"]!["variants[1].stock"]);
-        Assert.Null(body["errors"]!["variants[0].stock"]);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        // Nothing was applied: stock and the product's own fields are untouched.
-        Assert.Equal(4, await StockOfAsync(variantBId));
+        // The form sets stock outright and says so in the ledger; the variant it left alone gains no row.
+        Assert.Equal(40, await StockOfAsync(variantBId));
         Assert.Equal(10, await StockOfAsync(variantAId));
+        Assert.Empty(await LedgerSinceAsync(variantAId, ledgerA));
+
+        var entry = Assert.Single(await LedgerSinceAsync(variantBId, ledgerB));
+        Assert.Equal(36, entry.Delta);
+        Assert.Equal(4, entry.PreviousStock);
+        Assert.Equal(40, entry.NewStock);
+        Assert.Equal("Product form", entry.Reason);
+        Assert.Null(entry.OrderId);
+
         var stored = await AdminProductAsync(admin, productId);
-        Assert.Equal(name, stored["name"]!["en"]!.GetValue<string>());
-        Assert.Equal(100m, (decimal)stored["price"]!);
+        Assert.Equal(name + " Changed", stored["name"]!["en"]!.GetValue<string>());
+        Assert.Equal(999m, (decimal)stored["price"]!);
     }
 
     [Fact]
@@ -364,7 +422,7 @@ public sealed class AdminProductTests : AdminTestBase
         var response = await admin.SendAsync(
             HttpMethod.Put,
             $"/api/v1/admin/products/{productId}",
-            ProductPayload(name, "لص", 100m, new[] { VariantPayload(variantId, otherSku, 100m, 5) }));
+            await ProductPayloadAsync(name, "لص", 100m, new[] { VariantPayload(variantId, otherSku, 100m, 5) }));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("SkuAlreadyExists", ErrorCodeOf(await ApiSession.ReadJsonAsync(response)));

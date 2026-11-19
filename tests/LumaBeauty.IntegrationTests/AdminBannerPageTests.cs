@@ -54,13 +54,12 @@ public sealed class AdminBannerPageTests : AdminAreaTestBase
             new("Active", active ? "true" : "false")
         };
 
-    private static Task<HttpResponseMessage> CreateAsync(
-        AdminBrowser admin, List<KeyValuePair<string, string>> form, IEnumerable<FormFilePart>? files = null) =>
-        admin.PostFormAsync("/admin/banners/create", form, files: files);
+    private static Task<HttpResponseMessage> CreateAsync(AdminBrowser admin, List<KeyValuePair<string, string>> form) =>
+        admin.PostFormAsync("/admin/banners/create", form);
 
     private static Task<HttpResponseMessage> EditAsync(
-        AdminBrowser admin, string id, List<KeyValuePair<string, string>> form, IEnumerable<FormFilePart>? files = null) =>
-        admin.PostFormAsync($"/admin/banners/edit/{id}", form, tokenPage: $"/admin/banners/edit/{id}", files: files);
+        AdminBrowser admin, string id, List<KeyValuePair<string, string>> form) =>
+        admin.PostFormAsync($"/admin/banners/edit/{id}", form, tokenPage: $"/admin/banners/edit/{id}");
 
     /// <summary>Posts to a banner action. Any form page carries a token; the create page always exists.</summary>
     private static Task<HttpResponseMessage> ActAsync(AdminBrowser admin, string action, string id) =>
@@ -98,16 +97,17 @@ public sealed class AdminBannerPageTests : AdminAreaTestBase
     private async Task<string[]> PublicTitlesAsync() =>
         (await PublicBannersAsync()).Select(banner => banner["title"]!["en"]!.GetValue<string>()).ToArray();
 
+    /// <summary>A category to point a banner at. The call to action carries the slug, so that is what comes back.</summary>
     private async Task<string> SeedCategoryAsync()
     {
-        var id = "cat-" + Guid.NewGuid().ToString("N")[..8];
+        var slug = "shelf-" + Guid.NewGuid().ToString("N")[..8];
         await ExecuteSqlAsync(
             """
-            INSERT INTO Categories (Id, NameEn, NameAr, DescriptionEn, DescriptionAr, IconName, ImageUrl, SortOrder)
-            VALUES (@id, @name, N'تصنيف', N'', N'', N'', N'', 1)
+            INSERT INTO Categories (Id, Slug, NameEn, NameAr, DescriptionEn, DescriptionAr, IconName, ImageUrl, SortOrder)
+            VALUES (@id, @slug, @name, N'تصنيف', N'', N'', N'', N'', 1)
             """,
-            ("@id", id), ("@name", "Category " + id));
-        return id;
+            ("@id", $"cat-{Guid.NewGuid():N}"), ("@slug", slug), ("@name", "Category " + slug));
+        return slug;
     }
 
     private async Task<string> NewCouponAsync()
@@ -296,49 +296,31 @@ public sealed class AdminBannerPageTests : AdminAreaTestBase
     }
 
     [Fact]
-    public async Task An_uploaded_picture_is_stored_and_served_and_a_refused_file_writes_nothing()
+    public async Task An_uploaded_picture_is_stored_saved_with_the_banner_and_served()
     {
         await ClearBannersAsync();
         var admin = await NewAdminBrowserAsync();
         var title = Unique("Upload");
 
-        var created = await CreateAsync(
-            admin,
-            Form(title, imageUrl: "https://example.com/ignored.jpg"),
-            new[] { new FormFilePart("ImageFile", "banner.png", "image/png", TinyPng) });
+        // What the page does: the uploader stores the picture, then the form posts the address it was given.
+        var picture = await admin.UploadImageAsync(
+            new FormFilePart("banner.png", "image/png", TinyPng), "/admin/banners/create");
+        Assert.Matches("^/media/[0-9a-f]{32}\\.png$", picture);
+
+        var created = await CreateAsync(admin, Form(title, imageUrl: picture));
 
         Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
         var stored = await ScalarAsync<string>("SELECT ImageUrl FROM PromotionalBanners WHERE TitleEn = @t", ("@t", title));
-        Assert.Matches("^/media/[0-9a-f]{32}\\.png$", stored);
+        Assert.Equal(picture, stored);
         var served = await NewSession().Client.GetAsync(stored);
         Assert.Equal(HttpStatusCode.OK, served.StatusCode);
         Assert.Equal(TinyPng, await served.Content.ReadAsByteArrayAsync());
         Assert.Equal(stored, (await PublicBannersAsync()).Single()["imageUrl"]!.GetValue<string>());
 
-        // Not a picture: PHP behind a .png name, and a real PNG declared as HTML.
-        var id = await IdOfAsync(title);
-        var refusals = new[]
-        {
-            new FormFilePart("ImageFile", "shell.png", "image/png", System.Text.Encoding.ASCII.GetBytes("<?php system($_GET['c']); ?>")),
-            new FormFilePart("ImageFile", "page.png", "text/html", TinyPng)
-        };
-        foreach (var bad in refusals)
-        {
-            foreach (var response in new[]
-                     {
-                         await CreateAsync(admin, Form(Unique("Rejected")), new[] { bad }),
-                         await EditAsync(admin, id, Form(Unique("Rejected")), new[] { bad })
-                     })
-            {
-                var html = await response.Content.ReadAsStringAsync();
-                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-                Assert.False(string.IsNullOrWhiteSpace(ErrorBeside("ImageFile", html)), "the refusal belongs beside the file field");
-            }
-        }
-
-        Assert.Equal(1, await BannerCountAsync());
-        Assert.Equal(title, await ScalarAsync<string>("SELECT TitleEn FROM PromotionalBanners WHERE Id = @id", ("@id", id)));
-        Assert.Equal(stored, await ScalarAsync<string>("SELECT ImageUrl FROM PromotionalBanners WHERE Id = @id", ("@id", id)));
+        var form = await admin.GetHtmlAsync("/admin/banners/create");
+        Assert.DoesNotContain("enctype=\"multipart/form-data\"", form);
+        Assert.DoesNotContain("name=\"ImageFile\"", form);
+        Assert.Matches("data-uploader-kind=\"images\"[^>]*data-uploader-target=\"#ImageUrl\"", form);
     }
 
     [Fact]
@@ -346,16 +328,15 @@ public sealed class AdminBannerPageTests : AdminAreaTestBase
     {
         await ClearBannersAsync();
         var admin = await NewAdminBrowserAsync();
+        var picture = await admin.UploadImageAsync(
+            new FormFilePart("banner.png", "image/png", TinyPng), "/admin/banners/create");
 
-        var response = await CreateAsync(
-            admin,
-            Form(Unique("Late"), titleAr: "", imageUrl: ""),
-            new[] { new FormFilePart("ImageFile", "banner.png", "image/png", TinyPng) });
+        var response = await CreateAsync(admin, Form(Unique("Late"), titleAr: "", imageUrl: picture));
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("Enter the title in Arabic", ErrorBeside("Title.Ar", html));
-        Assert.Matches("^/media/[0-9a-f]{32}\\.png$", AdminBrowser.FieldValue(html, "ImageUrl")!);
+        Assert.Equal(picture, AdminBrowser.FieldValue(html, "ImageUrl"));
         Assert.Equal(string.Empty, ErrorBeside("ImageUrl", html));
         Assert.Equal(0, await BannerCountAsync());
     }
@@ -555,7 +536,7 @@ public sealed class AdminBannerPageTests : AdminAreaTestBase
         Assert.Contains($"<option value=\"{category}\">Category {category} ({category})</option>", Decoded(html));
         Assert.Contains($"<option value=\"{code}\">{code} (live)</option>", html);
         Assert.Contains("<option value=\"\">No coupon</option>", html);
-        Assert.Contains("data-image-preview=\"#banner-preview\"", html);
+        Assert.Contains("data-uploader-preview=\"#banner-preview\"", html);
     }
 
     [Fact]
@@ -607,14 +588,9 @@ public sealed class AdminBannerPageTests : AdminAreaTestBase
             Assert.Equal(HttpStatusCode.NotFound, (await ActAsync(admin, action, missing)).StatusCode);
         }
 
-        // A picture sent for a banner that does not exist is not stored.
-        var before = Directory.Exists(Fixture.UploadRoot) ? Directory.GetFiles(Fixture.UploadRoot, "*", SearchOption.AllDirectories).Length : 0;
-        var upload = await admin.PostFormAsync(
-            $"/admin/banners/edit/{missing}", Form(Unique("X")), tokenPage: "/admin/banners/create",
-            files: new[] { new FormFilePart("ImageFile", "banner.png", "image/png", TinyPng) });
-        Assert.Equal(HttpStatusCode.NotFound, upload.StatusCode);
-        var after = Directory.Exists(Fixture.UploadRoot) ? Directory.GetFiles(Fixture.UploadRoot, "*", SearchOption.AllDirectories).Length : 0;
-        Assert.Equal(before, after);
+        var edit = await admin.PostFormAsync(
+            $"/admin/banners/edit/{missing}", Form(Unique("X")), tokenPage: "/admin/banners/create");
+        Assert.Equal(HttpStatusCode.NotFound, edit.StatusCode);
 
         Assert.Equal(1, await BannerCountAsync());
         Assert.Equal(new[] { existing }, await PublicTitlesAsync());

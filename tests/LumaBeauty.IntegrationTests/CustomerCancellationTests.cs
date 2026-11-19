@@ -114,12 +114,17 @@ public sealed class CustomerCancellationTests : CustomerTestBase
 
     [Theory]
     [InlineData("Shipped")]
+    [InlineData("OutForDelivery")]
     [InlineData("Delivered")]
-    public async Task Shipped_or_delivered_order_cannot_be_cancelled_and_nothing_changes(string status)
+    public async Task Shipped_or_later_order_cannot_be_cancelled_and_nothing_changes(string status)
     {
         var placed = await PlaceAsync();
         await SetStatusAsync(placed.Admin, placed.OrderId, "Confirmed");
         await SetStatusAsync(placed.Admin, placed.OrderId, "Shipped");
+        if (status is "OutForDelivery" or "Delivered")
+        {
+            await SetStatusAsync(placed.Admin, placed.OrderId, "OutForDelivery");
+        }
         if (status == "Delivered")
         {
             await SetStatusAsync(placed.Admin, placed.OrderId, "Delivered");

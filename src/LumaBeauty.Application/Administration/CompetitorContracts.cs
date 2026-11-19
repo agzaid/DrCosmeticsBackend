@@ -1,5 +1,6 @@
 using System.Net;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.UseCases.Competitors.Queries.GetCompetitorLinks;
 using LumaBeauty.Domain.Catalog;
 using LumaBeauty.Domain.Competitors;
 
@@ -256,10 +257,6 @@ public sealed record CompetitorRowDto(
     string? LastError,
     CompetitorPriceDto? Latest);
 
-/// <param name="State">One of <c>all</c>, <c>linked</c>, <c>unlinked</c>, <c>cheaper</c> (the other shop is cheaper), <c>dearer</c>, <c>failed</c> (the last check found nothing).</param>
-/// <param name="Sort">One of <c>product</c> (default), <c>gap</c> (where we are dearest first), <c>checked</c> (longest unchecked first).</param>
-public sealed record CompetitorListRequest(string? Search, string? State, string? Sort, int Page, int PageSize);
-
 public sealed record PagedCompetitorsDto(IReadOnlyList<CompetitorRowDto> Items, int Page, int PageSize, int Total);
 
 /// <summary>A linked variant, for the page's "check all" loop.</summary>
@@ -293,7 +290,7 @@ public sealed record CompetitorBulkApplyDto(int Applied, int Unchanged, IReadOnl
 /// <summary>Reads for the price scraper pages.</summary>
 public interface ICompetitorReadQueries
 {
-    Task<PagedCompetitorsDto> SearchAsync(CompetitorListRequest request, CancellationToken cancellationToken = default);
+    Task<PagedCompetitorsDto> SearchAsync(GetCompetitorLinksQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>Every linked variant, the least recently checked first.</summary>
     Task<IReadOnlyList<CompetitorTargetDto>> GetTargetsAsync(int max, CancellationToken cancellationToken = default);

@@ -11,6 +11,8 @@ namespace LumaBeauty.LegacyData.Reconcile;
 /// status (Delivered means collected, at <c>updatedAt</c>, by <c>legacy-import</c>), the brand a product
 /// references but the source lacks created as <c>{slug, name, "Egypt"}</c>, and category/banner sort orders
 /// taken from the document order.
+/// Brands and categories are keyed by slug, never by row id: the id is an opaque key minted at import time
+/// that the source cannot know, so a product row compares the brand's name and the category's slug instead.
 /// </summary>
 internal sealed partial class ExpectedState
 {
@@ -63,6 +65,7 @@ internal sealed partial class ExpectedState
         foreach (var brand in source.Brands)
         {
             Brands.Add(brand.Id, new Row()
+                .Set("Slug", brand.Id)
                 .Set("Name", brand.Name)
                 .Set("Origin", brand.Origin ?? string.Empty)
                 .Set("LogoUrl", brand.LogoUrl));
@@ -73,7 +76,9 @@ internal sealed partial class ExpectedState
         {
             if (brandNames.Add(product.Brand))
             {
-                Brands.Add(Slug(product.Brand), new Row()
+                var slug = Slug(product.Brand);
+                Brands.Add(slug, new Row()
+                    .Set("Slug", slug)
                     .Set("Name", product.Brand)
                     .Set("Origin", "Egypt")
                     .Set("LogoUrl", null));
@@ -84,6 +89,7 @@ internal sealed partial class ExpectedState
         foreach (var category in source.Categories)
         {
             Categories.Add(category.Id, new Row()
+                .Set("Slug", category.Id)
                 .Set("NameEn", category.Name.En)
                 .Set("NameAr", category.Name.Ar)
                 .Set("DescriptionEn", category.Description.En)
@@ -139,7 +145,7 @@ internal sealed partial class ExpectedState
                 .Set("HowToUseEn", product.HowToUse.En)
                 .Set("HowToUseAr", product.HowToUse.Ar)
                 .Set("BrandName", product.Brand)
-                .Set("CategoryId", product.Category)
+                .Set("CategorySlug", product.Category)
                 .Set("SubCategory", product.SubCategory)
                 .Set("Price", product.Price)
                 .Set("OriginalPrice", product.OriginalPrice)

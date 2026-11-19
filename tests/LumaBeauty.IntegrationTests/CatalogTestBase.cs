@@ -32,8 +32,13 @@ public abstract class CatalogTestBase : ApiTestBase
         public string NameAr { get; init; } = "منتج اختباري";
         public string DescriptionEn { get; init; } = "Fixture description";
         public string DescriptionAr { get; init; } = "وصف اختباري";
-        public string BrandId { get; init; } = "luma-signature";
-        public string CategoryId { get; init; } = "makeup";
+
+        /// <summary>The brand's slug; <see cref="AddProductsAsync"/> turns it into the key the product row holds.</summary>
+        public string BrandSlug { get; init; } = "luma-signature";
+
+        /// <summary>The category's slug, resolved to its key the same way.</summary>
+        public string CategorySlug { get; init; } = "makeup";
+
         public string? SubCategory { get; init; }
         public decimal Price { get; init; } = 100m;
         public decimal Rating { get; init; } = 4m;
@@ -53,14 +58,18 @@ public abstract class CatalogTestBase : ApiTestBase
         using var scope = Fixture.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
+        // A product is stored against minted keys, so the readable slugs a spec carries are resolved first.
+        var brandKeys = await db.Brands.ToDictionaryAsync(brand => brand.Slug, brand => brand.Id);
+        var categoryKeys = await db.Categories.ToDictionaryAsync(category => category.Slug, category => category.Id);
+
         foreach (var spec in specs)
         {
             var product = new Product
             {
                 Id = spec.Id,
                 Name = LocalizedText.Create(spec.NameEn, spec.NameAr),
-                BrandId = spec.BrandId,
-                CategoryId = spec.CategoryId,
+                BrandId = brandKeys[spec.BrandSlug],
+                CategoryId = categoryKeys[spec.CategorySlug],
                 SubCategory = spec.SubCategory,
                 Description = LocalizedText.Create(spec.DescriptionEn, spec.DescriptionAr),
                 Ingredients = LocalizedText.Create("Test", "اختبار"),
@@ -177,7 +186,7 @@ public abstract class CatalogTestBase : ApiTestBase
             variant!["isActive"]!.GetValue<bool>() && variant["stock"]!.GetValue<int>() > 0);
 
     /// <summary>A complete admin create/update payload; <paramref name="overrides"/> replaces top-level fields.</summary>
-    protected static Dictionary<string, object?> AdminProductPayload(
+    protected async Task<Dictionary<string, object?>> AdminProductPayloadAsync(
         string nameEn,
         string nameAr,
         object[] variants,
@@ -186,8 +195,8 @@ public abstract class CatalogTestBase : ApiTestBase
         var payload = new Dictionary<string, object?>
         {
             ["name"] = new { en = nameEn, ar = nameAr },
-            ["brand"] = "Luma Signature",
-            ["category"] = "makeup",
+            ["brandId"] = await BrandKeyAsync("Luma Signature"),
+            ["categoryId"] = await CategoryKeyAsync("makeup"),
             ["subCategory"] = "Fixture",
             ["description"] = new { en = "Fixture description", ar = "وصف اختباري" },
             ["ingredients"] = new { en = "Test", ar = "اختبار" },
@@ -249,7 +258,7 @@ public abstract class CatalogTestBase : ApiTestBase
         await admin.RefreshCsrfAsync();
 
         var response = await admin.SendAsync(
-            HttpMethod.Post, "/api/v1/admin/products", AdminProductPayload(nameEn, nameAr, variants, overrides));
+            HttpMethod.Post, "/api/v1/admin/products", await AdminProductPayloadAsync(nameEn, nameAr, variants, overrides));
         var text = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.Created, $"admin create -> {(int)response.StatusCode}: {text}");
 

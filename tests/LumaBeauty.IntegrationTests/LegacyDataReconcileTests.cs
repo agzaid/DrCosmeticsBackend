@@ -140,8 +140,8 @@ public sealed class LegacyDataReconcileTests : IClassFixture<LegacyDatabaseFixtu
         {
             "extra category",
             """
-            INSERT INTO Categories (Id, NameEn, NameAr, DescriptionEn, DescriptionAr, IconName, ImageUrl, SortOrder)
-            VALUES ('category-extra', N'x', N'x', N'', N'', N'', N'', 99)
+            INSERT INTO Categories (Id, Slug, NameEn, NameAr, DescriptionEn, DescriptionAr, IconName, ImageUrl, SortOrder)
+            VALUES ('cat-extra', 'category-extra', N'x', N'x', N'', N'', N'', N'', 99)
             """,
             ["categories[category-extra]: extra row in SQL"]
         },

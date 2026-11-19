@@ -4,11 +4,11 @@ using LumaBeauty.Domain.Catalog;
 namespace LumaBeauty.Application.Administration;
 
 /// <summary>
-/// A category as an administrator edits it. <paramref name="Id"/> (the slug) is used when creating and ignored when
-/// updating: it is the category's identity and products refer to it.
+/// A category as an administrator edits it. <paramref name="Slug"/> is chosen when creating and ignored when
+/// updating: storefront links carry it, so it never changes. The category's key is made for it and never typed.
 /// </summary>
 public sealed record CategoryWriteDto(
-    string? Id,
+    string? Slug,
     LocalizedDto? Name,
     LocalizedDto? Description,
     string? IconName,
@@ -17,6 +17,7 @@ public sealed record CategoryWriteDto(
 /// <summary>A category for the administration pages, with how many products (published or archived) are in it.</summary>
 public sealed record CategoryAdminDto(
     string Id,
+    string Slug,
     LocalizedDto Name,
     LocalizedDto Description,
     string IconName,
@@ -27,12 +28,13 @@ public interface ICategoryRepository
 {
     Task<Category?> GetForUpdateAsync(string id, CancellationToken cancellationToken = default);
 
-    Task<bool> IdInUseAsync(string id, CancellationToken cancellationToken = default);
+    /// <summary>Whether a category already has this slug. Storefront links carry it, so it is unique.</summary>
+    Task<bool> SlugInUseAsync(string slug, CancellationToken cancellationToken = default);
 
     /// <summary>The display position after the last category: the storefront lists categories in this order.</summary>
     Task<int> NextSortOrderAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Saves a new category. False when the database refused it because the id was taken a moment ago.</summary>
+    /// <summary>Saves a new category. False when the database refused it because the slug was taken a moment ago.</summary>
     Task<bool> TryAddAsync(Category category, CancellationToken cancellationToken = default);
 
     /// <summary>One guarded statement: deletes the category only if no product is in it.</summary>

@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Orders";
     ViewData["Subtitle"] = "Cash-on-delivery orders from the storefront.";
-    var tabs = new[] { ("all", "All"), ("Pending", "Pending"), ("Confirmed", "Confirmed"), ("Shipped", "Shipped"), ("Delivered", "Delivered"), ("Cancelled", "Cancelled") };
+    var tabs = new[] { ("all", "All"), ("Pending", "Pending"), ("Confirmed", "Confirmed"), ("Shipped", "Shipped"), ("OutForDelivery", "Out for delivery"), ("Delivered", "Delivered"), ("Cancelled", "Cancelled") };
 }
 @section Actions {
     <a asp-action="New" class="btn btn-primary" data-action="new-order">New order</a>

@@ -48,8 +48,15 @@ public sealed class LumaBeautyApiFixture : WebApplicationFactory<Program>, IAsyn
 
     private IAsyncDisposable? _runtimePrincipal;
 
-    /// <summary>Per-run upload folder under the system temp directory (never inside the source tree).</summary>
-    public string UploadRoot => Path.Combine(Path.GetTempPath(), "luma-test-uploads", DatabaseName);
+    /// <summary>
+    /// Per-run storage root (it holds the images and documents folders) under the system temp directory: never the
+    /// source tree, and never the folder appsettings.Development.json names for the developer.
+    /// </summary>
+    public string StorageRoot => Path.Combine(Path.GetTempPath(), "luma-test-storage", DatabaseName);
+
+    public string ImagesPath => Path.Combine(StorageRoot, FileStorageOptions.DefaultImagesFolder);
+
+    public string DocumentsPath => Path.Combine(StorageRoot, FileStorageOptions.DefaultDocumentsFolder);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -68,7 +75,7 @@ public sealed class LumaBeautyApiFixture : WebApplicationFactory<Program>, IAsyn
                 ["Quotes:SigningKey"] = "integration-test-signing-key-0123456789abcdef",
                 ["RateLimits:AuthPermitLimit"] = "10000",
                 ["RateLimits:CheckoutPermitLimit"] = "10000",
-                ["Uploads:RootPath"] = UploadRoot
+                ["FileStorage:RootPath"] = StorageRoot
             });
         });
 
@@ -93,9 +100,13 @@ public sealed class LumaBeautyApiFixture : WebApplicationFactory<Program>, IAsyn
             services.AddSingleton(new RetentionOptions(Enabled: false));
 
             // Program resolves the storage root before these configuration overrides exist, so the options are
-            // replaced directly; uploads from tests must never land in the source tree.
-            services.RemoveAll<ImageStorageOptions>();
-            services.AddSingleton(new ImageStorageOptions(UploadRoot));
+            // replaced directly; uploads from tests must never land in the source tree or the developer's folder.
+            services.RemoveAll<FileStorageOptions>();
+            services.AddSingleton(new FileStorageOptions(
+                StorageRoot,
+                FileStorageOptions.DefaultImagesFolder,
+                FileStorageOptions.DefaultDocumentsFolder,
+                FileStorageOptions.DefaultPublicBasePath));
 
             services.AddSingleton(RuntimeGrant);
 
@@ -179,9 +190,9 @@ public sealed class LumaBeautyApiFixture : WebApplicationFactory<Program>, IAsyn
             await _runtimePrincipal.DisposeAsync();
         }
 
-        if (Directory.Exists(UploadRoot))
+        if (Directory.Exists(StorageRoot))
         {
-            Directory.Delete(UploadRoot, recursive: true);
+            Directory.Delete(StorageRoot, recursive: true);
         }
     }
 }

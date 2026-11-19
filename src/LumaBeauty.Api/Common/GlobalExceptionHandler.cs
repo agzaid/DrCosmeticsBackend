@@ -30,7 +30,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         {
             await ApiResults.WriteProblemAsync(
                 httpContext,
-                AppError.Of(ErrorCodes.CsrfVerificationFailed, "Refresh the page and try again."),
+                ApiErrors.CsrfVerificationFailed(httpContext),
                 StatusCodes.Status400BadRequest,
                 cancellationToken);
             return true;
@@ -40,9 +40,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         {
             await ApiResults.WriteProblemAsync(
                 httpContext,
-                AppError.Of(
-                    ErrorCodes.ConcurrencyConflict,
-                    "This record was changed by someone else. Reload it and apply your change again."),
+                ApiErrors.ConcurrencyConflict(httpContext),
                 StatusCodes.Status409Conflict,
                 cancellationToken);
             return true;
@@ -59,9 +57,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
             await ApiResults.WriteProblemAsync(
                 httpContext,
-                AppError.Of(
-                    ErrorCodes.OutcomeUnknown,
-                    "We could not confirm whether this change was saved. Reload to see its current state before trying again."),
+                ApiErrors.OutcomeUnknown(httpContext),
                 StatusCodes.Status503ServiceUnavailable,
                 cancellationToken);
             return true;
@@ -74,9 +70,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             var tooLarge = badRequest.StatusCode == StatusCodes.Status413PayloadTooLarge;
             await ApiResults.WriteProblemAsync(
                 httpContext,
-                tooLarge
-                    ? AppError.Of(ErrorCodes.PayloadTooLarge, "The request is too large.")
-                    : AppError.Of(ErrorCodes.ValidationFailed, "The request could not be read. Check the values and try again."),
+                tooLarge ? ApiErrors.RequestTooLarge(httpContext) : ApiErrors.RequestUnreadable(httpContext),
                 badRequest.StatusCode,
                 cancellationToken);
             return true;
@@ -97,9 +91,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
         await ApiResults.WriteProblemAsync(
             httpContext,
-            AppError.Of(
-                ErrorCodes.InternalError,
-                "The request could not be completed. Quote the trace identifier when contacting support."),
+            ApiErrors.InternalError(httpContext),
             StatusCodes.Status500InternalServerError,
             cancellationToken);
 
@@ -131,7 +123,7 @@ public sealed class AntiforgeryValidationMiddleware
             {
                 await ApiResults.WriteProblemAsync(
                     context,
-                    AppError.Of(ErrorCodes.CsrfVerificationFailed, "Refresh the page and try again."),
+                    ApiErrors.CsrfVerificationFailed(context),
                     StatusCodes.Status400BadRequest,
                     context.RequestAborted);
                 return;

@@ -13,7 +13,7 @@
                         application under Kestrel with HTTPS in the Staging environment and wait for /health/ready.
       Restart           Stop the application and start it again with the same settings.
       RestoreRehearsal  Back up the database (full + log), restore it under another name and compare every table,
-                        then rehearse a disaster: drop the database, empty the uploads and key folders, restore all
+                        then rehearse a disaster: drop the database, empty the file-storage and key folders, restore all
                         three from backup, start the application and show that a sign-in cookie issued before the
                         disaster still works and the data and an uploaded image are intact.
       Down              Stop the application and remove the databases, logins, certificate and files it created.
@@ -230,7 +230,7 @@ function Invoke-Up {
         sqlServer = $SqlServer; httpsPort = $HttpsPort; httpPort = $HttpPort; processId = 0
         signingKey = (New-Secret 32); adminEmail = 'owner@staging.example.com'; adminPassword = "Aa1!$(New-Secret 12)"
         pfxPath = (Join-Path $Root 'staging.pfx'); pfxPassword = (New-Secret 12); thumbprint = ''
-        createdLogins = @(); keysPath = (Join-Path $Root 'data\keys'); uploadsPath = (Join-Path $Root 'data\uploads')
+        createdLogins = @(); keysPath = (Join-Path $Root 'data\keys'); storagePath = (Join-Path $Root 'data\storage')
     }
     Write-State $state
 
@@ -276,13 +276,13 @@ function Invoke-Up {
     Write-State $state
     Ok "self-signed certificate $($state.thumbprint) for localhost"
 
-    New-Item -ItemType Directory -Force $state.keysPath, $state.uploadsPath | Out-Null
+    New-Item -ItemType Directory -Force $state.keysPath, $state.storagePath | Out-Null
     $settings = (Get-Content (Join-Path $release 'docs\appsettings.Production.example.json') -Raw) | ConvertFrom-Json
     $settings.ConnectionStrings.Default = $connection
     $settings.AllowedHosts = 'localhost'
     $settings.DataProtection.KeysPath = $state.keysPath
     $settings.DataProtection.CertificateThumbprint = $state.thumbprint
-    $settings.Uploads.RootPath = $state.uploadsPath
+    $settings.FileStorage.RootPath = $state.storagePath
     $settings.Hosting | Add-Member -NotePropertyName HttpsPort -NotePropertyValue $state.httpsPort
     if ($RaiseRateLimits) { $settings.RateLimits.AuthPermitLimit = 100000; $settings.RateLimits.CheckoutPermitLimit = 100000 }
     $settings | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $state.appPath "appsettings.$environmentName.json") -Encoding UTF8
@@ -353,38 +353,41 @@ function Invoke-RestoreRehearsal {
     $metricsBefore = (Invoke-Api 'GET' "$base/api/v1/admin/metrics" $session).metrics
     Ok "signed in as $($me.user.email); $($metricsBefore.totalOrders) orders, $($metricsBefore.totalProducts) products"
 
-    $uploads = @(Get-ChildItem $state.uploadsPath -File -ErrorAction SilentlyContinue)
+    # FileStorage:RootPath holds an images and a documents folder; only images are public (/media/<name>).
+    $imagesPath = Join-Path $state.storagePath 'images'
+    $uploads = @(Get-ChildItem $imagesPath -File -ErrorAction SilentlyContinue)
     if ($uploads.Count -eq 0) {
         $bytes = [byte[]](0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + (New-Object byte[] 64)
-        [System.IO.File]::WriteAllBytes((Join-Path $state.uploadsPath "$(New-Secret 16).png"), $bytes)
-        $uploads = @(Get-ChildItem $state.uploadsPath -File)
-        Ok 'no upload existed: wrote a stand-in image so the drill has one'
+        New-Item -ItemType Directory -Force $imagesPath | Out-Null
+        [System.IO.File]::WriteAllBytes((Join-Path $imagesPath "$(New-Secret 16).png"), $bytes)
+        $uploads = @(Get-ChildItem $imagesPath -File)
+        Ok 'no image existed: wrote a stand-in image so the drill has one'
     }
     $sample = $uploads[0]
     $sampleHash = (Get-FileHash $sample.FullName -Algorithm SHA256).Hash
     $served = Invoke-WebRequest "$base/media/$($sample.Name)" -UseBasicParsing
-    if ($served.StatusCode -ne 200) { Fail "The sample upload is not served before the drill ($($served.StatusCode))." }
-    Ok "$($uploads.Count) upload(s); /media/$($sample.Name) served"
+    if ($served.StatusCode -ne 200) { Fail "The sample image is not served before the drill ($($served.StatusCode))." }
+    Ok "$($uploads.Count) image(s); /media/$($sample.Name) served"
 
     # Nothing may change between the fingerprint and the backup (background purges, in-flight requests).
     Stop-Application $state.processId
     $before = Get-TableFingerprints $db
     Ok "application stopped; $($before.Count) tables fingerprinted"
 
-    Step 'Backup: database (full + log), uploads, key ring'
+    Step 'Backup: database (full + log), file storage (images and documents), key ring'
     $backupFolder = Join-Path $Root 'backup'
     if (Test-Path $backupFolder) { Remove-Item $backupFolder -Recurse -Force }
-    New-Item -ItemType Directory -Force "$backupFolder\uploads", "$backupFolder\keys" | Out-Null
+    New-Item -ItemType Directory -Force "$backupFolder\storage", "$backupFolder\keys" | Out-Null
     Invoke-Sqlcmd @('-Q', "BACKUP DATABASE [$db] TO DISK = N'$fullBackup' WITH COMPRESSION, CHECKSUM, INIT, FORMAT;") | Out-Null
     Invoke-Sqlcmd @('-Q', "RESTORE VERIFYONLY FROM DISK = N'$fullBackup' WITH CHECKSUM;") | Out-Null
     Ok "full backup written and verified ($backupDirectory)"
     Invoke-Sqlcmd @('-Q', "BACKUP LOG [$db] TO DISK = N'$logBackup' WITH COMPRESSION, CHECKSUM, INIT, FORMAT;") | Out-Null
     Ok 'log backup written (the recovery model is FULL)'
-    & robocopy $state.uploadsPath "$backupFolder\uploads" /MIR /R:2 /W:2 /NFL /NDL /NJH /NJS | Out-Null
-    if ($LASTEXITCODE -ge 8) { Fail 'robocopy of the uploads failed.' }
+    & robocopy $state.storagePath "$backupFolder\storage" /MIR /R:2 /W:2 /NFL /NDL /NJH /NJS | Out-Null
+    if ($LASTEXITCODE -ge 8) { Fail 'robocopy of the file storage failed.' }
     & robocopy $state.keysPath "$backupFolder\keys" /MIR /R:2 /W:2 /NFL /NDL /NJH /NJS | Out-Null
     if ($LASTEXITCODE -ge 8) { Fail 'robocopy of the key ring failed.' }
-    Ok 'uploads and key ring copied'
+    Ok 'file storage and key ring copied'
 
     Step 'Restore rehearsal 1: the backup restored under another name must equal the source'
     $restored = "${db}_restored"
@@ -408,11 +411,11 @@ function Invoke-RestoreRehearsal {
     Write-State $state
     Ok 'scratch copy dropped'
 
-    Step 'Restore rehearsal 2: disaster. The database, the uploads and the key ring are destroyed, then restored'
+    Step 'Restore rehearsal 2: disaster. The database, the file storage and the key ring are destroyed, then restored'
     Invoke-Sqlcmd @('-Q', "ALTER DATABASE [$db] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$db];") | Out-Null
-    Get-ChildItem $state.uploadsPath -Force | Remove-Item -Recurse -Force
+    Get-ChildItem $state.storagePath -Force | Remove-Item -Recurse -Force
     Get-ChildItem $state.keysPath -Force | Remove-Item -Recurse -Force
-    Ok 'database dropped; uploads and key ring emptied'
+    Ok 'database dropped; file storage and key ring emptied'
 
     $originalMoves = foreach ($file in $files) {
         $name, $type = $file.Trim() -split '\|'
@@ -422,11 +425,11 @@ function Invoke-RestoreRehearsal {
     Invoke-Sqlcmd @('-Q', "RESTORE DATABASE [$db] FROM DISK = N'$fullBackup' WITH $($originalMoves -join ', '), NORECOVERY, REPLACE;") | Out-Null
     Invoke-Sqlcmd @('-Q', "RESTORE LOG [$db] FROM DISK = N'$logBackup' WITH RECOVERY;") | Out-Null
     Ok 'database restored from the full and log backups'
-    & robocopy "$backupFolder\uploads" $state.uploadsPath /MIR /R:2 /W:2 /NFL /NDL /NJH /NJS | Out-Null
-    if ($LASTEXITCODE -ge 8) { Fail 'restoring the uploads failed.' }
+    & robocopy "$backupFolder\storage" $state.storagePath /MIR /R:2 /W:2 /NFL /NDL /NJH /NJS | Out-Null
+    if ($LASTEXITCODE -ge 8) { Fail 'restoring the file storage failed.' }
     & robocopy "$backupFolder\keys" $state.keysPath /MIR /R:2 /W:2 /NFL /NDL /NJH /NJS | Out-Null
     if ($LASTEXITCODE -ge 8) { Fail 'restoring the key ring failed.' }
-    Ok 'uploads and key ring restored'
+    Ok 'file storage and key ring restored'
 
     Set-ScriptingVariables $state
     try {
@@ -456,7 +459,7 @@ function Invoke-RestoreRehearsal {
     $servedAgain = Invoke-WebRequest "$base/media/$($sample.Name)" -UseBasicParsing
     $tempFile = Join-Path $Root 'served.bin'
     [System.IO.File]::WriteAllBytes($tempFile, $servedAgain.Content)
-    if ((Get-FileHash $tempFile -Algorithm SHA256).Hash -ne $sampleHash) { Fail 'The restored upload is not byte-identical.' }
+    if ((Get-FileHash $tempFile -Algorithm SHA256).Hash -ne $sampleHash) { Fail 'The restored image is not byte-identical.' }
     Remove-Item $tempFile
     Ok "/media/$($sample.Name) served byte for byte"
     Write-Host ''

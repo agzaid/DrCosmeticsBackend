@@ -14,8 +14,8 @@ public sealed class CategoryAdminRepository : ICategoryRepository
     public Task<Category?> GetForUpdateAsync(string id, CancellationToken cancellationToken = default) =>
         _db.Categories.FirstOrDefaultAsync(category => category.Id == id, cancellationToken);
 
-    public Task<bool> IdInUseAsync(string id, CancellationToken cancellationToken = default) =>
-        _db.Categories.AnyAsync(category => category.Id == id, cancellationToken);
+    public Task<bool> SlugInUseAsync(string slug, CancellationToken cancellationToken = default) =>
+        _db.Categories.AnyAsync(category => category.Slug == slug, cancellationToken);
 
     public async Task<int> NextSortOrderAsync(CancellationToken cancellationToken = default) =>
         (await _db.Categories.MaxAsync(category => (int?)category.SortOrder, cancellationToken) ?? -1) + 1;

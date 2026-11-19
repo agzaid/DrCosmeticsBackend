@@ -30,7 +30,8 @@ public sealed class FulfillmentIntegrationTests : AdminTestBase
             "Pending" => Array.Empty<string>(),
             "Confirmed" => new[] { "Confirmed" },
             "Shipped" => new[] { "Confirmed", "Shipped" },
-            "Delivered" => new[] { "Confirmed", "Shipped", "Delivered" },
+            "OutForDelivery" => new[] { "Confirmed", "Shipped", "OutForDelivery" },
+            "Delivered" => new[] { "Confirmed", "Shipped", "OutForDelivery", "Delivered" },
             "Cancelled" => new[] { "Cancelled" },
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
         };
@@ -131,7 +132,7 @@ public sealed class FulfillmentIntegrationTests : AdminTestBase
         var admin = await NewAdminAsync();
         await AssertUnpaidAsync(placed, "Pending", "Pending");
 
-        // Pending -> Delivered skips two steps.
+        // Pending -> Delivered skips three steps.
         var illegal = await PatchStatusAsync(admin, placed.OrderId, "Delivered");
         Assert.Equal(HttpStatusCode.Conflict, illegal.StatusCode);
         var illegalBody = await ApiSession.ReadJsonAsync(illegal);
@@ -142,7 +143,7 @@ public sealed class FulfillmentIntegrationTests : AdminTestBase
 
         // Legal chain: every response and every read-back carries the new status and still-Unpaid payment.
         var expectedHistory = new List<string> { "Pending" };
-        foreach (var status in new[] { "Confirmed", "Shipped", "Delivered" })
+        foreach (var status in new[] { "Confirmed", "Shipped", "OutForDelivery", "Delivered" })
         {
             var response = await PatchStatusAsync(admin, placed.OrderId, status, note: $"to {status}");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -164,7 +165,8 @@ public sealed class FulfillmentIntegrationTests : AdminTestBase
             Assert.Equal("InvalidOrderTransition", ErrorCodeOf(await ApiSession.ReadJsonAsync(rejected)));
         }
 
-        var final = await AssertUnpaidAsync(placed, "Delivered", "Pending", "Confirmed", "Shipped", "Delivered");
+        var final = await AssertUnpaidAsync(
+            placed, "Delivered", "Pending", "Confirmed", "Shipped", "OutForDelivery", "Delivered");
         Assert.False(final["stockRestored"]!.GetValue<bool>());
         Assert.Equal(stockAfterOrder, await StockOfAsync("var-1-1"));
         Assert.Equal(stockBefore - 1, stockAfterOrder);
@@ -172,11 +174,12 @@ public sealed class FulfillmentIntegrationTests : AdminTestBase
 
     // Expected forbidden targets per current status, written out from DECISIONS D-STATUS (never derived from code).
     [Theory]
-    [InlineData("Pending", new[] { "Shipped", "Delivered" })]
-    [InlineData("Confirmed", new[] { "Pending", "Delivered" })]
-    [InlineData("Shipped", new[] { "Pending", "Confirmed", "Cancelled" })]
-    [InlineData("Delivered", new[] { "Pending", "Confirmed", "Shipped", "Cancelled" })]
-    [InlineData("Cancelled", new[] { "Pending", "Confirmed", "Shipped", "Delivered" })]
+    [InlineData("Pending", new[] { "Shipped", "OutForDelivery", "Delivered" })]
+    [InlineData("Confirmed", new[] { "Pending", "OutForDelivery", "Delivered" })]
+    [InlineData("Shipped", new[] { "Pending", "Confirmed", "Cancelled", "Delivered" })]
+    [InlineData("OutForDelivery", new[] { "Pending", "Confirmed", "Shipped", "Cancelled" })]
+    [InlineData("Delivered", new[] { "Pending", "Confirmed", "Shipped", "OutForDelivery", "Cancelled" })]
+    [InlineData("Cancelled", new[] { "Pending", "Confirmed", "Shipped", "OutForDelivery", "Delivered" })]
     public async Task Illegal_transitions_are_rejected_and_leave_status_payment_history_and_stock_untouched(
         string from, string[] forbiddenTargets)
     {

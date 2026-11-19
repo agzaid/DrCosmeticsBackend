@@ -2,6 +2,12 @@ using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Areas.Admin.Models.Coupons;
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.Discounts.Commands.CreateDiscount;
+using LumaBeauty.Application.UseCases.Discounts.Commands.SetDiscountActive;
+using LumaBeauty.Application.UseCases.Discounts.Commands.UpdateDiscount;
+using LumaBeauty.Application.UseCases.Discounts.Queries.GetDiscountDetails;
+using LumaBeauty.Application.UseCases.Discounts.Queries.GetDiscounts;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LumaBeauty.Api.Areas.Admin.Controllers;
@@ -16,26 +22,12 @@ public sealed class CouponsController : AdminControllerBase
 {
     private const int RecentRedemptions = 20;
 
-    private readonly GetDiscountsQueryHandler _list;
-    private readonly GetDiscountDetailsQueryHandler _details;
-    private readonly CreateDiscountCommandHandler _create;
-    private readonly UpdateDiscountCommandHandler _update;
-    private readonly SetDiscountActiveCommandHandler _setActive;
+    private readonly IMediator _mediator;
     private readonly IClock _clock;
 
-    public CouponsController(
-        GetDiscountsQueryHandler list,
-        GetDiscountDetailsQueryHandler details,
-        CreateDiscountCommandHandler create,
-        UpdateDiscountCommandHandler update,
-        SetDiscountActiveCommandHandler setActive,
-        IClock clock)
+    public CouponsController(IMediator mediator, IClock clock)
     {
-        _list = list;
-        _details = details;
-        _create = create;
-        _update = update;
-        _setActive = setActive;
+        _mediator = mediator;
         _clock = clock;
     }
 
@@ -43,7 +35,7 @@ public sealed class CouponsController : AdminControllerBase
     public async Task<IActionResult> Index(string? status, CancellationToken cancellationToken)
     {
         var now = _clock.UtcNow;
-        var rows = (await _list.HandleAsync(cancellationToken))
+        var rows = (await _mediator.Send(new GetDiscountsQuery(), cancellationToken))
             .Select(coupon => new CouponRow(coupon, CouponRow.StateOf(coupon, now)))
             .ToList();
 
@@ -75,7 +67,7 @@ public sealed class CouponsController : AdminControllerBase
     {
         if (ModelState.IsValid)
         {
-            var result = await _create.HandleAsync(form.ToWriteDto(), cancellationToken);
+            var result = await _mediator.Send(new CreateDiscountCommand(form.ToWriteDto()), cancellationToken);
             if (result.IsSuccess)
             {
                 Flash(FlashLevel.Success, $"Coupon {result.Value!.Code} created.");
@@ -101,7 +93,7 @@ public sealed class CouponsController : AdminControllerBase
 
         if (ModelState.IsValid)
         {
-            var result = await _update.HandleAsync(id, form.ToWriteDto(), cancellationToken);
+            var result = await _mediator.Send(new UpdateDiscountCommand(id, form.ToWriteDto()), cancellationToken);
             if (result.IsSuccess)
             {
                 Flash(FlashLevel.Success, $"Coupon {result.Value!.Code} saved.");
@@ -129,7 +121,7 @@ public sealed class CouponsController : AdminControllerBase
 
     private async Task<IActionResult> SwitchAsync(string id, bool active, CancellationToken cancellationToken)
     {
-        var result = await _setActive.HandleAsync(id, active, cancellationToken);
+        var result = await _mediator.Send(new SetDiscountActiveCommand(id, active), cancellationToken);
         if (result.IsSuccess)
         {
             Flash(FlashLevel.Success, $"Coupon {result.Value!.Code} switched {(active ? "on" : "off")}.");
@@ -149,7 +141,7 @@ public sealed class CouponsController : AdminControllerBase
     /// <summary>The edit page: the form (as posted when it is being shown again) beside the coupon's usage.</summary>
     private async Task<IActionResult> EditPageAsync(string id, CouponFormModel? form, CancellationToken cancellationToken)
     {
-        var details = await _details.HandleAsync(id, RecentRedemptions, cancellationToken);
+        var details = await _mediator.Send(new GetDiscountDetailsQuery(id, RecentRedemptions), cancellationToken);
         if (!details.IsSuccess)
         {
             return NotFound();

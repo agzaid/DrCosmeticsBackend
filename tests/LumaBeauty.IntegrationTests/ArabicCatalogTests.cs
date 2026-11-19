@@ -130,7 +130,7 @@ public sealed class ArabicCatalogTests : CatalogTestBase
         var response = await admin.SendAsync(
             HttpMethod.Put,
             $"/api/v1/admin/products/{id}",
-            AdminProductPayload(
+            await AdminProductPayloadAsync(
                 "Update Probe",
                 newName,
                 new[] { VariantPayload(sku, 250m, 5, shadeEn: "Warm Beige", shadeAr: newShade, id: variantId) },
@@ -425,7 +425,7 @@ public sealed class ArabicCatalogTests : CatalogTestBase
             var response = await admin.SendAsync(
                 HttpMethod.Post,
                 "/api/v1/admin/products",
-                AdminProductPayload("SKU duplicate " + token, "اختبار", new[] { VariantPayload(duplicate) }));
+                await AdminProductPayloadAsync("SKU duplicate " + token, "اختبار", new[] { VariantPayload(duplicate) }));
 
             Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
             var body = await ApiSession.ReadJsonAsync(response);
@@ -447,7 +447,7 @@ public sealed class ArabicCatalogTests : CatalogTestBase
         var response = await admin.SendAsync(
             HttpMethod.Post,
             "/api/v1/admin/products",
-            AdminProductPayload("Seeded SKU clash", "اختبار", new[] { VariantPayload("lum-lip-02") }));
+            await AdminProductPayloadAsync("Seeded SKU clash", "اختبار", new[] { VariantPayload("lum-lip-02") }));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("SkuAlreadyExists", (await ApiSession.ReadJsonAsync(response))["errorCode"]!.GetValue<string>());
@@ -464,7 +464,7 @@ public sealed class ArabicCatalogTests : CatalogTestBase
         var response = await admin.SendAsync(
             HttpMethod.Post,
             "/api/v1/admin/products",
-            AdminProductPayload(
+            await AdminProductPayloadAsync(
                 "Twin SKUs " + token,
                 "اختبار",
                 new[] { VariantPayload("twin-" + token), VariantPayload("TWIN-" + token) }));
@@ -490,7 +490,7 @@ public sealed class ArabicCatalogTests : CatalogTestBase
         var response = await admin.SendAsync(
             HttpMethod.Put,
             $"/api/v1/admin/products/{otherId}",
-            AdminProductPayload(
+            await AdminProductPayloadAsync(
                 "SKU other " + token,
                 "اختبار",
                 new[] { VariantPayload("own-" + token.ToLowerInvariant(), id: otherVariantId) }));

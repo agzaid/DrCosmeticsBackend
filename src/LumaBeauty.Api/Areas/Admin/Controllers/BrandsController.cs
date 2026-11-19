@@ -2,6 +2,12 @@ using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Areas.Admin.Models.Brands;
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.Brands.Commands.CreateBrand;
+using LumaBeauty.Application.UseCases.Brands.Commands.DeleteBrand;
+using LumaBeauty.Application.UseCases.Brands.Commands.UpdateBrand;
+using LumaBeauty.Application.UseCases.Brands.Queries.GetBrandAdmin;
+using LumaBeauty.Application.UseCases.Brands.Queries.GetBrandsAdmin;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LumaBeauty.Api.Areas.Admin.Controllers;
@@ -14,32 +20,13 @@ namespace LumaBeauty.Api.Areas.Admin.Controllers;
 [AdminNav("Brands", "award", 110, Group = "Catalog")]
 public sealed class BrandsController : AdminControllerBase
 {
-    private readonly GetBrandsAdminQueryHandler _list;
-    private readonly GetBrandAdminQueryHandler _details;
-    private readonly CreateBrandCommandHandler _create;
-    private readonly UpdateBrandCommandHandler _update;
-    private readonly DeleteBrandCommandHandler _delete;
-    private readonly UploadImageCommandHandler _upload;
+    private readonly IMediator _mediator;
 
-    public BrandsController(
-        GetBrandsAdminQueryHandler list,
-        GetBrandAdminQueryHandler details,
-        CreateBrandCommandHandler create,
-        UpdateBrandCommandHandler update,
-        DeleteBrandCommandHandler delete,
-        UploadImageCommandHandler upload)
-    {
-        _list = list;
-        _details = details;
-        _create = create;
-        _update = update;
-        _delete = delete;
-        _upload = upload;
-    }
+    public BrandsController(IMediator mediator) => _mediator = mediator;
 
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken) =>
-        View(new BrandIndexModel(await _list.HandleAsync(cancellationToken)));
+        View(new BrandIndexModel(await _mediator.Send(new GetBrandsAdminQuery(), cancellationToken)));
 
     [HttpGet]
     public IActionResult Create() => View(new BrandFormModel());
@@ -47,9 +34,9 @@ public sealed class BrandsController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> Create(BrandFormModel form, CancellationToken cancellationToken)
     {
-        if (ModelState.IsValid && await StoreLogoAsync(form, cancellationToken))
+        if (ModelState.IsValid)
         {
-            var result = await _create.HandleAsync(form.ToWriteDto(), cancellationToken);
+            var result = await _mediator.Send(new CreateBrandCommand(form.ToWriteDto()), cancellationToken);
             if (result.IsSuccess)
             {
                 Flash(FlashLevel.Success, $"Brand {result.Value!.Name} created.");
@@ -69,9 +56,9 @@ public sealed class BrandsController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> Edit(string id, BrandFormModel form, CancellationToken cancellationToken)
     {
-        if (ModelState.IsValid && await StoreLogoAsync(form, cancellationToken))
+        if (ModelState.IsValid)
         {
-            var result = await _update.HandleAsync(id, form.ToWriteDto(), cancellationToken);
+            var result = await _mediator.Send(new UpdateBrandCommand(id, form.ToWriteDto()), cancellationToken);
             if (result.IsSuccess)
             {
                 Flash(FlashLevel.Success, $"Brand {result.Value!.Name} saved.");
@@ -92,7 +79,7 @@ public sealed class BrandsController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
     {
-        var result = await _delete.HandleAsync(id, cancellationToken);
+        var result = await _mediator.Send(new DeleteBrandCommand(id), cancellationToken);
         if (result.IsSuccess)
         {
             Flash(FlashLevel.Success, $"Brand {result.Value!.Name} deleted.");
@@ -109,34 +96,9 @@ public sealed class BrandsController : AdminControllerBase
         return RedirectToAction(nameof(Index));
     }
 
-    /// <summary>
-    /// Uploads the chosen logo file and makes its address the form's logo address, so the form shows (and a retry
-    /// keeps) the stored image rather than uploading it again. False, with the reason on the file field, when it was refused.
-    /// </summary>
-    private async Task<bool> StoreLogoAsync(BrandFormModel form, CancellationToken cancellationToken)
-    {
-        if (form.LogoFile is null)
-        {
-            return true;
-        }
-
-        await using var content = form.LogoFile.OpenReadStream();
-        var uploaded = await _upload.HandleAsync(content, form.LogoFile.ContentType, cancellationToken);
-        if (!uploaded.IsSuccess)
-        {
-            ModelState.AddModelError(nameof(BrandFormModel.LogoFile), uploaded.Error!.Message);
-            return false;
-        }
-
-        form.LogoUrl = uploaded.Value!.Url;
-        form.LogoFile = null;
-        ModelState.Remove(nameof(BrandFormModel.LogoUrl));
-        return true;
-    }
-
     private async Task<IActionResult> EditPageAsync(string id, BrandFormModel? form, CancellationToken cancellationToken)
     {
-        var details = await _details.HandleAsync(id, cancellationToken);
+        var details = await _mediator.Send(new GetBrandAdminQuery(id), cancellationToken);
         if (!details.IsSuccess)
         {
             return NotFound();

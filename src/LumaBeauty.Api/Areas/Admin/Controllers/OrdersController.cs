@@ -1,8 +1,12 @@
 using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Areas.Admin.Models.Orders;
-using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Common;
-using LumaBeauty.Application.Orders;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.Dashboard.Queries.GetAdminMetrics;
+using LumaBeauty.Application.UseCases.Orders.Commands.ChangeOrderStatus;
+using LumaBeauty.Application.UseCases.Orders.Commands.CollectPayment;
+using LumaBeauty.Application.UseCases.Orders.Queries.GetAdminOrder;
+using LumaBeauty.Application.UseCases.Orders.Queries.GetAdminOrders;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LumaBeauty.Api.Areas.Admin.Controllers;
@@ -18,42 +22,11 @@ public sealed partial class OrdersController : AdminControllerBase
 {
     private const int PageSize = 20;
 
-    private static readonly string[] Statuses = { "Pending", "Confirmed", "Shipped", "Delivered", "Cancelled" };
+    private static readonly string[] Statuses = { "Pending", "Confirmed", "Shipped", "OutForDelivery", "Delivered", "Cancelled" };
 
-    private readonly GetAdminOrdersQueryHandler _list;
-    private readonly GetAdminMetricsQueryHandler _metrics;
-    private readonly GetAdminOrderQueryHandler _details;
-    private readonly ChangeOrderStatusCommandHandler _changeStatus;
-    private readonly CollectPaymentCommandHandler _collectPayment;
-    private readonly PreviewAdminOrderQueryHandler _preview;
-    private readonly PlaceAdminOrderCommandHandler _place;
-    private readonly SearchOrderEntryVariantsQueryHandler _variants;
-    private readonly ListCustomersQueryHandler _customers;
-    private readonly GetCustomerDetailsQueryHandler _customerDetails;
+    private readonly IMediator _mediator;
 
-    public OrdersController(
-        GetAdminOrdersQueryHandler list,
-        GetAdminMetricsQueryHandler metrics,
-        GetAdminOrderQueryHandler details,
-        ChangeOrderStatusCommandHandler changeStatus,
-        CollectPaymentCommandHandler collectPayment,
-        PreviewAdminOrderQueryHandler preview,
-        PlaceAdminOrderCommandHandler place,
-        SearchOrderEntryVariantsQueryHandler variants,
-        ListCustomersQueryHandler customers,
-        GetCustomerDetailsQueryHandler customerDetails)
-    {
-        _list = list;
-        _metrics = metrics;
-        _details = details;
-        _changeStatus = changeStatus;
-        _collectPayment = collectPayment;
-        _preview = preview;
-        _place = place;
-        _variants = variants;
-        _customers = customers;
-        _customerDetails = customerDetails;
-    }
+    public OrdersController(IMediator mediator) => _mediator = mediator;
 
     [HttpGet]
     public async Task<IActionResult> Index(string? status, string? q, int page = 1, CancellationToken cancellationToken = default)
@@ -61,14 +34,8 @@ public sealed partial class OrdersController : AdminControllerBase
         var filter = Statuses.FirstOrDefault(known => string.Equals(known, status, StringComparison.OrdinalIgnoreCase)) ?? "all";
         var search = string.IsNullOrWhiteSpace(q) ? null : q.Trim();
 
-        var result = await _list.HandleAsync(
-            new AdminOrderSearchRequest
-            {
-                Status = filter,
-                Search = search,
-                Page = Paging.ClampPage(page),
-                PageSize = PageSize
-            },
+        var result = await _mediator.Send(
+            new GetAdminOrdersQuery(filter, search, Paging.ClampPage(page), PageSize),
             cancellationToken);
 
         if (!result.IsSuccess)
@@ -77,7 +44,7 @@ public sealed partial class OrdersController : AdminControllerBase
             return NotFound();
         }
 
-        var metrics = await _metrics.HandleAsync(cancellationToken);
+        var metrics = await _mediator.Send(new GetAdminMetricsQuery(), cancellationToken);
         var counts = Statuses.ToDictionary(known => known, known => metrics.OrdersByStatus.GetValueOrDefault(known));
         counts["all"] = metrics.TotalOrders;
 
@@ -88,7 +55,7 @@ public sealed partial class OrdersController : AdminControllerBase
     [HttpGet]
     public async Task<IActionResult> Details(string id, CancellationToken cancellationToken)
     {
-        var result = await _details.HandleAsync(id, cancellationToken);
+        var result = await _mediator.Send(new GetAdminOrderQuery(id), cancellationToken);
         if (!result.IsSuccess)
         {
             return NotFound();
@@ -101,7 +68,7 @@ public sealed partial class OrdersController : AdminControllerBase
     [HttpGet]
     public async Task<IActionResult> Print(string id, CancellationToken cancellationToken)
     {
-        var result = await _details.HandleAsync(id, cancellationToken);
+        var result = await _mediator.Send(new GetAdminOrderQuery(id), cancellationToken);
         return result.IsSuccess ? View(result.Value!) : NotFound();
     }
 
@@ -115,7 +82,7 @@ public sealed partial class OrdersController : AdminControllerBase
         }
 
         var note = string.IsNullOrWhiteSpace(form.Note) ? null : form.Note.Trim();
-        var result = await _changeStatus.HandleAsync(id, form.Status, note, ActorId, cancellationToken);
+        var result = await _mediator.Send(new ChangeOrderStatusCommand(id, form.Status, note, ActorId), cancellationToken);
 
         if (result.IsSuccess)
         {
@@ -149,7 +116,7 @@ public sealed partial class OrdersController : AdminControllerBase
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        var result = await _collectPayment.HandleAsync(id, form.Amount, null, ActorId, cancellationToken);
+        var result = await _mediator.Send(new CollectPaymentCommand(id, form.Amount, null, ActorId), cancellationToken);
 
         if (result.IsSuccess)
         {

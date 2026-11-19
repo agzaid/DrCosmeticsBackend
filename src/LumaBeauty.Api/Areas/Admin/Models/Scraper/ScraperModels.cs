@@ -2,7 +2,7 @@ using System.Globalization;
 using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Common;
-using Microsoft.AspNetCore.Routing;
+using LumaBeauty.Application.UseCases.Competitors.Queries.GetCompetitorLinks;
 using Microsoft.AspNetCore.WebUtilities;
 
 namespace LumaBeauty.Api.Areas.Admin.Models.Scraper;
@@ -90,7 +90,7 @@ public sealed class ScraperListQuery
         return query;
     }
 
-    public CompetitorListRequest ToRequest(int pageSize) => new(Search, StateOrDefault, SortOrDefault, Page, pageSize);
+    public GetCompetitorLinksQuery ToQuery(int pageSize) => new(Search, StateOrDefault, SortOrDefault, Page, pageSize);
 }
 
 /// <summary>Every row form posts where it came from.</summary>

@@ -1,0 +1,119 @@
+@model FileIndexModel
+@{
+    ViewData["Title"] = "Files";
+    ViewData["Subtitle"] = "Everything that has been uploaded: the pictures the catalogue pages use, and documents, which are only reachable from here.";
+    var files = Model.Files;
+}
+@section Styles {
+    <link rel="stylesheet" href="@Url.AdminAsset("css/pages/files.css")">
+}
+
+<div class="card mb-4" data-file-uploads>
+    <div class="card-header">Upload</div>
+    <div class="card-body row g-4">
+        <div class="col-md-6">
+            <partial name="_Uploader" model="@(new UploaderModel(FileKind.Image, "library-image-upload")
+                                            {
+                                                Label = "Pictures",
+                                                Multiple = true,
+                                                Note = "A picture is public: anybody with its address can load it."
+                                            })" />
+        </div>
+        <div class="col-md-6">
+            <partial name="_Uploader" model="@(new UploaderModel(FileKind.Document, "library-document-upload")
+                                            {
+                                                Label = "Documents",
+                                                Multiple = true,
+                                                Note = "A document is private: only a signed-in administrator can download it."
+                                            })" />
+        </div>
+    </div>
+</div>
+
+<form method="get" asp-action="Index" class="filter-bar">
+    <div>
+        <label for="filter-search" class="form-label small mb-1">Search</label>
+        <input id="filter-search" name="search" value="@Model.Search" class="form-control" placeholder="File name" autocomplete="off">
+    </div>
+    <div>
+        <label for="filter-kind" class="form-label small mb-1">Kind</label>
+        <select id="filter-kind" name="kind" class="form-select" data-auto-submit>
+            <option value="" selected="@(Model.Kind is null)">Everything</option>
+            <option value="image" selected="@(Model.Kind == FileKind.Image)">Pictures</option>
+            <option value="document" selected="@(Model.Kind == FileKind.Document)">Documents</option>
+        </select>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-outline-primary">Search</button>
+        <a asp-action="Index" class="btn btn-link">Clear</a>
+    </div>
+</form>
+
+@if (files.Items.Count == 0)
+{
+    <div class="card">
+        <div class="empty-state" data-empty="files">
+            <i class="bi bi-folder2-open" aria-hidden="true"></i>
+            <strong>Nothing uploaded yet</strong>
+            Upload a picture or a document above, or change the filters.
+        </div>
+    </div>
+}
+else
+{
+    <div class="card table-panel">
+        <div class="table-responsive">
+            <table class="table admin-table align-middle">
+                <thead>
+                <tr>
+                    <th>File</th>
+                    <th>Kind</th>
+                    <th>Size</th>
+                    <th>Uploaded</th>
+                    <th>Address</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var file in files.Items)
+                {
+                    var image = file.Kind == FileKind.Image;
+                    var address = image ? file.PublicUrl! : Url.RouteUrl("DownloadFile", new { id = file.Id })!;
+                    <tr data-file="@file.Id">
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                @if (image)
+                                {
+                                    <img class="thumb" src="@address" alt="" loading="lazy">
+                                }
+                                else
+                                {
+                                    <span class="thumb-placeholder"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span>
+                                }
+                                <span class="cell-wrap fw-semibold">@file.FileName</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge-soft @(image ? "badge-soft-primary" : "badge-soft-secondary")">@(image ? "Picture" : "Document")</span>
+                            <div class="text-muted small mono">@file.ContentType</div>
+                        </td>
+                        <td class="text-nowrap" data-size="@file.SizeBytes">@FileIndexModel.Size(file.SizeBytes)</td>
+                        <td class="text-nowrap">@AdminFormat.Time(file.UploadedAtUtc)</td>
+                        <td><code class="file-address mono" data-file-address>@address</code></td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-copy-address="@address">Copy address</button>
+                            <a href="@address" class="btn btn-sm btn-outline-primary" download="@file.FileName">Download</a>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <partial name="_Pager" model="PagerModel.For(Context.Request, files.Page, files.PageSize, files.Total)" />
+}
+
+@section Scripts {
+    <script src="@Url.AdminAsset("js/pages/files.js")"></script>
+}

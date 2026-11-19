@@ -12,10 +12,14 @@ public sealed record VariantWriteDto(
     int Stock,
     bool IsActive = true);
 
+/// <summary>
+/// A product as an administrator saves it. The brand and the category are named by their keys, never by a name or a
+/// slug: renaming a brand must not move the products that carry it.
+/// </summary>
 public sealed record ProductWriteDto(
     LocalizedDto? Name,
-    string? Brand,
-    string? Category,
+    string? BrandId,
+    string? CategoryId,
     string? SubCategory,
     LocalizedDto? Description,
     LocalizedDto? Ingredients,
@@ -52,5 +56,3 @@ public sealed record DiscountWriteDto(
     DateTime ExpiryDate,
     int UsageLimit,
     bool Active = true);
-
-public sealed record ImageUploadResult(string Url);

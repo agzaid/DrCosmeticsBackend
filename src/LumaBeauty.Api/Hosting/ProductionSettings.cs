@@ -31,8 +31,9 @@ public static class ProductionSettings
 
         RequireDurableFolder(configuration, environment, "DataProtection:KeysPath", problems,
             "it holds the key ring that signs sign-in cookies; losing it signs every user out");
-        RequireDurableFolder(configuration, environment, "Uploads:RootPath", problems,
-            "uploaded product and banner images must survive a redeploy");
+        RequireDurableFolder(configuration, environment, "FileStorage:RootPath", problems,
+            "uploaded images and documents must survive a redeploy; this replaces Uploads:RootPath, "
+            + "and the files that were in it belong in the 'images' folder under the new path");
 
         var allowedHosts = configuration["AllowedHosts"];
         if (string.IsNullOrWhiteSpace(allowedHosts) || allowedHosts.Split(';').Any(host => host.Trim() == "*"))

@@ -106,11 +106,15 @@ public sealed class ProductForm : IValidatableObject
 {
     public LocalizedForm? Name { get; set; } = new();
 
+    /// <summary>The brand's key, not its name: that is what a product is saved against.</summary>
+    [Display(Name = "Brand")]
     [Required(ErrorMessage = "Choose a brand.")]
-    public string? Brand { get; set; }
+    public string? BrandId { get; set; }
 
+    /// <summary>The category's key, not its slug.</summary>
+    [Display(Name = "Category")]
     [Required(ErrorMessage = "Choose a category.")]
-    public string? Category { get; set; }
+    public string? CategoryId { get; set; }
 
     [StringLength(120, ErrorMessage = "A sub-category is at most 120 characters.")]
     public string? SubCategory { get; set; }
@@ -224,8 +228,8 @@ public sealed class ProductForm : IValidatableObject
     public static ProductForm From(ProductDto product) => new()
     {
         Name = LocalizedForm.From(product.Name),
-        Brand = product.Brand,
-        Category = product.Category,
+        BrandId = product.BrandId,
+        CategoryId = product.CategoryId,
         SubCategory = product.SubCategory,
         Description = LocalizedForm.From(product.Description),
         Ingredients = LocalizedForm.From(product.Ingredients),
@@ -246,6 +250,7 @@ public sealed class ProductForm : IValidatableObject
 }
 
 /// <summary>A list row.</summary>
+/// <param name="CategoryName">The category's English name, looked up by the product's category key.</param>
 public sealed record ProductRow(ProductDto Product, string CategoryName)
 {
     public const int LowStock = 5;
@@ -263,6 +268,7 @@ public sealed record ProductRow(ProductDto Product, string CategoryName)
     public bool HasLowStock => Product.Variants.Any(variant => variant.Stock <= LowStock);
 }
 
+/// <summary>The list's filters. <paramref name="Category"/> and <paramref name="Brand"/> are slugs: they travel in the query string.</summary>
 public sealed record ProductFilter(string? Search, string Status, string? Category, string? Brand, string Sort);
 
 public sealed record ProductIndexModel(

@@ -1,10 +1,12 @@
 using System.Security.Cryptography;
+using FluentValidation;
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Auth;
-using LumaBeauty.Application.Catalog;
 using LumaBeauty.Application.Checkout;
 using LumaBeauty.Application.Common;
-using LumaBeauty.Application.Customers;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.Common.Validation;
+using LumaBeauty.Application.Files;
 using LumaBeauty.Application.Orders;
 using LumaBeauty.Infrastructure.Checkout;
 using LumaBeauty.Infrastructure.Email;
@@ -14,6 +16,7 @@ using LumaBeauty.Infrastructure.PriceScraping;
 using LumaBeauty.Infrastructure.ReadQueries;
 using LumaBeauty.Infrastructure.Repositories;
 using LumaBeauty.Infrastructure.Maintenance;
+using LumaBeauty.Infrastructure.Mediation;
 using LumaBeauty.Infrastructure.Seed;
 using LumaBeauty.Infrastructure.Storage;
 using Microsoft.AspNetCore.Identity;
@@ -80,12 +83,10 @@ public static class DependencyInjection
         services.AddScoped<IOrderNumberGenerator, OrderNumberGenerator>();
         services.AddScoped<IQuoteTokenService, QuoteTokenService>();
         services.AddScoped<IAccountService, AccountService>();
-        services.AddScoped<IImageStorage, LocalImageStorage>();
+        services.AddScoped<IFileStorage, LocalFileStorage>();
         services.AddScoped<DevDataSeeder>();
 
-        services.AddSingleton(new PricingSettings(
-            configuration.GetValue("Pricing:FreeShippingThreshold", 600m),
-            configuration.GetValue("Pricing:StandardShippingFee", 50m),
+        services.AddSingleton(new QuoteSettings(
             configuration.GetValue("Pricing:QuoteLifetimeMinutes", 15)));
 
         services.AddSingleton(new IdempotencyOptions(
@@ -105,12 +106,7 @@ public static class DependencyInjection
         services.AddSingleton(new GuestSessionOptions(
             TimeSpan.FromDays(configuration.GetValue("Guest:SessionDays", 30))));
 
-        var uploadRoot = configuration["Uploads:RootPath"];
-        services.AddSingleton(new ImageStorageOptions(
-            string.IsNullOrWhiteSpace(uploadRoot)
-                ? Path.Combine(contentRoot, "App_Data", "uploads")
-                : Path.GetFullPath(uploadRoot, contentRoot),
-            configuration["Uploads:PublicBasePath"] ?? "/media"));
+        services.AddSingleton(FileStorageOptions.FromConfiguration(configuration, contentRoot));
 
         var signingKey = configuration["Quotes:SigningKey"];
         if (string.IsNullOrWhiteSpace(signingKey))
@@ -126,6 +122,8 @@ public static class DependencyInjection
         services.AddSingleton(new QuoteSigningKey(signingKey));
 
         RegisterHandlers(services);
+        services.AddLocalization();
+        services.AddValidatorsFromAssembly(typeof(IUnitOfWork).Assembly, includeInternalTypes: false);
         return services;
     }
 
@@ -158,17 +156,32 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Every public class in the Application layer whose name ends in "Handler" is one use case, registered (scoped)
-    /// as itself. A new use case needs no registration line.
+    /// Every public Application class that implements <see cref="IRequestHandler{TRequest,TResponse}"/> is one use
+    /// case, registered (scoped) against that closed interface. A new use case needs no registration line: the
+    /// mediator finds it by its request type.
     /// </summary>
     private static void RegisterHandlers(IServiceCollection services)
     {
+        services.AddScoped<IMediator, Mediator>();
+
         foreach (var type in typeof(IUnitOfWork).Assembly.GetExportedTypes())
         {
-            if (type is { IsClass: true, IsAbstract: false } && type.Name.EndsWith("Handler", StringComparison.Ordinal))
+            if (type is not { IsClass: true, IsAbstract: false })
             {
-                services.AddScoped(type);
+                continue;
+            }
+
+            foreach (var contract in type.GetInterfaces())
+            {
+                if (contract.IsGenericType
+                    && contract.GetGenericTypeDefinition() == typeof(IRequestHandler<,>))
+                {
+                    services.AddScoped(contract, type);
+                }
             }
         }
+
+        // Registration order is pipeline order: the first behaviour registered runs outermost.
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
     }
 }

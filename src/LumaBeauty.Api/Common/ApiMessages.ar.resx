@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="NotAuthenticated" xml:space="preserve">
+    <value>يرجى تسجيل الدخول للمتابعة.</value>
+  </data>
+  <data name="SignInToCancel" xml:space="preserve">
+    <value>يرجى تسجيل الدخول لإلغاء الطلب.</value>
+  </data>
+  <data name="Forbidden" xml:space="preserve">
+    <value>ليست لديك صلاحية للوصول إلى هذا المورد.</value>
+  </data>
+  <data name="ResourceNotFound" xml:space="preserve">
+    <value>لم يتم العثور على المورد المطلوب.</value>
+  </data>
+  <data name="RateLimited" xml:space="preserve">
+    <value>عدد الطلبات كبير جداً. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.</value>
+  </data>
+  <data name="CsrfVerificationFailed" xml:space="preserve">
+    <value>يرجى تحديث الصفحة ثم المحاولة مرة أخرى.</value>
+  </data>
+  <data name="ConcurrencyConflict" xml:space="preserve">
+    <value>تم تعديل هذا السجل بواسطة شخص آخر. يرجى إعادة تحميله ثم تطبيق التغيير مرة أخرى.</value>
+  </data>
+  <data name="OutcomeUnknown" xml:space="preserve">
+    <value>تعذّر التأكد من حفظ هذا التغيير. يرجى إعادة التحميل لمعرفة حالته الحالية قبل المحاولة مرة أخرى.</value>
+  </data>
+  <data name="RequestTooLarge" xml:space="preserve">
+    <value>حجم الطلب كبير جداً.</value>
+  </data>
+  <data name="RequestUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة الطلب. يرجى مراجعة القيم والمحاولة مرة أخرى.</value>
+  </data>
+  <data name="InternalError" xml:space="preserve">
+    <value>تعذّر إكمال الطلب. يرجى ذكر معرّف التتبع عند التواصل مع الدعم.</value>
+  </data>
+  <data name="IdempotencyKeyRequired" xml:space="preserve">
+    <value>الترويسة X-Idempotency-Key مطلوبة.</value>
+  </data>
+  <data name="InvalidValue" xml:space="preserve">
+    <value>القيمة غير صالحة.</value>
+  </data>
+  <data name="CorrectTheFields" xml:space="preserve">
+    <value>يرجى تصحيح الحقول المحددة</value>
+  </data>
+  <data name="Title.Default" xml:space="preserve">
+    <value>فشل الطلب</value>
+  </data>
+  <data name="Title.ValidationFailed" xml:space="preserve">
+    <value>حقل واحد أو أكثر غير صالح</value>
+  </data>
+  <data name="Title.InvalidQuantity" xml:space="preserve">
+    <value>كمية غير صالحة</value>
+  </data>
+  <data name="Title.InvalidPaging" xml:space="preserve">
+    <value>ترقيم الصفحات غير صالح</value>
+  </data>
+  <data name="Title.InvalidSort" xml:space="preserve">
+    <value>ترتيب الفرز غير صالح</value>
+  </data>
+  <data name="Title.EmptyCart" xml:space="preserve">
+    <value>حقيبة التسوق فارغة</value>
+  </data>
+  <data name="Title.NotAuthenticated" xml:space="preserve">
+    <value>غير مسجّل الدخول</value>
+  </data>
+  <data name="Title.Forbidden" xml:space="preserve">
+    <value>غير مسموح</value>
+  </data>
+  <data name="Title.NotFound" xml:space="preserve">
+    <value>غير موجود</value>
+  </data>
+  <data name="Title.EmailAlreadyRegistered" xml:space="preserve">
+    <value>البريد الإلكتروني مسجّل مسبقاً</value>
+  </data>
+  <data name="Title.InsufficientStock" xml:space="preserve">
+    <value>المخزون غير كافٍ</value>
+  </data>
+  <data name="Title.InvalidOrderTransition" xml:space="preserve">
+    <value>انتقال غير صالح لحالة الطلب</value>
+  </data>
+  <data name="Title.IdempotencyKeyReuse" xml:space="preserve">
+    <value>أُعيد استخدام مفتاح منع التكرار مع بيانات مختلفة</value>
+  </data>
+  <data name="Title.CheckoutInProgress" xml:space="preserve">
+    <value>إتمام الطلب قيد التنفيذ بالفعل</value>
+  </data>
+  <data name="Title.QuoteChanged" xml:space="preserve">
+    <value>تغيّرت الأسعار منذ عرض السعر</value>
+  </data>
+  <data name="Title.QuoteExpired" xml:space="preserve">
+    <value>انتهت صلاحية عرض السعر</value>
+  </data>
+  <data name="Title.CouponNotApplicable" xml:space="preserve">
+    <value>لا يمكن تطبيق كود الخصم</value>
+  </data>
+  <data name="Title.InventoryConflict" xml:space="preserve">
+    <value>تغيّر المخزون منذ تحميله</value>
+  </data>
+  <data name="Title.ConcurrencyConflict" xml:space="preserve">
+    <value>تم التعديل بواسطة شخص آخر</value>
+  </data>
+  <data name="Title.InvalidResetToken" xml:space="preserve">
+    <value>رابط إعادة التعيين غير صالح أو منتهي الصلاحية</value>
+  </data>
+  <data name="Title.EmailUnavailable" xml:space="preserve">
+    <value>البريد الإلكتروني غير متاح</value>
+  </data>
+  <data name="Title.CsrfVerificationFailed" xml:space="preserve">
+    <value>تعذّر التحقق من الطلب</value>
+  </data>
+  <data name="Title.InternalError" xml:space="preserve">
+    <value>حدث خطأ غير متوقع</value>
+  </data>
+  <data name="Title.OutcomeUnknown" xml:space="preserve">
+    <value>تعذّر تأكيد النتيجة</value>
+  </data>
+  <data name="Title.RateLimited" xml:space="preserve">
+    <value>طلبات كثيرة جداً</value>
+  </data>
+  <data name="Title.LockedOut" xml:space="preserve">
+    <value>الحساب مقفل</value>
+  </data>
+</root>

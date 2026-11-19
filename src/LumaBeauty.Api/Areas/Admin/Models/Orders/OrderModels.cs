@@ -4,7 +4,7 @@ using LumaBeauty.Application.Orders;
 
 namespace LumaBeauty.Api.Areas.Admin.Models.Orders;
 
-/// <param name="Status">One of <c>all</c>, <c>Pending</c>, <c>Confirmed</c>, <c>Shipped</c>, <c>Delivered</c>, <c>Cancelled</c>.</param>
+/// <param name="Status">One of <c>all</c>, <c>Pending</c>, <c>Confirmed</c>, <c>Shipped</c>, <c>OutForDelivery</c>, <c>Delivered</c>, <c>Cancelled</c>.</param>
 /// <param name="Counts">Orders per status plus <c>all</c>; the whole store, not narrowed by the search.</param>
 public sealed record OrderIndexModel(
     IReadOnlyList<OrderDto> Rows,
@@ -42,6 +42,7 @@ public static class OrderPills
         "Pending" => "badge-soft-warning",
         "Confirmed" => "badge-soft-info",
         "Shipped" => "badge-soft-primary",
+        "OutForDelivery" => "badge-soft-primary",
         "Delivered" => "badge-soft-success",
         "Cancelled" => "badge-soft-danger",
         _ => "badge-soft-secondary"
@@ -57,6 +58,7 @@ public static class OrderPills
     {
         "Confirmed" => "Confirm order",
         "Shipped" => "Mark as shipped",
+        "OutForDelivery" => "Mark as out for delivery",
         "Delivered" => "Mark as delivered",
         "Cancelled" => "Cancel order",
         _ => status

@@ -1,7 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Application.Administration;
-using Microsoft.AspNetCore.Routing;
+using LumaBeauty.Application.UseCases.Stock.Queries.GetStockLedger;
+using LumaBeauty.Application.UseCases.Stock.Queries.GetStockList;
 
 namespace LumaBeauty.Api.Areas.Admin.Models.Stock;
 
@@ -65,7 +66,7 @@ public sealed class StockListQuery
         return values;
     }
 
-    public StockListRequest ToRequest(int pageSize) =>
+    public GetStockListQuery ToQuery(int pageSize) =>
         new(Search, StateOrDefault, ActiveOnly, SortOrDefault, Page, pageSize);
 }
 
@@ -173,7 +174,7 @@ public sealed class StockLedgerQuery
     public bool IsFiltered =>
         !string.IsNullOrWhiteSpace(Search) || From is not null || To is not null || !string.IsNullOrWhiteSpace(Reason);
 
-    public StockLedgerRequest ToRequest(string? variantId, int pageSize) => new(
+    public GetStockLedgerQuery ToQuery(string? variantId, int pageSize) => new(
         variantId,
         Search,
         From is { } from ? AdminFormat.StartOfStoreDayUtc(from) : null,

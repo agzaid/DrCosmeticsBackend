@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -283,6 +284,33 @@ public abstract class ApiTestBase : IClassFixture<LumaBeautyApiFixture>
 
     protected Task<string> ProductIdOfAsync(string variantId) =>
         ScalarAsync<string>("SELECT ProductId FROM ProductVariants WHERE Id = @id", ("@id", variantId));
+
+    /// <summary>
+    /// The seeded brand's key, found by the name a person reads. A brand's and a category's key are minted when the
+    /// fixture's database is seeded, so no test can spell one out; one lookup per database is enough, because nothing
+    /// renames a seeded row underneath a test.
+    /// </summary>
+    protected Task<string> BrandKeyAsync(string name) =>
+        ReferenceKeyAsync($"brand:{name}", "SELECT Id FROM Brands WHERE Name = @value", name);
+
+    /// <summary>The category's key, found by the slug the storefront links to.</summary>
+    protected Task<string> CategoryKeyAsync(string slug) =>
+        ReferenceKeyAsync($"category:{slug}", "SELECT Id FROM Categories WHERE Slug = @value", slug);
+
+    private static readonly ConcurrentDictionary<string, string> ReferenceKeys = new(StringComparer.Ordinal);
+
+    private async Task<string> ReferenceKeyAsync(string what, string sql, string value)
+    {
+        var cacheKey = $"{Fixture.DatabaseName}/{what}";
+        if (ReferenceKeys.TryGetValue(cacheKey, out var known))
+        {
+            return known;
+        }
+
+        var key = await ScalarAsync<string>(sql, ("@value", value));
+        Assert.False(string.IsNullOrEmpty(key), $"the seeded catalog has no {what}");
+        return ReferenceKeys.GetOrAdd(cacheKey, key);
+    }
 
     protected async Task<long> LedgerHighWaterAsync(string variantId) =>
         await ScalarAsync<long?>(

@@ -286,7 +286,7 @@ public sealed class AdminOrderEntryPageTests : AdminAreaTestBase
         var archived = await apiAdmin.SendAsync(
             HttpMethod.Post,
             "/api/v1/admin/products",
-            ProductPayload($"Findable {token} Archived", "x", 50m, new[] { VariantPayload(null, UniqueSku(), 50m, 9) }, status: "archived"));
+            await ProductPayloadAsync($"Findable {token} Archived", "x", 50m, new[] { VariantPayload(null, UniqueSku(), 50m, 9) }, status: "archived"));
         Assert.Equal(HttpStatusCode.Created, archived.StatusCode);
 
         var byName = await FindAsync(admin, "findvariants", token);

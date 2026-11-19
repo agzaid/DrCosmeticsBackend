@@ -1,8 +1,16 @@
 using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Areas.Admin.Models.Products;
 using LumaBeauty.Application.Administration;
-using LumaBeauty.Application.Catalog;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.Brands.Queries.GetBrands;
+using LumaBeauty.Application.UseCases.Categories.Queries.GetCategories;
+using LumaBeauty.Application.UseCases.Products.Commands.ArchiveProduct;
+using LumaBeauty.Application.UseCases.Products.Commands.CreateProduct;
+using LumaBeauty.Application.UseCases.Products.Commands.RestoreProduct;
+using LumaBeauty.Application.UseCases.Products.Commands.UpdateProduct;
+using LumaBeauty.Application.UseCases.Products.Queries.GetAdminProducts;
+using LumaBeauty.Application.UseCases.Products.Queries.GetProductDetails;
 using LumaBeauty.Domain.Catalog;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,34 +28,9 @@ public sealed class ProductsController : AdminControllerBase
 
     private static readonly string[] Sorts = { "newest", "featured", "priceAsc", "priceDesc", "bestSellers" };
 
-    private readonly GetAdminProductsQueryHandler _list;
-    private readonly GetProductDetailsQueryHandler _details;
-    private readonly CreateProductCommandHandler _create;
-    private readonly UpdateProductCommandHandler _update;
-    private readonly ArchiveProductCommandHandler _archive;
-    private readonly RestoreProductCommandHandler _restore;
-    private readonly UploadImageCommandHandler _upload;
-    private readonly GetReferenceDataQueryHandler _reference;
+    private readonly IMediator _mediator;
 
-    public ProductsController(
-        GetAdminProductsQueryHandler list,
-        GetProductDetailsQueryHandler details,
-        CreateProductCommandHandler create,
-        UpdateProductCommandHandler update,
-        ArchiveProductCommandHandler archive,
-        RestoreProductCommandHandler restore,
-        UploadImageCommandHandler upload,
-        GetReferenceDataQueryHandler reference)
-    {
-        _list = list;
-        _details = details;
-        _create = create;
-        _update = update;
-        _archive = archive;
-        _restore = restore;
-        _upload = upload;
-        _reference = reference;
-    }
+    public ProductsController(IMediator mediator) => _mediator = mediator;
 
     [HttpGet]
     public async Task<IActionResult> Index(
@@ -62,26 +45,18 @@ public sealed class ProductsController : AdminControllerBase
             sort is not null && Sorts.Contains(sort) ? sort : "newest");
         page = Paging.ClampPage(page);
 
-        var result = await _list.HandleAsync(
-            new ProductSearchRequest
-            {
-                Search = filter.Search,
-                Status = filter.Status,
-                Category = filter.Category,
-                Brand = filter.Brand,
-                Sort = filter.Sort,
-                Page = page,
-                PageSize = PageSize
-            },
+        var result = await _mediator.Send(
+            new GetAdminProductsQuery(filter.Status, filter.Search, filter.Category, filter.Brand, filter.Sort, page, PageSize),
             cancellationToken);
 
-        var categories = await _reference.GetCategoriesAsync(cancellationToken);
-        var brands = await _reference.GetBrandsAsync(cancellationToken);
+        var categories = await _mediator.Send(new GetCategoriesQuery(), cancellationToken);
+        var brands = await _mediator.Send(new GetBrandsQuery(), cancellationToken);
         var categoryNames = categories.ToDictionary(item => item.Id, item => item.Name.En);
 
         var found = result.Value!;
         var rows = found.Products
-            .Select(product => new ProductRow(product, categoryNames.GetValueOrDefault(product.Category, product.Category)))
+            .Select(product => new ProductRow(
+                product, categoryNames.GetValueOrDefault(product.CategoryId, product.Category)))
             .ToList();
 
         return View(new ProductIndexModel(rows, filter, page, PageSize, found.Total, brands, categories));
@@ -96,8 +71,7 @@ public sealed class ProductsController : AdminControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create(
-        ProductForm form, List<IFormFile>? uploads, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create(ProductForm form, CancellationToken cancellationToken)
     {
         // A page cannot name an identity for a variant that does not exist yet.
         foreach (var variant in form.Variants)
@@ -105,10 +79,10 @@ public sealed class ProductsController : AdminControllerBase
             variant.Id = null;
         }
 
-        if (ModelState.IsValid && await StoreUploadsAsync(form, uploads, cancellationToken))
+        if (ModelState.IsValid)
         {
             var write = ToWriteDto(form, rating: 0m, reviewsCount: 0, existing: null);
-            var result = await _create.HandleAsync(write, cancellationToken);
+            var result = await _mediator.Send(new CreateProductCommand(write), cancellationToken);
             if (result.IsSuccess)
             {
                 Flash(FlashLevel.Success, $"Product \"{result.Value!.Name.En}\" created.");
@@ -124,17 +98,16 @@ public sealed class ProductsController : AdminControllerBase
     [HttpGet]
     public async Task<IActionResult> Edit(string id, CancellationToken cancellationToken)
     {
-        var details = await _details.HandleAsync(id, includeArchived: true, cancellationToken);
+        var details = await _mediator.Send(new GetProductDetailsQuery(id, IncludeArchived: true), cancellationToken);
         return details.IsSuccess
             ? await EditPageAsync(details.Value!, ProductForm.From(details.Value!), cancellationToken)
             : NotFound();
     }
 
     [HttpPost]
-    public async Task<IActionResult> Edit(
-        string id, ProductForm form, List<IFormFile>? uploads, CancellationToken cancellationToken)
+    public async Task<IActionResult> Edit(string id, ProductForm form, CancellationToken cancellationToken)
     {
-        var details = await _details.HandleAsync(id, includeArchived: true, cancellationToken);
+        var details = await _mediator.Send(new GetProductDetailsQuery(id, IncludeArchived: true), cancellationToken);
         if (!details.IsSuccess)
         {
             return NotFound();
@@ -142,10 +115,10 @@ public sealed class ProductsController : AdminControllerBase
 
         var stored = details.Value!;
 
-        if (ModelState.IsValid && await StoreUploadsAsync(form, uploads, cancellationToken))
+        if (ModelState.IsValid)
         {
             var write = ToWriteDto(form, stored.Rating, stored.ReviewsCount, stored);
-            var result = await _update.HandleAsync(id, write, cancellationToken);
+            var result = await _mediator.Send(new UpdateProductCommand(id, write), cancellationToken);
             if (result.IsSuccess)
             {
                 Flash(FlashLevel.Success, $"Product \"{result.Value!.Name.En}\" saved.");
@@ -166,14 +139,14 @@ public sealed class ProductsController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> Archive(string id, CancellationToken cancellationToken)
     {
-        var result = await _archive.HandleAsync(id, cancellationToken);
+        var result = await _mediator.Send(new ArchiveProductCommand(id), cancellationToken);
         return AfterStatusChange(result, "archived", "It no longer appears in the store.");
     }
 
     [HttpPost]
     public async Task<IActionResult> Restore(string id, CancellationToken cancellationToken)
     {
-        var result = await _restore.HandleAsync(id, cancellationToken);
+        var result = await _mediator.Send(new RestoreProductCommand(id), cancellationToken);
         return AfterStatusChange(result, "restored", "It appears in the store again.");
     }
 
@@ -196,32 +169,6 @@ public sealed class ProductsController : AdminControllerBase
     }
 
     /// <summary>
-    /// Saves the chosen files through the upload handler and appends their addresses to the image list. They are kept on
-    /// the form even when the product itself is then refused, so nothing has to be uploaded twice.
-    /// </summary>
-    private async Task<bool> StoreUploadsAsync(
-        ProductForm form, List<IFormFile>? uploads, CancellationToken cancellationToken)
-    {
-        var ok = true;
-        foreach (var file in uploads?.Where(file => file.Length > 0) ?? Enumerable.Empty<IFormFile>())
-        {
-            await using var stream = file.OpenReadStream();
-            var stored = await _upload.HandleAsync(stream, file.ContentType, cancellationToken);
-            if (stored.IsSuccess)
-            {
-                form.Images.Add(stored.Value!.Url);
-            }
-            else
-            {
-                ok = false;
-                ModelState.AddModelError("Uploads", $"{Path.GetFileName(file.FileName)}: {stored.Error!.Message}");
-            }
-        }
-
-        return ok;
-    }
-
-    /// <summary>
     /// Builds what the handlers take. Stock, rating and review count are the server's: an existing variant keeps the stock
     /// on the shelf right now, whatever the page posted, and the product keeps its stored rating.
     /// </summary>
@@ -239,8 +186,8 @@ public sealed class ProductsController : AdminControllerBase
 
         return new ProductWriteDto(
             form.Name?.ToDto(),
-            form.Brand,
-            form.Category,
+            form.BrandId,
+            form.CategoryId,
             form.SubCategory,
             form.Description?.ToDto(),
             form.Ingredients?.ToDto(),
@@ -308,7 +255,7 @@ public sealed class ProductsController : AdminControllerBase
         ProductForm form, ProductDto? existing, CancellationToken cancellationToken) =>
         new(
             form,
-            await _reference.GetBrandsAsync(cancellationToken),
-            await _reference.GetCategoriesAsync(cancellationToken),
+            await _mediator.Send(new GetBrandsQuery(), cancellationToken),
+            await _mediator.Send(new GetCategoriesQuery(), cancellationToken),
             existing);
 }

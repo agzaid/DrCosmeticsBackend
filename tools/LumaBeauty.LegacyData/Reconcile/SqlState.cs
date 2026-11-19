@@ -5,7 +5,9 @@ namespace LumaBeauty.LegacyData.Reconcile;
 
 /// <summary>
 /// What SQL Server actually holds, read with plain SQL through <see cref="SqlConnection"/>: no EF, no DbContext,
-/// no mapping shared with the importer. Column names are the physical column names.
+/// no mapping shared with the importer. Column names are the physical column names, except that brands and
+/// categories are read by <c>Slug</c> and a product's brand and category are joined out to the brand's name
+/// and the category's slug: the stored ids are minted keys the source document never sees.
 /// </summary>
 internal sealed class SqlState
 {
@@ -30,11 +32,11 @@ internal sealed class SqlState
         return new SqlState
         {
             Categories = await QueryAsync(connection, "categories",
-                "SELECT Id, NameEn, NameAr, DescriptionEn, DescriptionAr, IconName, ImageUrl, SortOrder FROM Categories ORDER BY Id",
-                row => Text(row, "Id"), cancellationToken),
+                "SELECT Slug, NameEn, NameAr, DescriptionEn, DescriptionAr, IconName, ImageUrl, SortOrder FROM Categories ORDER BY Slug",
+                row => Text(row, "Slug"), cancellationToken),
             Brands = await QueryAsync(connection, "brands",
-                "SELECT Id, Name, Origin, LogoUrl FROM Brands ORDER BY Id",
-                row => Text(row, "Id"), cancellationToken),
+                "SELECT Slug, Name, Origin, LogoUrl FROM Brands ORDER BY Slug",
+                row => Text(row, "Slug"), cancellationToken),
             Banners = await QueryAsync(connection, "banners",
                 """
                 SELECT Id, TitleEn, TitleAr, SubtitleEn, SubtitleAr, BadgeEn, BadgeAr, CtaTextEn, CtaTextAr,
@@ -51,10 +53,12 @@ internal sealed class SqlState
             Products = await QueryAsync(connection, "products",
                 """
                 SELECT p.Id, p.NameEn, p.NameAr, p.DescriptionEn, p.DescriptionAr, p.IngredientsEn, p.IngredientsAr,
-                       p.HowToUseEn, p.HowToUseAr, b.Name AS BrandName, p.CategoryId, p.SubCategory, p.Price,
+                       p.HowToUseEn, p.HowToUseAr, b.Name AS BrandName, c.Slug AS CategorySlug, p.SubCategory, p.Price,
                        p.OriginalPrice, p.Rating, p.ReviewsCount, p.Finish, p.Coverage, p.ShadeFamily, p.IsFeatured,
                        p.IsNewArrival, p.IsBestSeller, p.Status, p.CreatedAtUtc
-                FROM Products p LEFT JOIN Brands b ON b.Id = p.BrandId
+                FROM Products p
+                    LEFT JOIN Brands b ON b.Id = p.BrandId
+                    LEFT JOIN Categories c ON c.Id = p.CategoryId
                 ORDER BY p.Id
                 """,
                 row => Text(row, "Id"), cancellationToken),

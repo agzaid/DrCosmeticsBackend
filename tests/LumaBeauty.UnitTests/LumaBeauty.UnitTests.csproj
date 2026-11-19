@@ -13,6 +13,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\LumaBeauty.Api\LumaBeauty.Api.csproj" />
     <ProjectReference Include="..\..\src\LumaBeauty.Application\LumaBeauty.Application.csproj" />
     <ProjectReference Include="..\..\src\LumaBeauty.Domain\LumaBeauty.Domain.csproj" />
     <ProjectReference Include="..\..\src\LumaBeauty.Infrastructure\LumaBeauty.Infrastructure.csproj" />

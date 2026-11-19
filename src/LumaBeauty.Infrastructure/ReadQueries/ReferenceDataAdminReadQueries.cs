@@ -31,6 +31,7 @@ public sealed class BrandAdminReadQueries : IBrandAdminReadQueries
         brands.Select(brand => new BrandRow
         {
             Id = brand.Id,
+            Slug = brand.Slug,
             Name = brand.Name,
             Origin = brand.Origin,
             LogoUrl = brand.LogoUrl,
@@ -38,11 +39,12 @@ public sealed class BrandAdminReadQueries : IBrandAdminReadQueries
         });
 
     private static BrandAdminDto ToDto(BrandRow row) =>
-        new(row.Id, row.Name, row.Origin, row.LogoUrl, row.ProductCount);
+        new(row.Id, row.Slug, row.Name, row.Origin, row.LogoUrl, row.ProductCount);
 
     private sealed class BrandRow
     {
         public string Id { get; set; } = string.Empty;
+        public string Slug { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string Origin { get; set; } = string.Empty;
         public string? LogoUrl { get; set; }
@@ -61,7 +63,7 @@ public sealed class CategoryAdminReadQueries : ICategoryAdminReadQueries
         var rows = await Rows(_db.Categories.AsNoTracking()).ToListAsync(cancellationToken);
         return rows
             .OrderBy(row => row.SortOrder)
-            .ThenBy(row => row.Id, StringComparer.Ordinal)
+            .ThenBy(row => row.Slug, StringComparer.Ordinal)
             .Select(ToDto)
             .ToList();
     }
@@ -77,6 +79,7 @@ public sealed class CategoryAdminReadQueries : ICategoryAdminReadQueries
         categories.Select(category => new CategoryRow
         {
             Id = category.Id,
+            Slug = category.Slug,
             NameEn = category.Name.En,
             NameAr = category.Name.Ar,
             DescriptionEn = category.Description.En,
@@ -89,6 +92,7 @@ public sealed class CategoryAdminReadQueries : ICategoryAdminReadQueries
 
     private static CategoryAdminDto ToDto(CategoryRow row) => new(
         row.Id,
+        row.Slug,
         new LocalizedDto(row.NameEn, row.NameAr),
         new LocalizedDto(row.DescriptionEn, row.DescriptionAr),
         row.IconName,
@@ -98,6 +102,7 @@ public sealed class CategoryAdminReadQueries : ICategoryAdminReadQueries
     private sealed class CategoryRow
     {
         public string Id { get; set; } = string.Empty;
+        public string Slug { get; set; } = string.Empty;
         public string NameEn { get; set; } = string.Empty;
         public string NameAr { get; set; } = string.Empty;
         public string DescriptionEn { get; set; } = string.Empty;

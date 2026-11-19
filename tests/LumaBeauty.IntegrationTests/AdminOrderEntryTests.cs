@@ -1,6 +1,9 @@
 using System.Net;
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.OrderEntry.Commands.PlaceAdminOrder;
+using LumaBeauty.Application.UseCases.OrderEntry.Queries.PreviewAdminOrder;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LumaBeauty.IntegrationTests;
@@ -25,8 +28,10 @@ public sealed class AdminOrderEntryTests : AdminTestBase
     {
         adminId ??= (await CreateUserAsync($"entry-admin-{Guid.NewGuid():N}@example.com", admin: true)).UserId;
         using var scope = Fixture.Services.CreateScope();
-        var handler = scope.ServiceProvider.GetRequiredService<PlaceAdminOrderCommandHandler>();
-        return (await handler.HandleAsync(entry, adminId, submissionId ?? NewSubmissionId()), adminId);
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        return (await mediator.Send(
+            new PlaceAdminOrderCommand(entry, adminId, submissionId ?? NewSubmissionId()),
+            CancellationToken.None), adminId);
     }
 
     private static AdminOrderEntry Entry(
@@ -85,9 +90,13 @@ public sealed class AdminOrderEntryTests : AdminTestBase
         var variant = await NewVariantAsync(price: 100m, stock: 5);
 
         using var scope = Fixture.Services.CreateScope();
-        var preview = scope.ServiceProvider.GetRequiredService<PreviewAdminOrderQueryHandler>();
-        var charged = await preview.HandleAsync(new[] { new AdminOrderEntryLine(variant, 2) }, null, waiveDeliveryFee: false);
-        var waived = await preview.HandleAsync(new[] { new AdminOrderEntryLine(variant, 2) }, null, waiveDeliveryFee: true);
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var charged = await mediator.Send(
+            new PreviewAdminOrderQuery([new AdminOrderEntryLine(variant, 2)], null, WaiveDeliveryFee: false),
+            CancellationToken.None);
+        var waived = await mediator.Send(
+            new PreviewAdminOrderQuery([new AdminOrderEntryLine(variant, 2)], null, WaiveDeliveryFee: true),
+            CancellationToken.None);
         Assert.Equal(250m, charged.Value!.Total);
         Assert.Equal(200m, waived.Value!.Total);
         Assert.Equal(0m, waived.Value.DeliveryFee);

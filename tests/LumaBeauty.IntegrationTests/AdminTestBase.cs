@@ -45,18 +45,23 @@ public abstract class AdminTestBase : ApiTestBase
             isActive
         };
 
+    /// <summary>
+    /// A create/update payload. A product is saved against the brand's and the category's keys, so that is what the
+    /// payload carries; the unresolved spellings (a brand's name, a category's slug) belong to
+    /// <see cref="ProductPayloadAsync"/>, and passing one here is exactly how a test proves they are refused.
+    /// </summary>
     protected static object ProductPayload(
         string nameEn,
         string nameAr,
         decimal price,
         object[] variants,
-        string brand = "Luma Signature",
-        string category = "makeup",
+        string brandId,
+        string categoryId,
         string status = "published") => new
         {
             name = new { en = nameEn, ar = nameAr },
-            brand,
-            category,
+            brandId,
+            categoryId,
             subCategory = "Test",
             description = new { en = "Description EN", ar = "وصف المنتج" },
             ingredients = new { en = "Ingredients EN", ar = "المكونات" },
@@ -77,6 +82,20 @@ public abstract class AdminTestBase : ApiTestBase
             variants
         };
 
+    /// <summary>The same payload named the way a person thinks of the catalogue: a brand's display name and a
+    /// category's slug, resolved here to the keys the API saves against.</summary>
+    protected async Task<object> ProductPayloadAsync(
+        string nameEn,
+        string nameAr,
+        decimal price,
+        object[] variants,
+        string brand = "Luma Signature",
+        string category = "makeup",
+        string status = "published") =>
+        ProductPayload(
+            nameEn, nameAr, price, variants,
+            await BrandKeyAsync(brand), await CategoryKeyAsync(category), status);
+
     /// <summary>Creates a published product with the given variants and returns the admin product JSON.</summary>
     protected async Task<JsonNode> CreateProductAsync(
         ApiSession admin, string nameEn, decimal price, params object[] variants)
@@ -84,7 +103,7 @@ public abstract class AdminTestBase : ApiTestBase
         var response = await admin.SendAsync(
             HttpMethod.Post,
             "/api/v1/admin/products",
-            ProductPayload(nameEn, "منتج " + nameEn, price, variants));
+            await ProductPayloadAsync(nameEn, "منتج " + nameEn, price, variants));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await ApiSession.ReadJsonAsync(response))["product"]!;

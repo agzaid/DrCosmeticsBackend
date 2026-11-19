@@ -67,7 +67,9 @@ public sealed class OrderRepository : IOrderRepository
             .Where(order =>
                 order.Id == orderId
                 && order.PaymentStatus == PaymentStatus.Unpaid
-                && (order.Status == FulfillmentStatus.Shipped || order.Status == FulfillmentStatus.Delivered))
+                && (order.Status == FulfillmentStatus.Shipped
+                    || order.Status == FulfillmentStatus.OutForDelivery
+                    || order.Status == FulfillmentStatus.Delivered))
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(order => order.PaymentStatus, PaymentStatus.Collected)

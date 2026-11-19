@@ -5,6 +5,8 @@ using LumaBeauty.Api.Common;
 using LumaBeauty.Api.Hosting;
 using LumaBeauty.Application.Auth;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.Auth.Commands.AdminLogin;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -18,12 +20,12 @@ namespace LumaBeauty.Api.Areas.Admin.Controllers;
 /// </summary>
 public sealed class AccountController : AdminControllerBase
 {
-    private readonly AdminLoginCommandHandler _login;
+    private readonly IMediator _mediator;
     private readonly BrowserSession _session;
 
-    public AccountController(AdminLoginCommandHandler login, BrowserSession session)
+    public AccountController(IMediator mediator, BrowserSession session)
     {
-        _login = login;
+        _mediator = mediator;
         _session = session;
     }
 
@@ -38,7 +40,7 @@ public sealed class AccountController : AdminControllerBase
     {
         if (ModelState.IsValid)
         {
-            var result = await _login.HandleAsync(model.Email, model.Password, cancellationToken);
+            var result = await _mediator.Send(new AdminLoginCommand(model.Email, model.Password), cancellationToken);
             if (result.IsSuccess)
             {
                 await _session.SignInAsync(result.Value!, model.RememberMe);

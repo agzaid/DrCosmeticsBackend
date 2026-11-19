@@ -1,3 +1,4 @@
+using LumaBeauty.Infrastructure.Storage;
 using LumaBeauty.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -32,7 +33,9 @@ public sealed class StagingFactory : WebApplicationFactory<Program>, IAsyncLifet
 
     public string KeysPath => Path.Combine(WorkFolder, "keys");
 
-    public string UploadsPath => Path.Combine(WorkFolder, "uploads");
+    public string StoragePath => Path.Combine(WorkFolder, "storage");
+
+    public string ImagesPath => Path.Combine(StoragePath, FileStorageOptions.DefaultImagesFolder);
 
     public string WebRootPath => Path.Combine(WorkFolder, "wwwroot");
 
@@ -44,7 +47,7 @@ public sealed class StagingFactory : WebApplicationFactory<Program>, IAsyncLifet
         ["ConnectionStrings:Default"] = ApplicationConnectionString,
         ["Quotes:SigningKey"] = new string('a', 64),
         ["DataProtection:KeysPath"] = KeysPath,
-        ["Uploads:RootPath"] = UploadsPath,
+        ["FileStorage:RootPath"] = StoragePath,
         ["AllowedHosts"] = "shop.example.com;localhost",
         ["Retention:Enabled"] = "false",
         ["Hosting:RedirectToHttps"] = "false",

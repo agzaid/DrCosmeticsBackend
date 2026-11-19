@@ -76,7 +76,7 @@ public sealed class AdminReportTests : AdminAreaTestBase
         var response = await admin.SendAsync(
             HttpMethod.Post,
             "/api/v1/admin/products",
-            ProductPayload(nameEn, nameAr, variants[0].Price, payloads, brand, category, status));
+            await ProductPayloadAsync(nameEn, nameAr, variants[0].Price, payloads, brand, category, status));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         var product = (await ApiSession.ReadJsonAsync(response))["product"]!;
@@ -863,12 +863,13 @@ public sealed class AdminReportTests : AdminAreaTestBase
 
         var html = await browser.GetHtmlAsync("/admin/reports/stock?category=haircare&brand=maison-orient");
 
-        var units = await ScalarAsync<int>(
-            "SELECT COALESCE(SUM(v.Stock), 0) FROM ProductVariants v JOIN Products p ON p.Id = v.ProductId "
-            + "WHERE v.IsActive = 1 AND p.Status <> 'Archived' AND p.CategoryId = 'haircare' AND p.BrandId = 'maison-orient'");
-        var value = await ScalarAsync<decimal>(
-            "SELECT COALESCE(SUM(v.Stock * v.Price), 0) FROM ProductVariants v JOIN Products p ON p.Id = v.ProductId "
-            + "WHERE v.IsActive = 1 AND p.Status <> 'Archived' AND p.CategoryId = 'haircare' AND p.BrandId = 'maison-orient'");
+        // The report filters on slugs; the product columns hold keys, so the truth query joins out to them.
+        const string stockFilter =
+            "FROM ProductVariants v JOIN Products p ON p.Id = v.ProductId "
+            + "JOIN Categories c ON c.Id = p.CategoryId JOIN Brands b ON b.Id = p.BrandId "
+            + "WHERE v.IsActive = 1 AND p.Status <> 'Archived' AND c.Slug = 'haircare' AND b.Slug = 'maison-orient'";
+        var units = await ScalarAsync<int>($"SELECT COALESCE(SUM(v.Stock), 0) {stockFilter}");
+        var value = await ScalarAsync<decimal>($"SELECT COALESCE(SUM(v.Stock * v.Price), 0) {stockFilter}");
         Assert.Equal(units.ToString(), Metric(html, "units"));
         Assert.Equal(Money(value), Metric(html, "stock-value"));
         Assert.Contains($"data-product=\"{skin.Id}\"", html);
@@ -1191,10 +1192,10 @@ public sealed class AdminReportTests : AdminAreaTestBase
 
             HtmlAssert.CspClean(html, path);
 
-            // Only the layout's two scripts (Bootstrap and the shared admin script) load; the report adds none and asks
-            // for no script behaviour through data attributes.
+            // Only the layout's own scripts load (Bootstrap, the shared admin script, the uploader); the report adds
+            // none and asks for no script behaviour through data attributes.
             var scripts = Regex.Matches(html, "<script[^>]*\\ssrc=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ToArray();
-            Assert.Equal(2, scripts.Length);
+            Assert.Equal(3, scripts.Length);
             Assert.All(scripts, source => Assert.DoesNotContain("pages/", source));
             Assert.DoesNotContain("data-auto-submit", html);
             Assert.DoesNotContain("data-confirm=", html);

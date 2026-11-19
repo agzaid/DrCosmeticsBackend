@@ -211,25 +211,6 @@ public sealed record StockReportDto(
     IReadOnlyList<StockVariantRow> OutOfStock,
     StockTotalsDto Totals);
 
-public sealed record SalesReportRequest(ReportPeriodInput Period, string? GroupBy);
-
-/// <param name="Limit">The most rows to return (the page shows the top 50); null for every matching product.</param>
-public sealed record ProductSalesReportRequest(
-    ReportPeriodInput Period, string? CategoryId, string? BrandId, string? SortBy, int? Limit);
-
-public sealed record CouponReportRequest(ReportPeriodInput Period);
-
-public sealed record StockReportRequest(string? CategoryId, string? BrandId);
-
-/// <summary>One export: the report's name (see <see cref="ReportKinds"/>) and the same parameters the page takes.</summary>
-public sealed record ReportExportRequest(
-    string Report,
-    ReportPeriodInput Period,
-    string? GroupBy,
-    string? CategoryId,
-    string? BrandId,
-    string? SortBy);
-
 /// <summary>
 /// Read side of the business reports. Every figure is aggregated by the database; the shop's day boundaries arrive as
 /// UTC bounds (and, for grouping by day, as offset segments) computed by the caller.

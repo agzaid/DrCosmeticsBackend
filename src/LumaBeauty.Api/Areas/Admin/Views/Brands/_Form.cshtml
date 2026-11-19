@@ -1,4 +1,4 @@
-@* The brand fields, shared by Create and Edit. The brand's id is made from its name when it is created and never changes. *@
+@* The brand fields, shared by Create and Edit. A brand's slug is made from its name when it is created; its identifier is minted with it, and neither changes. *@
 @model BrandFormModel
 @{
     var editing = ViewData["Editing"] is true;
@@ -20,10 +20,13 @@
         <div class="form-text">Country or countries, for example "France".</div>
     </div>
     <div class="col-md-7">
-        <label asp-for="LogoFile" class="form-label">Upload a logo</label>
-        <input asp-for="LogoFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" data-image-preview="#logo-preview">
-        <span asp-validation-for="LogoFile"></span>
-        <div class="form-text">JPEG, PNG or WebP, up to 5 MB. A chosen file replaces the address below.</div>
+        <partial name="_Uploader" model="@(new UploaderModel(FileKind.Image, "logo-upload")
+                                        {
+                                            Label = "Upload a logo",
+                                            TargetSelector = "#LogoUrl",
+                                            PreviewSelector = "#logo-preview",
+                                            Note = "It is stored as soon as it is chosen and its address appears below."
+                                        })" />
 
         <label asp-for="LogoUrl" class="form-label mt-3">or paste a logo address</label>
         <input asp-for="LogoUrl" class="form-control" maxlength="500" inputmode="url" autocomplete="off" placeholder="https://..." data-url-preview="#logo-preview">

@@ -5,8 +5,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace LumaBeauty.IntegrationTests.Infrastructure;
 
-/// <summary>A file part of a multipart form post.</summary>
-public sealed record FormFilePart(string Field, string FileName, string ContentType, byte[] Content);
+/// <summary>A file sent with a request: what the browser's file picker hands over.</summary>
+public sealed record FormFilePart(string FileName, string ContentType, byte[] Content);
 
 /// <summary>
 /// One person using the server-rendered administration pages: its own cookie jar, no automatic redirects (a test sees
@@ -71,42 +71,54 @@ public sealed class AdminBrowser
 
     /// <summary>
     /// Posts a form the way a browser would. The token is read from <paramref name="tokenPage"/> (default: the page
-    /// being posted to, which suits forms that post back to the address that rendered them).
+    /// being posted to, which suits forms that post back to the address that rendered them). No administration form
+    /// carries a file: a page uploads first (<see cref="UploadFileAsync"/>) and posts the address it was given.
     /// </summary>
     public async Task<HttpResponseMessage> PostFormAsync(
         string path,
         IEnumerable<KeyValuePair<string, string>> fields,
-        string? tokenPage = null,
-        IEnumerable<FormFilePart>? files = null)
+        string? tokenPage = null)
     {
         var token = await TokenAsync(tokenPage ?? path);
-        var all = fields.Append(new KeyValuePair<string, string>("__RequestVerificationToken", token)).ToList();
-
-        if (files is null)
-        {
-            return Capture(await Client.PostAsync(path, new FormUrlEncodedContent(all)));
-        }
-
-        var content = new MultipartFormDataContent();
-        foreach (var (name, value) in all)
-        {
-            content.Add(new StringContent(value), name);
-        }
-
-        foreach (var file in files)
-        {
-            var part = new ByteArrayContent(file.Content);
-            part.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType);
-            content.Add(part, file.Field, file.FileName);
-        }
-
-        return Capture(await Client.PostAsync(path, content));
+        var all = fields.Append(new KeyValuePair<string, string>("__RequestVerificationToken", token));
+        return Capture(await Client.PostAsync(path, new FormUrlEncodedContent(all)));
     }
 
     /// <summary>Same, with the fields given as the properties of an anonymous object.</summary>
-    public Task<HttpResponseMessage> PostFormAsync(
-        string path, object fields, string? tokenPage = null, IEnumerable<FormFilePart>? files = null) =>
-        PostFormAsync(path, ToPairs(fields), tokenPage, files);
+    public Task<HttpResponseMessage> PostFormAsync(string path, object fields, string? tokenPage = null) =>
+        PostFormAsync(path, ToPairs(fields), tokenPage);
+
+    /// <summary>
+    /// Uploads a file exactly as the pages' uploader does: a multipart POST to the files API, carrying the
+    /// antiforgery token the page at <paramref name="tokenPage"/> holds. The whole answer comes back, so a test can
+    /// read the stored address or assert the refusal.
+    /// </summary>
+    /// <param name="kind"><c>images</c> or <c>documents</c>.</param>
+    public async Task<HttpResponseMessage> UploadFileAsync(string kind, FormFilePart file, string tokenPage)
+    {
+        var content = new MultipartFormDataContent();
+        var part = new ByteArrayContent(file.Content);
+        part.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType);
+        content.Add(part, "file", file.FileName);
+
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/files/{kind}") { Content = content };
+        request.Headers.Add("X-XSRF-TOKEN", await TokenAsync(tokenPage));
+
+        // What admin.js sends: the pages are English, so their refusals are asked for in English too.
+        request.Headers.Add("Accept-Language", "en");
+        return Capture(await Client.SendAsync(request));
+    }
+
+    /// <summary>Uploads a picture and returns the address it was stored at; fails the test when it was refused.</summary>
+    public async Task<string> UploadImageAsync(FormFilePart file, string tokenPage)
+    {
+        var response = await UploadFileAsync("images", file, tokenPage);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(
+            response.StatusCode == HttpStatusCode.Created,
+            $"Uploading {file.FileName} answered {(int)response.StatusCode}:\n{body}");
+        return System.Text.Json.JsonDocument.Parse(body).RootElement.GetProperty("url").GetString()!;
+    }
 
     /// <summary>
     /// Posts JSON the way the page scripts do: as an XHR, with the antiforgery token (read from

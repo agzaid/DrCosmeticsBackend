@@ -27,6 +27,8 @@ public sealed class CatalogIntegrationTests : CatalogTestBase
         }
 
         var now = DateTime.UtcNow;
+        var brandId = await dbContext.Brands.Where(brand => brand.Slug == "luma-signature").Select(brand => brand.Id).SingleAsync();
+        var categoryId = await dbContext.Categories.Where(category => category.Slug == "makeup").Select(category => category.Id).SingleAsync();
 
         for (var index = 0; index < BulkCount; index++)
         {
@@ -40,8 +42,8 @@ public sealed class CatalogIntegrationTests : CatalogTestBase
             {
                 Id = id,
                 Name = LocalizedText.Create(name, $"منتج اختباري {index}"),
-                BrandId = "luma-signature",
-                CategoryId = "makeup",
+                BrandId = brandId,
+                CategoryId = categoryId,
                 Description = LocalizedText.Create("Bulk fixture product", "منتج اختباري"),
                 Ingredients = LocalizedText.Create("Test", "اختبار"),
                 HowToUse = LocalizedText.Create("Test", "اختبار"),

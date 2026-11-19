@@ -36,26 +36,26 @@
                 <span asp-validation-for="Name!.Ar"></span>
             </div>
             <div class="col-md-4">
-                <label asp-for="Brand" class="form-label required"></label>
-                <select asp-for="Brand" class="form-select">
+                <label asp-for="BrandId" class="form-label required"></label>
+                <select asp-for="BrandId" class="form-select">
                     <option value="">Choose a brand</option>
                     @foreach (var brand in editor.Brands)
                     {
-                        <option value="@brand.Name">@brand.Name</option>
+                        <option value="@brand.Id">@brand.Name</option>
                     }
                 </select>
-                <span asp-validation-for="Brand"></span>
+                <span asp-validation-for="BrandId"></span>
             </div>
             <div class="col-md-4">
-                <label asp-for="Category" class="form-label required"></label>
-                <select asp-for="Category" class="form-select">
+                <label asp-for="CategoryId" class="form-label required"></label>
+                <select asp-for="CategoryId" class="form-select">
                     <option value="">Choose a category</option>
                     @foreach (var category in editor.Categories)
                     {
                         <option value="@category.Id">@category.Name.En</option>
                     }
                 </select>
-                <span asp-validation-for="Category"></span>
+                <span asp-validation-for="CategoryId"></span>
             </div>
             <div class="col-md-4">
                 <label asp-for="SubCategory" class="form-label">Sub-category</label>
@@ -195,7 +195,7 @@
 <div class="card mb-4" data-images>
     <div class="card-header">Images</div>
     <div class="card-body">
-        <p class="text-muted small mb-3">The first image is the cover shown on listings. Paste an address, or choose files to upload when you save.</p>
+        <p class="text-muted small mb-3">The first image is the cover shown on listings. Upload pictures or paste addresses; an uploaded picture is stored at once and added as the last row.</p>
         <div class="vstack gap-2" data-image-list>
             @for (var i = 0; i < images.Count; i++)
             {
@@ -210,17 +210,12 @@
         </div>
 
         <div class="mt-4">
-            <label for="product-uploads" class="form-label">Upload images</label>
-            <input id="product-uploads" type="file" name="Uploads" class="form-control" multiple accept="image/jpeg,image/png,image/webp" data-upload-input>
-            <div class="form-text">JPEG, PNG or WebP, up to 5 MB each. They are added after the images above.</div>
-            @if (ErrorOf("Uploads") is not null)
-            {
-                foreach (var error in modelState["Uploads"]!.Errors)
-                {
-                    <span class="field-validation-error" data-valmsg-for="Uploads">@error.ErrorMessage</span>
-                }
-            }
-            <div class="d-flex flex-wrap gap-2 mt-2" data-upload-previews></div>
+            <partial name="_Uploader" model="@(new UploaderModel(FileKind.Image, "product-uploads")
+                                            {
+                                                Label = "Upload images",
+                                                Multiple = true,
+                                                Note = "Each one is added as a row below in the order it was chosen."
+                                            })" />
         </div>
     </div>
 </div>

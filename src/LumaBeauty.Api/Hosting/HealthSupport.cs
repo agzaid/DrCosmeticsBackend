@@ -43,27 +43,35 @@ public sealed class SchemaCurrentHealthCheck : IHealthCheck
     }
 }
 
-/// <summary>Unhealthy when uploads cannot be written, which would break every image upload.</summary>
+/// <summary>
+/// Unhealthy when an upload folder cannot be written, which would break every upload of that kind. Both folders are
+/// probed: they may be on different disks, and a missing documents folder must not hide behind a healthy images one.
+/// </summary>
 public sealed class UploadStorageHealthCheck : IHealthCheck
 {
-    private readonly ImageStorageOptions _options;
+    private readonly FileStorageOptions _options;
 
-    public UploadStorageHealthCheck(ImageStorageOptions options) => _options = options;
+    public UploadStorageHealthCheck(FileStorageOptions options) => _options = options;
 
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         try
         {
-            Directory.CreateDirectory(_options.RootPath);
-            var probe = Path.Combine(_options.RootPath, $".health-{Guid.NewGuid():N}");
-            await File.WriteAllBytesAsync(probe, new byte[] { 1 }, cancellationToken);
-            File.Delete(probe);
+            foreach (var folder in new[] { _options.ImagesPath, _options.DocumentsPath })
+            {
+                Directory.CreateDirectory(folder);
+                var probe = Path.Combine(folder, $".health-{Guid.NewGuid():N}");
+                await File.WriteAllBytesAsync(probe, new byte[] { 1 }, cancellationToken);
+                File.Delete(probe);
+            }
+
             return HealthCheckResult.Healthy();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return HealthCheckResult.Unhealthy("The upload folder is missing or not writable by the application identity.");
+            return HealthCheckResult.Unhealthy(
+                "The upload folders (FileStorage:RootPath) are missing or not writable by the application identity.");
         }
     }
 }

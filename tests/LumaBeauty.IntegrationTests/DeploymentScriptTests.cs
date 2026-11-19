@@ -78,6 +78,14 @@ public sealed class DeploymentScriptTests
             Assert.Contains(messages, message => message.Contains("All permission probes behaved as expected"));
             Assert.Contains(messages, message => message.StartsWith("PASS  denied:  create a table", StringComparison.Ordinal));
             Assert.Contains(messages, message => message.StartsWith("PASS  allowed: take the next order number", StringComparison.Ordinal));
+            // The records of uploaded files live in their own schema: the runtime identity works with their rows, but
+            // may not add anything to that schema (only the deployment identity creates objects).
+            foreach (var allowed in new[] { "read file records", "insert file records", "delete file records" })
+            {
+                Assert.Contains(messages, message => message.StartsWith($"PASS  allowed: {allowed}", StringComparison.Ordinal));
+            }
+
+            Assert.Contains(messages, message => message.StartsWith("PASS  denied:  create a table in the document schema", StringComparison.Ordinal));
             Assert.DoesNotContain(messages, message => message.StartsWith("FAIL", StringComparison.Ordinal));
 
             // Running the grant scripts again changes nothing and fails nothing.

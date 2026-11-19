@@ -58,7 +58,7 @@ public static class ApiResults
         var payload = new Dictionary<string, object?>
         {
             ["type"] = $"https://lumabeauty.local/errors/{Kebab(error.Code)}",
-            ["title"] = TitleFor(error.Code),
+            ["title"] = ApiErrors.TitleFor(context, error.Code),
             ["status"] = status,
             ["detail"] = error.Message,
             ["instance"] = context.Request.Path.Value,
@@ -108,41 +108,12 @@ public static class ApiResults
         ErrorCodes.InventoryConflict => StatusCodes.Status409Conflict,
         ErrorCodes.SkuAlreadyExists => StatusCodes.Status409Conflict,
         "DuplicateDiscountCode" => StatusCodes.Status409Conflict,
+        "BrandInUse" => StatusCodes.Status409Conflict,
         ErrorCodes.PaymentConflict => StatusCodes.Status409Conflict,
         ErrorCodes.PaymentCollectedCannotCancel => StatusCodes.Status409Conflict,
         ErrorCodes.PaymentNotEligible => StatusCodes.Status409Conflict,
         ErrorCodes.ConcurrencyConflict => StatusCodes.Status409Conflict,
         _ => StatusCodes.Status400BadRequest
-    };
-
-    private static string TitleFor(string code) => code switch
-    {
-        ErrorCodes.ValidationFailed => "One or more fields are invalid",
-        ErrorCodes.InvalidQuantity => "Invalid quantity",
-        ErrorCodes.InvalidPaging => "Invalid paging",
-        ErrorCodes.InvalidSort => "Invalid sort",
-        ErrorCodes.EmptyCart => "Your cart is empty",
-        ErrorCodes.NotAuthenticated => "Not authenticated",
-        ErrorCodes.Forbidden => "Forbidden",
-        ErrorCodes.NotFound => "Not found",
-        ErrorCodes.EmailAlreadyRegistered => "Email already registered",
-        ErrorCodes.InsufficientStock => "Insufficient stock",
-        ErrorCodes.InvalidOrderTransition => "Invalid order status transition",
-        ErrorCodes.IdempotencyKeyReuse => "Idempotency key reused with a different payload",
-        ErrorCodes.CheckoutInProgress => "Checkout already in progress",
-        ErrorCodes.QuoteChanged => "Prices changed since the quote",
-        ErrorCodes.QuoteExpired => "Quote expired",
-        ErrorCodes.CouponNotApplicable => "Coupon cannot be applied",
-        ErrorCodes.InventoryConflict => "Stock changed since it was loaded",
-        ErrorCodes.ConcurrencyConflict => "Changed by someone else",
-        ErrorCodes.InvalidResetToken => "Reset link invalid or expired",
-        ErrorCodes.EmailUnavailable => "Email unavailable",
-        ErrorCodes.CsrfVerificationFailed => "Request could not be verified",
-        ErrorCodes.InternalError => "An unexpected error occurred",
-        ErrorCodes.OutcomeUnknown => "The result could not be confirmed",
-        ErrorCodes.RateLimited => "Too many requests",
-        "LockedOut" => "Account locked",
-        _ => "Request failed"
     };
 
     private static string Kebab(string value)

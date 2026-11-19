@@ -106,6 +106,12 @@ public sealed class ProductVariant
 
     /// <summary>SKUs are machine keys: normalised to upper invariant before persistence.</summary>
     public static string NormalizeSku(string? sku) => (sku ?? string.Empty).Trim().ToUpperInvariant();
+
+    /// <summary>
+    /// A SKU for a variant an administrator did not give one. It is still a machine key and still unique, so the
+    /// stock, the order lines and the price scraper keep something to hold on to.
+    /// </summary>
+    public static string NewSku() => $"SKU-{Guid.NewGuid():N}".ToUpperInvariant();
 }
 
 public sealed class ProductImage
@@ -117,9 +123,15 @@ public sealed class ProductImage
     public Product? Product { get; set; }
 }
 
+/// <summary>
+/// A storefront department. <see cref="Id"/> is a key and nothing else: it is minted once and never means anything.
+/// <see cref="Slug"/> is the readable name the storefront puts in its links ("makeup"), and it is what a shopper's
+/// filter is matched against.
+/// </summary>
 public sealed class Category
 {
     public string Id { get; set; } = string.Empty;
+    public string Slug { get; set; } = string.Empty;
     public LocalizedText Name { get; set; } = LocalizedText.Empty;
     public LocalizedText Description { get; set; } = LocalizedText.Empty;
     public string IconName { get; set; } = string.Empty;
@@ -129,9 +141,11 @@ public sealed class Category
     public List<Product> Products { get; set; } = new();
 }
 
+/// <summary>A make. <see cref="Id"/> is a key; <see cref="Slug"/> is what a storefront link carries.</summary>
 public sealed class Brand
 {
     public string Id { get; set; } = string.Empty;
+    public string Slug { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Origin { get; set; } = string.Empty;
     public string? LogoUrl { get; set; }

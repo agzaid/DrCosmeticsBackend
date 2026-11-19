@@ -28,6 +28,8 @@ public sealed partial class ApplicationDbContext
             entity.ToTable("Categories");
             entity.HasKey(category => category.Id);
             entity.Property(category => category.Id).HasMaxLength(64);
+            entity.Property(category => category.Slug).HasMaxLength(64).IsRequired();
+            entity.HasIndex(category => category.Slug).IsUnique();
             entity.OwnsOne(category => category.Name, owned => OwnLocalized(owned, "Name"));
             entity.OwnsOne(category => category.Description, owned => OwnLocalized(owned, "Description", 500));
             entity.Property(category => category.IconName).HasMaxLength(64);
@@ -39,6 +41,8 @@ public sealed partial class ApplicationDbContext
             entity.ToTable("Brands");
             entity.HasKey(brand => brand.Id);
             entity.Property(brand => brand.Id).HasMaxLength(64);
+            entity.Property(brand => brand.Slug).HasMaxLength(64).IsRequired();
+            entity.HasIndex(brand => brand.Slug).IsUnique();
             entity.Property(brand => brand.Name).HasMaxLength(200).IsRequired();
             entity.Property(brand => brand.Origin).HasMaxLength(120);
             entity.Property(brand => brand.LogoUrl).HasMaxLength(500);

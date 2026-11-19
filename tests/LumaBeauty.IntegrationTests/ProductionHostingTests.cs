@@ -34,7 +34,7 @@ public sealed class ProductionConfigurationTests
         ["ConnectionStrings:Default"] = "Server=sql;Database=LumaBeauty;Trusted_Connection=True",
         ["Quotes:SigningKey"] = new string('f', 64),
         ["DataProtection:KeysPath"] = Path.Combine(Path.GetTempPath(), "luma-keys"),
-        ["Uploads:RootPath"] = Path.Combine(Path.GetTempPath(), "luma-uploads"),
+        ["FileStorage:RootPath"] = Path.Combine(Path.GetTempPath(), "luma-storage"),
         ["AllowedHosts"] = "shop.example.com"
     };
 
@@ -58,8 +58,8 @@ public sealed class ProductionConfigurationTests
     [InlineData("Quotes:SigningKey", "too-short", "Quotes:SigningKey")]
     [InlineData("DataProtection:KeysPath", null, "DataProtection:KeysPath")]
     [InlineData("DataProtection:KeysPath", "keys", "DataProtection:KeysPath must be an absolute path")]
-    [InlineData("Uploads:RootPath", null, "Uploads:RootPath")]
-    [InlineData("Uploads:RootPath", "uploads", "Uploads:RootPath must be an absolute path")]
+    [InlineData("FileStorage:RootPath", null, "FileStorage:RootPath")]
+    [InlineData("FileStorage:RootPath", "uploads", "FileStorage:RootPath must be an absolute path")]
     [InlineData("AllowedHosts", "*", "AllowedHosts")]
     [InlineData("AllowedHosts", "shop.example.com;*", "AllowedHosts")]
     [InlineData("AllowedHosts", null, "AllowedHosts")]
@@ -98,7 +98,7 @@ public sealed class ProductionConfigurationTests
 
     [Theory]
     [InlineData("DataProtection:KeysPath")]
-    [InlineData("Uploads:RootPath")]
+    [InlineData("FileStorage:RootPath")]
     public void Durable_folders_must_not_live_inside_the_application_folder(string key)
     {
         var settings = Valid();
@@ -446,14 +446,58 @@ public sealed class ProductionHostingTests : IClassFixture<StagingFactory>
     public async Task Uploaded_images_are_served_immutably_from_the_configured_folder()
     {
         var name = $"{Guid.NewGuid():N}.png";
-        Directory.CreateDirectory(_factory.UploadsPath);
-        await File.WriteAllBytesAsync(Path.Combine(_factory.UploadsPath, name), new byte[] { 0x89, 0x50, 0x4E, 0x47 });
+        Directory.CreateDirectory(_factory.ImagesPath);
+        await File.WriteAllBytesAsync(Path.Combine(_factory.ImagesPath, name), new byte[] { 0x89, 0x50, 0x4E, 0x47 });
 
         var response = await Client().GetAsync($"/media/{name}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("immutable", response.Headers.CacheControl!.ToString());
         Assert.Equal(4, (await response.Content.ReadAsByteArrayAsync()).Length);
+    }
+
+    [Fact]
+    public async Task The_storage_folders_and_the_public_path_follow_the_settings_and_documents_are_never_served()
+    {
+        await using var factory = StagingFactory.With(new Dictionary<string, string?>
+        {
+            ["FileStorage:ImagesFolder"] = "pictures",
+            ["FileStorage:DocumentsFolder"] = "papers",
+            ["FileStorage:PublicBasePath"] = "/pics"
+        });
+        await ((IAsyncLifetime)factory).InitializeAsync();
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false
+        });
+
+        // Both folders exist as soon as the host is up, under the one configured root, before anything is uploaded.
+        Assert.True(Directory.Exists(Path.Combine(factory.StoragePath, "pictures")));
+        Assert.True(Directory.Exists(Path.Combine(factory.StoragePath, "papers")));
+        await File.WriteAllBytesAsync(Path.Combine(factory.StoragePath, "pictures", "x.png"), new byte[] { 0x89, 0x50, 0x4E, 0x47 });
+        await File.WriteAllBytesAsync(Path.Combine(factory.StoragePath, "papers", "y.pdf"), new byte[] { 0x25, 0x50, 0x44, 0x46 });
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/pics/x.png")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/media/x.png")).StatusCode);
+        foreach (var path in new[] { "/pics/y.pdf", "/papers/y.pdf", "/pics/../papers/y.pdf", "/pics/%2e%2e/papers/y.pdf" })
+        {
+            Assert.NotEqual(HttpStatusCode.OK, (await client.GetAsync(path)).StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData("ImagesFolder", "../escape", "FileStorage:ImagesFolder")]
+    [InlineData("DocumentsFolder", "a/b", "FileStorage:DocumentsFolder")]
+    [InlineData("PublicBasePath", "media", "FileStorage:PublicBasePath")]
+    public async Task Startup_refuses_a_storage_setting_that_cannot_work_and_names_it(string key, string value, string expected)
+    {
+        await using var factory = StagingFactory.With(new Dictionary<string, string?> { [$"FileStorage:{key}"] = value });
+        await ((IAsyncLifetime)factory).InitializeAsync();
+
+        var failure = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+
+        Assert.Contains(expected, failure.ToString());
     }
 
     [Fact]

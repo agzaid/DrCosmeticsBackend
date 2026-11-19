@@ -1,5 +1,15 @@
 # LumaBeauty — Controller / Mediator / Validator / UoW Refactor Plan
 
+> **Status: implemented.** Phases 1–7 are in the tree, and the use cases follow the reference layout (§13.4). Final
+> state: 83 use cases, 20 controllers, 0 `HandleAsync`, 537 unit + 902 integration tests green. This document is kept
+> as the architecture record: the reference behaviour it describes (KACCC) and the reasons for each LumaBeauty
+> decision still hold.
+>
+> Decisions taken during implementation are recorded in §13 below — read it before extending the validation pattern
+> or adding a use case. Where the folder layout in §12.2 and the file layout in §7 differ from §13.4, §13.4 is what
+> the tree looks like. §14 records the files feature (images and documents, the `document` schema, localized messages),
+> which replaced the `POST /api/v1/admin/images` route that §9.5 describes.
+
 **Audience:** the implementing agent. Execute phases **in order**. Every phase ends with a
 **verification gate** — do not start the next phase until the gate passes.
 
@@ -1387,6 +1397,10 @@ handler fields with **one** `IMediator`.
 
 ### 8.2 Worked example — `Areas/Admin/Controllers/BrandsController.cs`
 
+> The `StoreLogoAsync` half of this example is **superseded by §14**: a form no longer carries a file, so the
+> controller has no upload step and the model has no `LogoFile`. The mediator and `ModelState` shape below is what
+> the tree looks like.
+
 ```csharp
 using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Areas.Admin.Models.Brands;
@@ -2218,3 +2232,147 @@ loses `problem.errors`. Validation failures are **values**:
 // RIGHT
 return ResultFailure<TResponse>.Create!(AppError.Validation(fields, "Please correct the highlighted fields"));
 ```
+
+---
+
+## 13. Decisions taken during implementation
+
+### 13.1 Where a validator lives, and where a rule does not become one
+
+FluentValidation validators were written for the two use cases that own their whole rule set:
+
+- `Administration/Validators/BrandCommandValidators.cs` — `CreateBrandCommandValidator`,
+  `UpdateBrandCommandValidator` (shape, shared through `BrandWriteValidator<TCommand>`).
+- `Administration/Validators/CategoryCommandValidators.cs` — `CreateCategoryCommandValidator`,
+  `UpdateCategoryCommandValidator`. The slug rules exist only on create, because a slug never changes.
+
+`BrandRules.Check` and `CategoryRules.Check` were **deleted**; each helper keeps only a `Normalize` method that
+returns the tidied values the handler stores. A rule is never written twice.
+
+Three rule sets deliberately did **not** become validators. This is the §6.8 boundary applied, not an omission:
+
+| Rule set | Why it stays where it is |
+|---|---|
+| `AddressValidator` | Three callers compose it differently: checkout uses the message "Please complete all required shipping information", the address book "…address information", and the admin order-entry path prefixes every field with `address.` and layers column-length limits on top. Three near-duplicate validators would be worse than one shared pure function. |
+| `BannerRules` | Its category check is a database lookup on an entity the handler loads. Cross-aggregate, checked inside the use case. |
+| `DiscountTerms` | Needs the request plus previously-loaded state. |
+
+The rule for a new use case: **a pure shape/range/format check on the request is a validator; anything that needs
+loaded state, a database answer, or a per-caller composition stays in the handler.**
+
+### 13.2 Two framework behaviours that had to be switched off
+
+`[ApiController]` is not behaviour-neutral. Two of its defaults would have changed the wire contract, and both are
+disabled with the reason written beside them in `Program.cs`:
+
+1. **Implicit required on non-nullable reference types.** Without
+   `MvcOptions.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true`, a missing non-nullable DTO
+   property is answered with a 400 before the use case runs. Creating a banner carries `id: null` by design, and the
+   address book relies on the address validator's own messages. 24 integration tests failed on exactly this.
+2. **MVC's own antiforgery filter.** `ApiControllerBase` carries `[IgnoreAntiforgeryToken]`, because
+   `AntiforgeryValidationMiddleware` already guards every unsafe `/api` request and answers with the documented
+   `CsrfVerificationFailed` problem document. Leaving both active would check every request twice and produce two
+   different failure shapes.
+
+Also required: `AddJsonOptions(... UtcDateTimeJsonConverter ...)`. `ConfigureHttpJsonOptions` reaches minimal endpoints
+only, so without it every controller response would lose the trailing `Z` on a UTC timestamp.
+
+### 13.3 What replaced the endpoints
+
+`Endpoints/*.cs` were deleted. The five files became five controllers under `src/LumaBeauty.Api/Controllers/` with the
+same routes, names, status codes and anonymous response shapes: `AuthController`, `CatalogController`,
+`CheckoutController`, `CustomerController`, `AdminApiController`. `app.MapControllers()` is mapped after the endpoint
+groups were removed and **before** the `MapFallback("/api/{**slug}")`, which would otherwise answer every controller
+route with a 404 problem document.
+
+HTTP concerns stayed in the controllers rather than moving into handlers: the `X-Idempotency-Key` check, the guest
+cookie re-issue after an order, the multipart image upload, and cookie sign-in.
+
+### 13.4 The layout of a use case (the reference's `GetAllBooksPaginatedQuery` pattern)
+
+Every use case is one file holding exactly two types — the request record and its sealed handler — at
+
+```
+Application/UseCases/<Aggregate>/<Queries|Commands>/<Name>/<Name>Query.cs      (or <Name>Command.cs)
+namespace LumaBeauty.Application.UseCases.<Aggregate>.<Queries|Commands>.<Name>;
+```
+
+Seventeen aggregates: Auth, Products, Brands, Categories, Banners, Discounts, Images, Stock, Competitors, Customers,
+Addresses, Wishlist, Checkout, Orders, OrderEntry, Reports, Dashboard. What an aggregate's use cases share lives beside
+them: `<Aggregate>/Common/` (the `internal` rule and error-code helpers that used to be tucked inside the handler
+files) and `<Aggregate>/Validators/`. A controller's using list is now one line per thing it can ask for, as in the
+reference `BooksController`.
+
+Public DTOs and read ports are not use cases and did not move: they stay in `Application/<Area>/…Contracts.cs` in
+their original namespaces, so Infrastructure's implementations needed no renames. The old `*Handlers.cs` files are gone;
+the namespaces `LumaBeauty.Application.Catalog` and `…Customers` no longer exist.
+
+Handler shape, matching the reference: block-bodied constructor; `Handle(` with one parameter per line;
+`=>` on its own line for a pass-through; the request parameter is named `query` for a query and `command` for a
+command; a body that took several properties reads them one by one (`var id = command.Id;`).
+`ArchitectureTests.Every_use_case_follows_the_layout_its_name_dictates` and
+`Validators_live_beside_the_use_cases_of_their_aggregate` enforce this, so a misplaced or misnamed use case fails the build.
+
+**Queries carry their filter values flat.** Eleven list, search and report queries used to wrap a request DTO
+(`GetStockListQuery(StockListRequest Request)`); they now carry the values, the controller passes them one by one, and
+the read port that serves them takes the query itself (`IStockListReadQueries.SearchAsync(GetStockListQuery query, …)`),
+exactly as the reference passes `GetAllBooksPaginatedQuery` to `IBookReadStore`. Nine request DTOs were deleted
+(`StockListRequest`, `StockLedgerRequest`, `CompetitorListRequest`, `AdminOrderSearchRequest` and the five report
+requests). A handler that normalises its input does it on the query: `query with { Page = Paging.ClampPage(query.Page) }`.
+
+Three deliberate exceptions:
+
+| Kept as it was | Why |
+|---|---|
+| `ProductSearchRequest` | It is the read model's criteria object, shared by the storefront list, the admin list and `IProductReadQueries`. Both queries are flat; each handler *builds* the criteria from its query. That also moved a rule into the right place: the storefront query has no `Status`, and its handler pins `Status = "published"` — the controller no longer decides which products a shopper may see. The admin query keeps `IncludeVersions`, because the JSON endpoint sets it and the MVC page does not. |
+| `QuoteCheckoutQuery(QuoteCheckoutRequest Request)` | It arrives as a request body, so it wraps it the way `CreateBookCommand(CreateOrUpdateBookRequest Request)` does. The same holds for every command that carries a body. |
+| `Result<T>` instead of a bare response plus exceptions | Unchanged from §3: the wire contract is frozen and validation failures are values (D5). |
+
+### 13.5 Two corrections found while doing 13.4
+
+- `AdminAreaRulesTests.Controllers_reach_data_only_through_application_handlers` forbade `\b\w*(?:ReadQueries|Queries)\b`
+  to keep controllers off the read ports (`IProductReadQueries`). With a zero-length prefix it also matched the bare word
+  `Queries` in `using …UseCases.Brands.Queries.GetBrandAdmin;`. The prefix is now required (`\w+`), so ports are still
+  forbidden and the namespace segment the reference layout mandates is not.
+- The category validators of §13.1 read `input.Name.En`, but `Name` and `Description` are nullable and the `CategoryRules.Check`
+  they replaced read `input.Name?.En`. A body that omitted the whole object crashed inside FluentValidation instead of being
+  refused. The selectors are null-safe again (an expression tree cannot use `?.`, so they coalesce to an empty
+  `LocalizedDto`), pinned by `CategoryValidatorTests`.
+
+## 14. Files: images and documents, the `document` schema, localized messages
+
+The image upload that lived in `AdminApiController` (`POST /api/v1/admin/images`, §9.5) was replaced by a files feature.
+The route is gone (clean cutover) and nothing aliases it.
+
+| Decision | Why |
+|---|---|
+| One controller, `FilesController` (`POST /api/v1/files/images`, `POST /api/v1/files/documents`, `GET /api/v1/files/{id}`, `GET /api/v1/files`), and the use cases `UploadFileCommand`, `DownloadFileQuery`, `GetStoredFilesPaginatedQuery` | Every caller uploads in one place. The answer keeps `url` and adds `id, kind, fileName, contentType, sizeBytes, uploadedAtUtc`; the listing is the same row shape, so one `Describe` builds both. |
+| Where files live is the `FileStorage` section of appsettings: `RootPath`, with `images` and `documents` beneath it | One value moves everything. Outside Development it is required, absolute and outside the application folder (`ProductionSettings`), because a redeploy replaces that folder. `Uploads:*` is removed, not aliased: a host that still has it is stopped at startup by a message naming the new key. |
+| A row holds a kind and a generated name, never a path | Moving the folder is then a settings change and no data moves. Files stored before this change keep their `/media/<name>` URLs when copied into `images/`; they have no row. |
+| Records are in schema `document` (`document.Files`, migration `AddFileStorage`) | File metadata stays grouped, grantable and movable on its own. The runtime role (`db_datareader`/`db_datawriter`) already covers it; `verify-runtime-permissions.sql` proves it can read, insert and delete there and cannot create objects, and `DeploymentScriptTests` runs the script as the deployment identity, which is how the `CREATE SCHEMA` right was shown to be sufficient. |
+| What a file is, is decided by its bytes (`FileSignatures`); the declared type only has to be an acceptable one | A renamed script is the realistic attack. Documents are PDF, DOCX and XLSX (by the main part of their package), CSV and plain text (any text free of binary control bytes, with no encoding demanded, because Excel on an Arabic Windows machine writes Windows-1256). Legacy `.doc`/`.xls` are refused: an OLE header cannot tell a document from an installer. |
+| Images are public files at `/media`; documents are private | A document leaves the server only through `GET /api/v1/files/{id}`: an administrator, as an attachment, with its real content type and `nosniff`. Serving `documents/` as static files would make every upload public by its URL. |
+| Limits are code (`FilePolicy`): 5 MB images, 8 MB documents | They are part of what the application promises, not a knob. 8 and not 10 because the whole request is capped at 10 MB (Kestrel and IIS), and a limit the transport refuses first is no limit. |
+| The file is written before its record, and deleted if the record cannot be saved | A row that points at nothing breaks every reader; an orphan file is litter. The write goes to a `.tmp` name and is moved into place, so the static-file middleware never serves half a file. |
+| The validator judges what is known before the bytes are read (a file was sent, its declared type is acceptable, its declared size is within the limit); the handler judges the bytes | The same split as §13.1: a rule that needs the data stays with the code that has it. Both report on the field `file`, which is what the storefront and the pages read. |
+| A refusal with exactly one problem uses that problem as its summary (`ValidationBehavior`) | RFC 7807 `detail` is specific to the occurrence, and it keeps what the old upload answered (`detail` was the message). Several problems get a summary in the language of the request. |
+| The administration forms upload through the API too, from the page (`_Uploader.cshtml` + `file-upload.js`), and post only an address | The alternative — posting the file with the form and sending the same command in-process (`FileUploadExtensions`) — kept the rules the same but not the behaviour: no preview of what was actually stored, a whole form re-posted to learn a picture was refused, and a second code path to keep in step. Now there is one. `IFormFile` is gone from the area, with `ImageFile`, `LogoFile`, `Uploads` and every `enctype`. The cost is that uploading needs JavaScript (pasting an address does not), and that a picture stored for a form that is then abandoned is never cleaned up. |
+| The library (`GET /api/v1/files`, `Catalog → Files`, and the storefront admin's Files tab) lists but does not delete | Listing is what makes a document reachable at all and an image reusable. Deleting is not safe without knowing who points at a file — products, categories, brands and banners hold addresses as text — so it is left out rather than guessed at. |
+| `admin.js` sends `Accept-Language: en` with every request it makes to the API | The pages are English by decision (§14.1). Without this, an administrator whose browser prefers Arabic would read an English page and an Arabic refusal from the same control. |
+
+### 14.1 Localization
+
+- The caller's `Accept-Language` (`en` or `ar`) sets the request's **UI culture** (`ApiLocalization`, the first middleware after
+  forwarded headers, so the exception handler runs inside it and words its answers in the failed request's language). The
+  formatting culture stays `en-US`, and the header is the only provider: a query string or cookie cannot change a language.
+  Administration pages are unchanged: their culture is pinned and they stay English.
+- Messages are resource files read through `IStringLocalizer<T>`: `ApplicationMessages(.ar).resx` (Application, which references only
+  the abstractions package) and `ApiMessages(.ar).resx` (Api: the pipeline's answers and the `title` of every error code). A key is a
+  constant (`FileMessages`, `ValidationMessages`, `ErrorMessages`); `MessageCatalogTests` fails the build for a key without English
+  or Arabic text, text without a key, a placeholder the two languages disagree about, or an "Arabic" text with no Arabic letter.
+- The storefront sends `Accept-Language` from the language its visitor chose (`luma_language`), because a browser's own header is
+  the browser's language, not the page's. The administration pages ask for `en` (`admin.js`), so the uploader's refusals are in
+  the language of the page showing them.
+- **Not done, deliberately:** the messages the older use cases word themselves (catalog, checkout, orders, brands, categories,
+  banners, discounts …) are still English whatever was asked. They are the same kind of change per message — a key, two texts,
+  `_text[key]` — and are best moved one use case at a time with their tests.

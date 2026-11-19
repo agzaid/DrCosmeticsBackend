@@ -2,6 +2,12 @@ using LumaBeauty.Api.Areas.Admin.Infrastructure;
 using LumaBeauty.Api.Areas.Admin.Models.Categories;
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Common;
+using LumaBeauty.Application.Common.Mediation;
+using LumaBeauty.Application.UseCases.Categories.Commands.CreateCategory;
+using LumaBeauty.Application.UseCases.Categories.Commands.DeleteCategory;
+using LumaBeauty.Application.UseCases.Categories.Commands.UpdateCategory;
+using LumaBeauty.Application.UseCases.Categories.Queries.GetCategoriesAdmin;
+using LumaBeauty.Application.UseCases.Categories.Queries.GetCategoryAdmin;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LumaBeauty.Api.Areas.Admin.Controllers;
@@ -14,32 +20,13 @@ namespace LumaBeauty.Api.Areas.Admin.Controllers;
 [AdminNav("Categories", "tags", 120, Group = "Catalog")]
 public sealed class CategoriesController : AdminControllerBase
 {
-    private readonly GetCategoriesAdminQueryHandler _list;
-    private readonly GetCategoryAdminQueryHandler _details;
-    private readonly CreateCategoryCommandHandler _create;
-    private readonly UpdateCategoryCommandHandler _update;
-    private readonly DeleteCategoryCommandHandler _delete;
-    private readonly UploadImageCommandHandler _upload;
+    private readonly IMediator _mediator;
 
-    public CategoriesController(
-        GetCategoriesAdminQueryHandler list,
-        GetCategoryAdminQueryHandler details,
-        CreateCategoryCommandHandler create,
-        UpdateCategoryCommandHandler update,
-        DeleteCategoryCommandHandler delete,
-        UploadImageCommandHandler upload)
-    {
-        _list = list;
-        _details = details;
-        _create = create;
-        _update = update;
-        _delete = delete;
-        _upload = upload;
-    }
+    public CategoriesController(IMediator mediator) => _mediator = mediator;
 
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken) =>
-        View(new CategoryIndexModel(await _list.HandleAsync(cancellationToken)));
+        View(new CategoryIndexModel(await _mediator.Send(new GetCategoriesAdminQuery(), cancellationToken)));
 
     [HttpGet]
     public IActionResult Create() => View(new CategoryFormModel());
@@ -47,9 +34,9 @@ public sealed class CategoriesController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> Create(CategoryFormModel form, CancellationToken cancellationToken)
     {
-        if (ModelState.IsValid && await StoreImageAsync(form, cancellationToken))
+        if (ModelState.IsValid)
         {
-            var result = await _create.HandleAsync(form.ToWriteDto(), cancellationToken);
+            var result = await _mediator.Send(new CreateCategoryCommand(form.ToWriteDto()), cancellationToken);
             if (result.IsSuccess)
             {
                 Flash(FlashLevel.Success, $"Category {result.Value!.Name.En} created.");
@@ -69,13 +56,13 @@ public sealed class CategoriesController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> Edit([FromRoute] string id, CategoryFormModel form, CancellationToken cancellationToken)
     {
-        // The slug is the category's identity and comes from the address. Whatever the form says about it is ignored.
-        form.Slug = id;
+        // The slug cannot be changed and the address carries the category's key, not its slug: the form keeps whatever
+        // slug it was rendered with and the handler ignores it.
         ModelState.Remove(nameof(CategoryFormModel.Slug));
 
-        if (ModelState.IsValid && await StoreImageAsync(form, cancellationToken))
+        if (ModelState.IsValid)
         {
-            var result = await _update.HandleAsync(id, form.ToWriteDto(), cancellationToken);
+            var result = await _mediator.Send(new UpdateCategoryCommand(id, form.ToWriteDto()), cancellationToken);
             if (result.IsSuccess)
             {
                 Flash(FlashLevel.Success, $"Category {result.Value!.Name.En} saved.");
@@ -96,7 +83,7 @@ public sealed class CategoriesController : AdminControllerBase
     [HttpPost]
     public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
     {
-        var result = await _delete.HandleAsync(id, cancellationToken);
+        var result = await _mediator.Send(new DeleteCategoryCommand(id), cancellationToken);
         if (result.IsSuccess)
         {
             Flash(FlashLevel.Success, $"Category {result.Value!.Name.En} deleted.");
@@ -113,34 +100,9 @@ public sealed class CategoriesController : AdminControllerBase
         return RedirectToAction(nameof(Index));
     }
 
-    /// <summary>
-    /// Uploads the chosen image file and makes its address the form's image address, so the form shows (and a retry
-    /// keeps) the stored image rather than uploading it again. False, with the reason on the file field, when it was refused.
-    /// </summary>
-    private async Task<bool> StoreImageAsync(CategoryFormModel form, CancellationToken cancellationToken)
-    {
-        if (form.ImageFile is null)
-        {
-            return true;
-        }
-
-        await using var content = form.ImageFile.OpenReadStream();
-        var uploaded = await _upload.HandleAsync(content, form.ImageFile.ContentType, cancellationToken);
-        if (!uploaded.IsSuccess)
-        {
-            ModelState.AddModelError(nameof(CategoryFormModel.ImageFile), uploaded.Error!.Message);
-            return false;
-        }
-
-        form.ImageUrl = uploaded.Value!.Url;
-        form.ImageFile = null;
-        ModelState.Remove(nameof(CategoryFormModel.ImageUrl));
-        return true;
-    }
-
     private async Task<IActionResult> EditPageAsync(string id, CategoryFormModel? form, CancellationToken cancellationToken)
     {
-        var details = await _details.HandleAsync(id, cancellationToken);
+        var details = await _mediator.Send(new GetCategoryAdminQuery(id), cancellationToken);
         if (!details.IsSuccess)
         {
             return NotFound();
@@ -149,7 +111,7 @@ public sealed class CategoriesController : AdminControllerBase
         var category = details.Value!;
         if (form is not null)
         {
-            form.Slug = category.Id;
+            form.Slug = category.Slug;
         }
 
         return View("Edit", new CategoryEditModel(form ?? CategoryFormModel.From(category), category));

@@ -1,4 +1,3 @@
-using LumaBeauty.Application.Catalog;
 using LumaBeauty.Application.Checkout;
 
 namespace LumaBeauty.Application.Common;
@@ -16,6 +15,19 @@ public interface ICurrentUser
     bool IsAdmin { get; }
 }
 
+/// <summary>
+/// The write boundary. A use case stages its changes through repositories and then saves once, so a half-finished
+/// change is never visible.
+/// <para>
+/// A repository method named <c>Try…</c> is the exception: it is a single guarded statement that saves itself,
+/// because its answer — "the database refused this" — only exists after the write is attempted. Calling
+/// <see cref="SaveChangesAsync"/> again after one of those is harmless (nothing is pending) but unnecessary.
+/// </para>
+/// <para>
+/// Work that spans more than one aggregate, or that must survive a transient failure, goes through
+/// <see cref="ITransactionRunner"/> instead, which owns the transaction and the retry decision.
+/// </para>
+/// </summary>
 public interface IUnitOfWork
 {
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
@@ -103,15 +115,6 @@ public interface IQuoteTokenService
 
     /// <summary>Verifies the signature and parses the payload. Expiry is evaluated by the caller.</summary>
     bool TryRead(string? token, out QuotePayload? payload);
-}
-
-public interface IImageStorage
-{
-    /// <summary>
-    /// Stores an uploaded image under a server-generated name and returns its public URL. Content that is empty,
-    /// too large, or not a supported image is a validation failure (field <c>file</c>), not an exception.
-    /// </summary>
-    Task<Result<string>> SaveAsync(Stream content, string contentType, CancellationToken cancellationToken = default);
 }
 
 /// <summary>One email for one recipient. The HTML and the plain-text body say the same thing.</summary>

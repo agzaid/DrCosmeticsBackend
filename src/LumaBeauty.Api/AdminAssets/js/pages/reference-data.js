@@ -1,6 +1,6 @@
 /*
- * Brand and category forms: show the image behind a pasted address next to the field. Choosing a file is handled by
- * admin.js (data-image-preview on the file input); this covers the address field.
+ * Brand and category forms: show the image behind the address in the field next to it. An uploaded picture fills the
+ * same field (file-upload.js), so a typed address and an uploaded one are previewed by this one listener.
  *
  *   data-url-preview="#preview-id"   on the address input: keep that <img> showing the address while it is typed.
  *

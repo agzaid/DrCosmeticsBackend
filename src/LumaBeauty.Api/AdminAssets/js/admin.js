@@ -6,7 +6,6 @@
  *   data-confirm="Question?"       on a <form> or a submit button: ask first (Bootstrap modal), submit only on "Confirm".
  *   data-confirm-ok="Delete"       the confirm button's text (default "Confirm").
  *   data-auto-submit               on a field inside a form: submit the form when the value changes (filters).
- *   data-image-preview="#img-id"   on a file input: show the chosen image in that <img> before it is uploaded.
  *   data-no-guard                  on a form: allow submitting it more than once (the default disables its buttons).
  *
  * For scripts that talk to the server: LumaAdmin.request(url, { method, body }) sends JSON (or FormData) with the
@@ -30,6 +29,9 @@
       credentials: 'same-origin',
       headers: {
         'Accept': 'application/json',
+        // The API answers in the language the request asks for, and these pages are English: an administrator whose
+        // browser prefers Arabic must not get a page in one language and its refusals in another.
+        'Accept-Language': 'en',
         'X-Requested-With': 'XMLHttpRequest',
         'X-XSRF-TOKEN': csrfToken()
       }
@@ -160,26 +162,8 @@
 
   document.addEventListener('change', function (event) {
     var field = event.target;
-    if (!(field instanceof HTMLElement)) {
-      return;
-    }
-
-    if ('autoSubmit' in field.dataset && field.form) {
+    if (field instanceof HTMLElement && 'autoSubmit' in field.dataset && field.form) {
       field.form.requestSubmit();
-    }
-
-    if (field instanceof HTMLInputElement && field.type === 'file' && field.dataset.imagePreview) {
-      var target = document.querySelector(field.dataset.imagePreview);
-      var file = field.files && field.files[0];
-      if (target instanceof HTMLImageElement && file) {
-        if (target.dataset.objectUrl) {
-          URL.revokeObjectURL(target.dataset.objectUrl);
-        }
-
-        target.dataset.objectUrl = URL.createObjectURL(file);
-        target.src = target.dataset.objectUrl;
-        target.hidden = false;
-      }
     }
   });
 

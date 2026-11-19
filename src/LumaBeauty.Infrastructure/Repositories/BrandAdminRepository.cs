@@ -33,8 +33,8 @@ public sealed class BrandAdminRepository : IBrandRepository
             cancellationToken);
     }
 
-    public Task<bool> IdInUseAsync(string id, CancellationToken cancellationToken = default) =>
-        _db.Brands.AnyAsync(brand => brand.Id == id, cancellationToken);
+    public Task<bool> SlugInUseAsync(string slug, CancellationToken cancellationToken = default) =>
+        _db.Brands.AnyAsync(brand => brand.Slug == slug, cancellationToken);
 
     public async Task<bool> TryAddAsync(Brand brand, CancellationToken cancellationToken = default)
     {

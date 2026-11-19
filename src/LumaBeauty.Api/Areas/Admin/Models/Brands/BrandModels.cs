@@ -5,8 +5,8 @@ namespace LumaBeauty.Api.Areas.Admin.Models.Brands;
 
 /// <summary>
 /// The brand form, for creating and for editing. The lengths are the database's; the other rules (a unique name, what
-/// counts as an image address) live in the handlers. The logo comes either from <see cref="LogoFile"/> (uploaded and
-/// then stored as an address) or from a pasted <see cref="LogoUrl"/>; a chosen file wins.
+/// counts as an image address) live in the handlers. The form carries only an address: a logo is uploaded to the
+/// files API by the page before it is saved, and <see cref="LogoUrl"/> is what comes back.
 /// </summary>
 public sealed class BrandFormModel
 {
@@ -19,8 +19,6 @@ public sealed class BrandFormModel
 
     [StringLength(500, ErrorMessage = "The logo address is at most 500 characters.")]
     public string? LogoUrl { get; set; }
-
-    public IFormFile? LogoFile { get; set; }
 
     public BrandWriteDto ToWriteDto() => new(Name, Origin, LogoUrl);
 

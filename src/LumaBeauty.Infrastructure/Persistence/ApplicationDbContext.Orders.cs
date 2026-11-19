@@ -20,7 +20,7 @@ public sealed partial class ApplicationDbContext
                 // Unsafe direct writes must fail in the database, not only in application code.
                 table.HasCheckConstraint(
                     "CK_Orders_Status",
-                    "[Status] IN ('Pending','Confirmed','Shipped','Delivered','Cancelled')");
+                    "[Status] IN ('Pending','Confirmed','Shipped','OutForDelivery','Delivered','Cancelled')");
                 table.HasCheckConstraint("CK_Orders_PaymentStatus", "[PaymentStatus] IN ('Unpaid','Collected')");
                 table.HasCheckConstraint("CK_Orders_Origin", "[Origin] IN ('Customer','Guest','LegacyImport','Admin')");
                 table.HasCheckConstraint("CK_Orders_DiscountWithinSubtotal", "[DiscountAmount] <= [Subtotal]");

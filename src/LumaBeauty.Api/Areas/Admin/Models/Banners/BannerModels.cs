@@ -28,14 +28,14 @@ public sealed class BannerFormModel
 
     public LocalizedField CtaText { get; set; } = new();
 
-    /// <summary>The id of the category the button leads to; empty for none.</summary>
+    /// <summary>The slug of the category the button leads to; empty for none.</summary>
     public string? CtaCategory { get; set; }
 
-    /// <summary>The image address: pasted by the administrator or filled in from an upload.</summary>
+    /// <summary>
+    /// The image address: pasted by the administrator, or filled in by the page from what the files API answered
+    /// when a picture was uploaded. The form never carries the picture itself.
+    /// </summary>
     public string? ImageUrl { get; set; }
-
-    /// <summary>A picture to upload; when present it replaces <see cref="ImageUrl"/>.</summary>
-    public IFormFile? ImageFile { get; set; }
 
     /// <summary>The coupon the banner advertises; empty for none.</summary>
     public string? DiscountCode { get; set; }
@@ -67,7 +67,7 @@ public sealed class BannerFormModel
 
 /// <summary>A banner in the list, with what it links to already looked up.</summary>
 /// <param name="Position">1-based place in the display order.</param>
-/// <param name="CategoryName">The target category's English name; its id when the category is gone; null for none.</param>
+/// <param name="CategoryName">The target category's English name; its slug when the category is gone; null for none.</param>
 /// <param name="Coupon">The linked coupon and its state; null when no code is linked or the coupon no longer exists.</param>
 public sealed record BannerRow(BannerDto Banner, int Position, string? CategoryName, CouponRow? Coupon)
 {
@@ -92,7 +92,7 @@ public sealed record BannerPageModel(
         DateTime nowUtc)
     {
         var categoryItems = categories
-            .Select(category => new SelectListItem($"{category.Name.En} ({category.Id})", category.Id))
+            .Select(category => new SelectListItem($"{category.Name.En} ({category.Slug})", category.Slug))
             .ToList();
         if (!string.IsNullOrWhiteSpace(form.CtaCategory) && categoryItems.All(item => item.Value != form.CtaCategory))
         {

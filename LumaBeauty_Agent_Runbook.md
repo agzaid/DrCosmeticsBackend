@@ -415,7 +415,7 @@ Do not paste hypothetical source line numbers into edit commands. The original p
 
 **Depends on:** P4.2.
 
-**Files:** `IImageStorage`, `LocalImageStorage`, upload/promotions/reference handlers; admin forms; API storage configuration.
+**Files:** `IFileStorage`, `LocalFileStorage`, `FileStorageOptions`, `UploadFileCommand`, `FilesController`, upload/promotions/reference handlers; admin forms; API storage configuration.
 
 **Produces:** Working upload/banner/coupon actions and the chosen category/brand management scope.
 

@@ -45,9 +45,17 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("Slug")
                         .IsUnique();
 
                     b.ToTable("Brands", (string)null);
@@ -69,10 +77,18 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
 
                     b.ToTable("Categories", (string)null);
                 });
@@ -542,6 +558,51 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                     b.ToTable("WishlistItems", (string)null);
                 });
 
+            modelBuilder.Entity("LumaBeauty.Domain.Files.StoredFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StoredName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("UploadedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UploadedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Files", "document", t =>
+                        {
+                            t.HasCheckConstraint("CK_Files_Kind", "[Kind] IN ('Image', 'Document')");
+
+                            t.HasCheckConstraint("CK_Files_SizeBytes", "[SizeBytes] > 0");
+                        });
+                });
+
             modelBuilder.Entity("LumaBeauty.Domain.Inventory.InventoryAdjustment", b =>
                 {
                     b.Property<long>("Id")
@@ -710,7 +771,7 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Orders_PaymentStatus", "[PaymentStatus] IN ('Unpaid','Collected')");
 
-                            t.HasCheckConstraint("CK_Orders_Status", "[Status] IN ('Pending','Confirmed','Shipped','Delivered','Cancelled')");
+                            t.HasCheckConstraint("CK_Orders_Status", "[Status] IN ('Pending','Confirmed','Shipped','OutForDelivery','Delivered','Cancelled')");
 
                             t.HasCheckConstraint("CK_Orders_StockRestoredOnlyWhenCancelled", "[StockRestored] = 0 OR [Status] = 'Cancelled'");
 
@@ -959,6 +1020,38 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                     b.HasIndex("Active", "SortOrder");
 
                     b.ToTable("PromotionalBanners", (string)null);
+                });
+
+            modelBuilder.Entity("LumaBeauty.Domain.Settings.StoreSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("DeliveryFee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("FreeShippingThreshold")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StoreSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StoreSettings_DeliveryFee", "[DeliveryFee] >= 0");
+
+                            t.HasCheckConstraint("CK_StoreSettings_FreeShippingThreshold", "[FreeShippingThreshold] >= 0");
+
+                            t.HasCheckConstraint("CK_StoreSettings_Singleton", "[Id] = 1");
+                        });
                 });
 
             modelBuilder.Entity("LumaBeauty.Infrastructure.Identity.ApplicationUser", b =>

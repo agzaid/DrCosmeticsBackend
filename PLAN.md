@@ -153,7 +153,7 @@ component has to change shape. Additions are additive fields only.
 | Admin inventory adjust | `{ productId, variantId, newStock }` | `POST {BASE}/admin/inventory/adjust` | `AdjustVariantStockCommandHandler` |
 | Admin discounts | — / `DiscountCode` / — | `GET/POST {BASE}/admin/discounts`, `DELETE .../{code}` | `GetDiscounts/UpsertDiscount/DeleteDiscount` |
 | Admin banners | `{ banners: [] }` | `PUT {BASE}/admin/banners` | `SaveBannersCommandHandler` |
-| **New**: image upload | multipart | `POST {BASE}/admin/images` | `UploadImageCommandHandler` + `IImageStorage` |
+| **New**: file upload and download | multipart / — | `POST {BASE}/files/images`, `POST {BASE}/files/documents`, `GET {BASE}/files/{id}` | `UploadFileCommandHandler`, `DownloadFileQueryHandler` + `IFileStorage` |
 
 ---
 
@@ -198,21 +198,25 @@ backend/
       Common/         LocalizedText (VO), Money/Currency, ShippingAddress (VO), DomainError, Entity base
     LumaBeauty.Application/        # → Domain only
       Abstractions/   IUnitOfWork, IProductRepository, IOrderRepository, IDiscountRepository,
-                      ICustomerRepository, IIdempotencyStore, IImageStorage, IClock, ICurrentUser,
+                      ICustomerRepository, IIdempotencyStore, IFileStorage, IStoredFileRepository, IClock, ICurrentUser,
                       IProductReadQueries, IOrderReadQueries, IAdminMetricsQueries
-      Catalog/        Commands/ Queries/ Dtos/ Validators/
-      Orders/         PlaceOrderCommandHandler, CancelOrderCommandHandler, ChangeOrderStatusCommandHandler, …
-      Customers/  Inventory/  Promotions/  Administration/
+      UseCases/       <Aggregate>/{Queries,Commands}/<Name>/<Name>Query.cs|Command.cs  (record + handler per file),
+                      <Aggregate>/Common/ (rules), <Aggregate>/Validators/  — Auth, Products, Brands, Categories, Banners,
+                      Discounts, Files, Stock, Competitors, Customers, Addresses, Wishlist, Checkout, Orders,
+                      OrderEntry, Reports, Dashboard
+      Administration/ Auth/ Checkout/ Orders/ …   public DTOs and ports (…Contracts.cs), no use cases
       Common/         Result<T>, ErrorCodes, PricingService (port of shopLogic), AddressValidator
     LumaBeauty.Infrastructure/     # → Application, Domain
       Persistence/    ApplicationDbContext, UnitOfWork, Configurations/*, Interceptors/, Migrations/
       Repositories/   ProductRepository, OrderRepository, DiscountRepository, CustomerRepository, IdempotencyStore
       ReadQueries/    ProductReadQueries, OrderReadQueries, AdminMetricsQueries   (no-tracking + projections)
       Identity/       ApplicationUser, IdentitySeeder, AdminProvisioner
-      Storage/        LocalImageStorage
+      Storage/        FileStorageOptions (the FileStorage settings), LocalFileStorage
       Seed/           DevDataSeeder  (ports server/seedData.ts)
     LumaBeauty.Api/                # → Application, Infrastructure
-      Endpoints/ or Controllers/   thin; Auth, Catalog, Orders, Customer, Admin
+      Controllers/    JSON API: Auth, Catalog, Checkout, Customer, Files, AdminApi (one IMediator each)
+      Areas/Admin/    server-rendered administration pages (/admin)
+      Common/         ApiControllerBase, ApiResults (RFC 7807), GlobalExceptionHandler
       Middleware/     ProblemDetailsExceptionHandler, TraceIdEnricher
       Configuration/  CookieAuth, Cors, RateLimiting, HealthChecks, OpenApi
       wwwroot/        published SPA (prod)
@@ -292,6 +296,8 @@ cancel attempts (`rowversion` on `Order` rejects the loser).
 
 - Database `LumaBeauty` created with `COLLATE Arabic_100_CI_AI`; all text `NVARCHAR`. `LocalizedText`
   mapped as an **owned type** → `NameEn`/`NameAr` columns (matches `{en,ar}` JSON exactly, stays indexable).
+- File records live in their own schema: `document.Files` (everything else is `dbo`). The files themselves are on disk
+  under `FileStorage:RootPath` (`images`, `documents`); a row holds a kind and a generated name, never a path.
 - Money: `decimal(18,2)`; rounding helper `Round2(x) = Math.Round(x, 2, MidpointRounding.AwayFromZero)`
   to match JS `Math.round(x*100)/100` for non-negative amounts. `Currency` stored as `char(3)` default `EGP`.
 - Timestamps: `datetime2(3)` UTC only, written through an `IClock` + a SaveChanges interceptor.
@@ -304,8 +310,9 @@ cancel attempts (`rowversion` on `Order` rejects the loser).
 - Indexes: `Products(Status, CategoryId)`, `Products(BrandId)`, `Products(CreatedAtUtc DESC)`,
   `ProductVariants(ProductId)`, `Orders(CustomerId, CreatedAtUtc DESC)`, `Orders(FulfillmentStatus)`.
 - `rowversion` on `ProductVariant`, `Order`, `DiscountCode`.
-- **Brand trap handled**: `Brand` keeps slug `Id` + unique `Name`; `Product.BrandId` is the FK, while the
-  DTO continues to emit `brand: "<name>"` so the existing UI keeps working.
+- **Brand trap handled**: `Brand` and `Category` carry a minted key (`brand-…`, `cat-…`) plus the readable
+  `Slug` the storefront links with; `Product.BrandId`/`CategoryId` are FKs to the keys, while the DTO still
+  emits `brand: "<name>"` and `category: "<slug>"` so the existing UI keeps working.
 - Migrations: `InitialCreate` (incl. Identity tables) → `dotnet ef migrations script --idempotent`
   produces `backend/db/LumaBeauty.sql` for SSMS review.
 - Dev seed: `DevDataSeeder` ports all 22 products / 41 variants / 5 categories / 6 brands / 3 coupons /
@@ -405,7 +412,7 @@ Integration tests run against a **real, isolated SQL Server database** (`LumaBea
 | `ConnectionStrings:Default` | SQL Server | dev: `Server=localhost;Database=LumaBeauty;Trusted_Connection=True;TrustServerCertificate=True` |
 | `AdminSetup:Email` / `AdminSetup:Password` | first admin | user-secrets / env var only |
 | `Cors:AllowedOrigins` | only if split-origin | empty in same-origin deployments |
-| `Uploads:RootPath`, `Uploads:MaxBytes`, `Uploads:AllowedContentTypes` | image storage | `App_Data/uploads`, 5 MB, jpeg/png/webp |
+| `FileStorage:RootPath` (+ `ImagesFolder`, `DocumentsFolder`, `PublicBasePath`) | where uploaded images and documents live — the one place to move them | required in prod, absolute, outside the app folder; dev: `D:\Programming\luma-beauty`; images `images`, documents `documents`, public path `/media`; limits are code (5 MB images, 8 MB documents) |
 | `DataProtection:KeyPath` | cookie keys across IIS recycles | required in prod |
 | `Pricing:FreeShippingThreshold` / `Pricing:StandardShippingFee` / `Pricing:TaxRate` | money rules | 600 / 50 / 0 |
 

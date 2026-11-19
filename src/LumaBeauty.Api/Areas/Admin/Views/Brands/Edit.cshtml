@@ -3,7 +3,7 @@
     ViewData["Title"] = $"Brand {Model.Brand.Name}";
     ViewData["Editing"] = true;
     var brand = Model.Brand;
-    var productsUrl = brand.ProductCount > 0 ? Url.Action("Index", "Products", new { brand = brand.Id }) : null;
+    var productsUrl = brand.ProductCount > 0 ? Url.Action("Index", "Products", new { brand = brand.Slug }) : null;
 }
 @section Styles {
     <link rel="stylesheet" href="@Url.AdminAsset("css/pages/reference-data.css")">
@@ -16,7 +16,7 @@
     <div class="col-lg-8">
         <div class="card">
             <div class="card-body">
-                <form asp-action="Edit" asp-route-id="@brand.Id" method="post" enctype="multipart/form-data" novalidate>
+                <form asp-action="Edit" asp-route-id="@brand.Id" method="post" novalidate>
                     <partial name="_Form" model="Model.Form" />
                 </form>
             </div>
@@ -29,6 +29,8 @@
                 <dl class="mb-0">
                     <dt>Identifier</dt>
                     <dd class="mono" data-brand-id>@brand.Id</dd>
+                    <dt>Slug</dt>
+                    <dd class="mono" data-brand-slug>@brand.Slug</dd>
                     <dt>Products</dt>
                     <dd class="mb-0" data-products="@brand.ProductCount">
                         @if (productsUrl is not null)
@@ -41,7 +43,7 @@
                         }
                     </dd>
                 </dl>
-                <div class="form-text mt-2">The identifier is made from the name when the brand is created and never changes, so products and links keep working after a rename.</div>
+                <div class="form-text mt-2">The slug is made from the name when the brand is created and never changes, so links keep working after a rename. The identifier is minted with the brand and is what every product points at.</div>
             </div>
         </div>
     </div>

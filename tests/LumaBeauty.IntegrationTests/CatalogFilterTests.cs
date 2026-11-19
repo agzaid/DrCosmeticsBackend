@@ -26,8 +26,8 @@ public sealed class CatalogFilterTests : CatalogTestBase
         string nameEn,
         DateTime createdAt,
         decimal price = 175m,
-        string categoryId = "skincare",
-        string brandId = "glowlab",
+        string categorySlug = "skincare",
+        string brandSlug = "glowlab",
         string[]? skin = null,
         MakeupFinish? finish = MakeupFinish.Satin,
         VariantSpec[]? variants = null) => new()
@@ -35,8 +35,8 @@ public sealed class CatalogFilterTests : CatalogTestBase
             Id = id,
             NameEn = nameEn,
             NameAr = "سيروم أورورا",
-            CategoryId = categoryId,
-            BrandId = brandId,
+            CategorySlug = categorySlug,
+            BrandSlug = brandSlug,
             Price = price,
             SkinTypes = skin ?? new[] { "oily" },
             Finish = finish,
@@ -65,8 +65,8 @@ public sealed class CatalogFilterTests : CatalogTestBase
         }
 
         // Decoys: identical to the family except for exactly one attribute, newest so they would lead page 1.
-        specs.Add(FamilyMember("flt-x-category", "Aurora Decoy Category", DecoyTime, categoryId: "haircare"));
-        specs.Add(FamilyMember("flt-x-brand", "Aurora Decoy Brand", DecoyTime, brandId: "velvet-rouge"));
+        specs.Add(FamilyMember("flt-x-category", "Aurora Decoy Category", DecoyTime, categorySlug: "haircare"));
+        specs.Add(FamilyMember("flt-x-brand", "Aurora Decoy Brand", DecoyTime, brandSlug: "velvet-rouge"));
         specs.Add(FamilyMember("flt-x-price-low", "Aurora Decoy Low", DecoyTime, price: 149.99m));
         specs.Add(FamilyMember("flt-x-price-high", "Aurora Decoy High", DecoyTime, price: 199.01m));
         specs.Add(FamilyMember("flt-x-skin", "Aurora Decoy Skin", DecoyTime, skin: new[] { "dry" }));
@@ -90,7 +90,7 @@ public sealed class CatalogFilterTests : CatalogTestBase
 
         // Luma Signature product outside makeup, so brand-only and category+brand differ.
         specs.Add(FamilyMember(
-            "flt-ls-skin", "Signature Skin Care", DecoyTime, categoryId: "skincare", brandId: "luma-signature"));
+            "flt-ls-skin", "Signature Skin Care", DecoyTime, categorySlug: "skincare", brandSlug: "luma-signature"));
 
         await AddProductsAsync(specs);
     }
@@ -188,23 +188,31 @@ public sealed class CatalogFilterTests : CatalogTestBase
                 || Contains(p["brand"], "Aurora") || Contains(p["subCategory"], "Aurora"),
             new[] { "flt-x-search" });
 
-    [Theory]
-    [InlineData("glowlab")]
-    [InlineData("GlowLab Botanicals")]
-    [InlineData("GLOWLAB")]
-    [InlineData("glowlab botanicals")]
-    public async Task Brand_filter_accepts_slug_or_display_name_case_insensitively(string brand)
-    {
-        await AssertFilterAsync(
-            Q("brand", brand),
+    [Fact]
+    public Task Brand_filter_matches_the_slug_across_all_pages() =>
+        AssertFilterAsync(
+            "brand=glowlab",
             p => p["brand"]!.GetValue<string>() == GlowLab,
             new[] { "flt-x-brand" });
+
+    /// <summary>
+    /// ?brand= carries the slug and nothing else. The display name the slug was made from is not an identifier any
+    /// more, so it selects no product rather than the brand's catalogue.
+    /// </summary>
+    [Fact]
+    public async Task A_brand_display_name_no_longer_filters()
+    {
+        await EnsureFixtureAsync();
+
+        var body = await GetJsonOkAsync(NewSession(), Family + Q("brand", GlowLab));
+
+        Assert.Equal(0, body["total"]!.GetValue<int>());
+        Assert.Equal(0, body["totalPages"]!.GetValue<int>());
+        Assert.Empty(IdsOf(body));
     }
 
-    [Theory]
-    [InlineData("luma-signature")]
-    [InlineData("Luma Signature")]
-    public async Task Luma_signature_brand_matches_by_slug_and_by_display_name(string brand)
+    [Fact]
+    public async Task Luma_signature_brand_matches_by_slug()
     {
         await EnsureFixtureAsync();
         var session = NewSession();
@@ -214,7 +222,7 @@ public sealed class CatalogFilterTests : CatalogTestBase
         Assert.Contains("flt-ls-skin", expected);
         Assert.True(expected.Length > 2);
 
-        var actual = IdsOf(await AllProductsAsync(session, Family + Q("brand", brand), 24));
+        var actual = IdsOf(await AllProductsAsync(session, Family + "brand=luma-signature", 24));
 
         Assert.Equal(expected.OrderBy(id => id, StringComparer.Ordinal), actual.OrderBy(id => id, StringComparer.Ordinal));
         Assert.DoesNotContain(Needle, actual);
@@ -236,13 +244,10 @@ public sealed class CatalogFilterTests : CatalogTestBase
         Assert.True(signature.Count > expected.Length);
         Assert.NotEmpty(expected);
 
-        foreach (var brand in new[] { "luma-signature", "Luma Signature" })
-        {
-            var actual = IdsOf(await AllProductsAsync(session, Family + "category=makeup&" + Q("brand", brand), 24));
+        var actual = IdsOf(await AllProductsAsync(session, Family + "category=makeup&brand=luma-signature", 24));
 
-            Assert.Equal(expected.OrderBy(id => id, StringComparer.Ordinal), actual.OrderBy(id => id, StringComparer.Ordinal));
-            Assert.DoesNotContain("flt-ls-skin", actual);
-        }
+        Assert.Equal(expected.OrderBy(id => id, StringComparer.Ordinal), actual.OrderBy(id => id, StringComparer.Ordinal));
+        Assert.DoesNotContain("flt-ls-skin", actual);
 
         var reverse = IdsOf(await AllProductsAsync(session, Family + "brand=luma-signature&category=skincare", 24));
         Assert.Equal(new[] { "flt-ls-skin" }, reverse);

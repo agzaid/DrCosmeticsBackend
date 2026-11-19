@@ -29,11 +29,12 @@ public sealed class MetricsFixtureTests : AdminTestBase
 
         var byStatus = seeded["ordersByStatus"]!.AsObject();
         Assert.Equal(
-            new[] { "Cancelled", "Confirmed", "Delivered", "Pending", "Shipped" },
+            new[] { "Cancelled", "Confirmed", "Delivered", "OutForDelivery", "Pending", "Shipped" },
             byStatus.Select(pair => pair.Key).OrderBy(key => key, StringComparer.Ordinal).ToArray());
         Assert.Equal(1, byStatus["Pending"]!.GetValue<int>());
         Assert.Equal(0, byStatus["Confirmed"]!.GetValue<int>());
         Assert.Equal(1, byStatus["Shipped"]!.GetValue<int>());
+        Assert.Equal(0, byStatus["OutForDelivery"]!.GetValue<int>());
         Assert.Equal(1, byStatus["Delivered"]!.GetValue<int>());
         Assert.Equal(0, byStatus["Cancelled"]!.GetValue<int>());
 

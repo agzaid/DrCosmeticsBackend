@@ -83,8 +83,8 @@ public sealed class ReportReadQueries : IReportReadQueries
     public async Task<(IReadOnlyList<ProductSalesRow> Rows, ProductSalesTotals Totals)> GetProductSalesAsync(
         DateTime startUtc,
         DateTime endUtcExclusive,
-        string? categoryId,
-        string? brandId,
+        string? categorySlug,
+        string? brandSlug,
         bool byUnits,
         int? limit,
         CancellationToken cancellationToken = default)
@@ -96,8 +96,8 @@ public sealed class ReportReadQueries : IReportReadQueries
             where order.CreatedAtUtc >= startUtc
                 && order.CreatedAtUtc < endUtcExclusive
                 && order.Status != FulfillmentStatus.Cancelled
-                && (categoryId == null || product.CategoryId == categoryId)
-                && (brandId == null || product.BrandId == brandId)
+                && (categorySlug == null || product.Category!.Slug == categorySlug)
+                && (brandSlug == null || product.Brand!.Slug == brandSlug)
             select new
             {
                 ProductId = product.Id,
@@ -206,14 +206,14 @@ public sealed class ReportReadQueries : IReportReadQueries
     }
 
     public async Task<IReadOnlyList<StockVariantRow>> GetStockAsync(
-        string? categoryId, string? brandId, CancellationToken cancellationToken = default)
+        string? categorySlug, string? brandSlug, CancellationToken cancellationToken = default)
     {
         var rows = await _db.ProductVariants
             .AsNoTracking()
             .Where(variant => variant.IsActive
                 && variant.Product!.Status != ProductStatus.Archived
-                && (categoryId == null || variant.Product.CategoryId == categoryId)
-                && (brandId == null || variant.Product.BrandId == brandId))
+                && (categorySlug == null || variant.Product.Category!.Slug == categorySlug)
+                && (brandSlug == null || variant.Product.Brand!.Slug == brandSlug))
             .OrderBy(variant => variant.Product!.Name.En)
             .ThenBy(variant => variant.ProductId)
             .ThenBy(variant => variant.SortOrder)
@@ -257,13 +257,13 @@ public sealed class ReportReadQueries : IReportReadQueries
             .AsNoTracking()
             .OrderBy(category => category.SortOrder)
             .ThenBy(category => category.Name.En)
-            .Select(category => new ReportOption(category.Id, category.Name.En))
+            .Select(category => new ReportOption(category.Slug, category.Name.En))
             .ToListAsync(cancellationToken);
 
         var brands = await _db.Brands
             .AsNoTracking()
             .OrderBy(brand => brand.Name)
-            .Select(brand => new ReportOption(brand.Id, brand.Name))
+            .Select(brand => new ReportOption(brand.Slug, brand.Name))
             .ToListAsync(cancellationToken);
 
         return new ReportFilterOptions(categories, brands);

@@ -32,7 +32,7 @@ public interface IProductRepository
 
     Task<bool> SkuExistsAsync(string sku, string? exceptVariantId, CancellationToken cancellationToken = default);
 
-    Task<Brand?> FindBrandAsync(string brandIdOrName, CancellationToken cancellationToken = default);
+    Task<Brand?> FindBrandAsync(string brandId, CancellationToken cancellationToken = default);
 
     Task<Category?> FindCategoryAsync(string categoryId, CancellationToken cancellationToken = default);
 
@@ -87,7 +87,7 @@ public interface IOrderRepository
         DateTime nowUtc,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Guarded COD collection: only unpaid orders that are shipped or delivered.</summary>
+    /// <summary>Guarded COD collection: only unpaid orders that have left the shelf.</summary>
     Task<int> TryCollectPaymentAsync(
         string orderId,
         decimal amount,

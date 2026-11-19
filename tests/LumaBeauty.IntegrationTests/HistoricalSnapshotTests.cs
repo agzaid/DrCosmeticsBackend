@@ -62,11 +62,12 @@ public sealed class HistoricalSnapshotTests : CustomerTestBase
         var snapshot = await PlaceSnapshotOrderAsync();
         var otherBrand = await ScalarAsync<string>(
             "SELECT TOP 1 Name FROM Brands WHERE Name <> 'Luma Signature' ORDER BY Name");
+        var otherBrandId = await BrandKeyAsync(otherBrand);
 
         var edit = await EditProductAsync(snapshot.Admin, snapshot.Product.ProductId, node =>
         {
             node["name"] = new JsonObject { ["en"] = "Renamed After Purchase", ["ar"] = "اسم جديد بعد الشراء" };
-            node["brand"] = otherBrand;
+            node["brandId"] = otherBrandId;
             node["price"] = 999m;
             var variant = node["variants"]![0]!;
             variant["sku"] = $"{snapshot.Product.Sku}-V2";

@@ -1,3 +1,5 @@
+using LumaBeauty.Application.UseCases.Orders.Queries.GetAdminOrders;
+
 namespace LumaBeauty.Application.Common;
 
 public sealed record LocalizedDto(string En, string Ar)
@@ -24,8 +26,19 @@ public sealed class ProductDto
 {
     public string Id { get; init; } = string.Empty;
     public LocalizedDto Name { get; init; } = LocalizedDto.Empty;
+
+    /// <summary>The brand's key. What a product is saved against.</summary>
+    public string BrandId { get; init; } = string.Empty;
+
+    /// <summary>The brand's name, as a shopper reads it.</summary>
     public string Brand { get; init; } = string.Empty;
+
+    /// <summary>The category's key. What a product is saved against.</summary>
+    public string CategoryId { get; init; } = string.Empty;
+
+    /// <summary>The category's slug, which is what a storefront link and the catalogue filter carry.</summary>
     public string Category { get; init; } = string.Empty;
+
     public string? SubCategory { get; init; }
     public LocalizedDto Description { get; init; } = LocalizedDto.Empty;
     public LocalizedDto Ingredients { get; init; } = LocalizedDto.Empty;
@@ -49,12 +62,13 @@ public sealed class ProductDto
 
 public sealed record CategoryDto(
     string Id,
+    string Slug,
     LocalizedDto Name,
     LocalizedDto Description,
     string IconName,
     string ImageUrl);
 
-public sealed record BrandDto(string Id, string Name, string Origin, string? LogoUrl);
+public sealed record BrandDto(string Id, string Slug, string Name, string Origin, string? LogoUrl);
 
 public sealed record BannerDto(
     string Id,
@@ -247,19 +261,11 @@ public sealed class AdminMetricsDto
     public List<LowStockItemDto> LowStockItems { get; init; } = new();
 }
 
-public sealed record AdminOrderSearchRequest
-{
-    public string? Status { get; init; }
-    public string? Search { get; init; }
-    public int Page { get; init; } = 1;
-    public int PageSize { get; init; } = 20;
-}
-
 public interface IAdminOrderReadQueries
 {
     Task<OrderDto?> GetByIdAsync(string orderId, CancellationToken cancellationToken = default);
 
-    Task<PagedOrdersDto> SearchAsync(AdminOrderSearchRequest request, CancellationToken cancellationToken = default);
+    Task<PagedOrdersDto> SearchAsync(GetAdminOrdersQuery query, CancellationToken cancellationToken = default);
 }
 
 public interface IAdminMetricsQueries
