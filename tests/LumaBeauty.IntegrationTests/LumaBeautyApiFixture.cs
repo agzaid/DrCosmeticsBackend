@@ -6,6 +6,7 @@ using LumaBeauty.Infrastructure.Persistence;
 using LumaBeauty.Infrastructure.Seed;
 using LumaBeauty.Infrastructure.Checkout;
 using LumaBeauty.Infrastructure.Maintenance;
+using LumaBeauty.Infrastructure.PriceScraping;
 using LumaBeauty.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -98,6 +99,11 @@ public sealed class LumaBeautyApiFixture : WebApplicationFactory<Program>, IAsyn
             services.AddSingleton(new IdempotencyOptions(ReservationTimeoutSeconds: 120, LockTimeoutSeconds: 1));
             services.RemoveAll<RetentionOptions>();
             services.AddSingleton(new RetentionOptions(Enabled: false));
+
+            // The automatic price check's timer never races a test either: its runner is called directly, and the pause
+            // between pages (a courtesy to other shops' servers) would only slow the tests down.
+            services.RemoveAll<ScraperOptions>();
+            services.AddSingleton(new ScraperOptions { Schedule = new ScraperScheduleOptions { Enabled = false, PauseMilliseconds = 0 } });
 
             // Program resolves the storage root before these configuration overrides exist, so the options are
             // replaced directly; uploads from tests must never land in the source tree or the developer's folder.

@@ -30,6 +30,7 @@ INSERT INTO @probes (Allowed, Label, Statement) VALUES
     (1, N'insert file records',             N'INSERT INTO document.Files (Id, Kind, OriginalName, StoredName, ContentType, SizeBytes, UploadedAtUtc) SELECT NEWID(), N''Image'', N''probe'', N''probe'', N''image/png'', 1, SYSUTCDATETIME() WHERE 1 = 0'),
     (1, N'delete file records',             N'DELETE FROM document.Files WHERE 1 = 0'),
     (1, N'take the next order number',      N'SELECT NEXT VALUE FOR dbo.OrderNumberSeq'),
+    (1, N'take the next invoice number',    N'SELECT NEXT VALUE FOR dbo.InvoiceNumberSeq'),
     (0, N'create a table',                  N'CREATE TABLE dbo.__luma_probe (Id int)'),
     (0, N'create a table in the document schema', N'CREATE TABLE document.__luma_probe (Id int)'),
     (0, N'alter a table',                   N'ALTER TABLE dbo.Brands ADD __luma_probe int NULL'),

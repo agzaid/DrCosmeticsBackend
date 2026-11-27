@@ -149,5 +149,24 @@ public sealed partial class ApplicationDbContext
             entity.Property(history => history.Note).HasMaxLength(500);
             entity.HasIndex(history => history.OrderId);
         });
+
+        modelBuilder.Entity<Invoice>(entity =>
+        {
+            entity.ToTable("Invoices");
+            entity.HasKey(invoice => invoice.Id);
+            entity.Property(invoice => invoice.Id).HasMaxLength(64);
+            entity.Property(invoice => invoice.OrderId).HasMaxLength(64).IsRequired();
+            entity.Property(invoice => invoice.InvoiceNumber)
+                .HasMaxLength(32)
+                .UseCollation(MachineKeyCollation)
+                .IsRequired();
+            entity.HasIndex(invoice => invoice.InvoiceNumber).IsUnique();
+            entity.HasIndex(invoice => invoice.OrderId).IsUnique();
+
+            entity.HasOne(invoice => invoice.Order)
+                .WithOne(order => order.Invoice)
+                .HasForeignKey<Invoice>(invoice => invoice.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 }

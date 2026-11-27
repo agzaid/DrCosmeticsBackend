@@ -90,6 +90,9 @@ public sealed class ScraperOptions
 
     public BrowserScraperOptions Browser { get; init; } = new();
 
+    /// <summary>The automatic daily check. When it runs is set by an administrator and kept in the database.</summary>
+    public ScraperScheduleOptions Schedule { get; init; } = new();
+
     public TimeSpan Timeout => TimeSpan.FromSeconds(Math.Clamp(TimeoutSeconds, 5, 120));
 
     public int MaxPageBytes => Math.Clamp(MaxPageKilobytes, 256, 16_384) * 1024;
@@ -100,6 +103,20 @@ public sealed class ScraperOptions
 
     public static ScraperOptions Load(IConfiguration configuration) =>
         configuration.GetSection("Scraper").Get<ScraperOptions>() ?? new ScraperOptions();
+}
+
+public sealed class ScraperScheduleOptions
+{
+    /// <summary>Whether this host carries out the automatic check at all. Off in tests, which call the runner directly.</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>
+    /// The wait between two pages of one run, so another shop sees one visitor at a time (the "check all" button waits a
+    /// second as well).
+    /// </summary>
+    public int PauseMilliseconds { get; init; } = 1000;
+
+    public TimeSpan Pause => TimeSpan.FromMilliseconds(Math.Clamp(PauseMilliseconds, 0, 60_000));
 }
 
 public sealed class BrowserScraperOptions

@@ -12,7 +12,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken">
-    <title>@(pageTitle is null ? "Luma Admin" : $"{pageTitle} - Luma Admin")</title>
+    <title>@(pageTitle is null ? "Dr Cosmetics Admin" : $"{pageTitle} - Dr Cosmetics Admin")</title>
     <link rel="icon" type="image/svg+xml" href="@Url.AdminAsset("img/favicon.svg")">
     <link rel="stylesheet" href="@Url.AdminAsset("vendor/bootstrap-5.3.8/css/bootstrap.min.css")">
     <link rel="stylesheet" href="@Url.AdminAsset("vendor/bootstrap-icons-1.13.2/bootstrap-icons.min.css")">
@@ -24,7 +24,7 @@
     <div class="admin-sidebar-wrap">
         <aside id="adminSidebar" class="admin-sidebar offcanvas-lg offcanvas-start" tabindex="-1" aria-labelledby="adminSidebarLabel">
             <div class="admin-brand">
-                <a id="adminSidebarLabel" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Luma <span>Admin</span></a>
+                <a id="adminSidebarLabel" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Dr Cosmetics <span>Admin</span></a>
                 <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#adminSidebar" aria-label="Close menu"></button>
             </div>
             <nav class="admin-nav" aria-label="Main">

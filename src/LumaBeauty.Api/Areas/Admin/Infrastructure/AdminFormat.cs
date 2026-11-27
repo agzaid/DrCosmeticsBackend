@@ -10,7 +10,7 @@ namespace LumaBeauty.Api.Areas.Admin.Infrastructure;
 public static partial class AdminFormat
 {
     /// <summary>The time zone of the shop: where "today" and "this month" are decided.</summary>
-    public static readonly TimeZoneInfo StoreTimeZone = FindStoreTimeZone();
+    public static readonly TimeZoneInfo StoreTimeZone = global::LumaBeauty.Application.Common.StoreTimeZone.Zone;
 
     public static string Money(decimal amount) =>
         amount.ToString("N2", CultureInfo.InvariantCulture) + " EGP";
@@ -58,24 +58,4 @@ public static partial class AdminFormat
     public static DateTime EndOfStoreDayUtc(DateOnly date) =>
         TimeZoneInfo.ConvertTimeToUtc(
             date.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified).AddTicks(-1), StoreTimeZone);
-
-    private static TimeZoneInfo FindStoreTimeZone()
-    {
-        // The IANA name works on Linux and, with ICU, on current Windows; the Windows name covers older hosts.
-        foreach (var id in new[] { "Africa/Cairo", "Egypt Standard Time" })
-        {
-            try
-            {
-                return TimeZoneInfo.FindSystemTimeZoneById(id);
-            }
-            catch (TimeZoneNotFoundException)
-            {
-            }
-            catch (InvalidTimeZoneException)
-            {
-            }
-        }
-
-        return TimeZoneInfo.Utc;
-    }
 }

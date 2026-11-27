@@ -25,9 +25,9 @@ public sealed class FileStorageOptionsTests
     {
         var options = Read(With());
 
-        Assert.Equal(Path.Combine(App, "App_Data"), options.RootPath);
-        Assert.Equal(Path.Combine(App, "App_Data", "images"), options.ImagesPath);
-        Assert.Equal(Path.Combine(App, "App_Data", "documents"), options.DocumentsPath);
+        Assert.Equal(Path.Combine(App, "uploads"), options.RootPath);
+        Assert.Equal(Path.Combine(App, "uploads", "images"), options.ImagesPath);
+        Assert.Equal(Path.Combine(App, "uploads", "documents"), options.DocumentsPath);
         Assert.Equal("/media", options.PublicBasePath);
     }
 

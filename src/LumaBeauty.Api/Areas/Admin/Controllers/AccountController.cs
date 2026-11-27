@@ -13,11 +13,6 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace LumaBeauty.Api.Areas.Admin.Controllers;
 
-/// <summary>
-/// Sign-in, sign-out and the access-denied page. The cookie is the one the storefront uses, so a session started here
-/// is also valid for the JSON API and the other way round; what differs is only who may start one here: an account
-/// without the admin role is told the credentials are wrong and is not signed in at all.
-/// </summary>
 public sealed class AccountController : AdminControllerBase
 {
     private readonly IMediator _mediator;
@@ -54,10 +49,6 @@ public sealed class AccountController : AdminControllerBase
         return View(model);
     }
 
-    /// <summary>
-    /// Open to anyone, signed in or not: a customer who landed on the access-denied page must be able to leave too,
-    /// and signing out when nobody is signed in is harmless.
-    /// </summary>
     [HttpPost, AllowAnonymous]
     public async Task<IActionResult> Logout()
     {

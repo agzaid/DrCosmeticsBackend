@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Serilog;
 
 var setupAdmin = args.Contains(AdminSetupCommand.Flag);
 var builder = WebApplication.CreateBuilder(args.Where(arg => arg != AdminSetupCommand.Flag).ToArray());
@@ -32,6 +33,35 @@ if (configurationProblems.Count > 0)
         $"Invalid configuration for the '{builder.Environment.EnvironmentName}' environment:{Environment.NewLine}"
         + string.Join(Environment.NewLine, configurationProblems.Select(problem => $" - {problem}")));
 }
+
+// Serilog replaces the default logger: everything ILogger receives (including GlobalExceptionHandler's unhandled
+// exception entry) goes to the console and to a rolling file in <app folder>\logs, so on the host it is found beside
+// the site files. Levels come from the "Logging:LogLevel" section already in appsettings.
+builder.Host.UseSerilog((context, services, logger) =>
+{
+    var levels = context.Configuration.GetSection("Logging:LogLevel");
+    var minimum = Enum.TryParse<Serilog.Events.LogEventLevel>(levels["Default"], true, out var parsed)
+        ? parsed
+        : Serilog.Events.LogEventLevel.Information;
+
+    logger.MinimumLevel.Is(minimum);
+    foreach (var entry in levels.GetChildren().Where(child => child.Key != "Default"))
+    {
+        if (Enum.TryParse<Serilog.Events.LogEventLevel>(entry.Value, true, out var level))
+        {
+            logger.MinimumLevel.Override(entry.Key, level);
+        }
+    }
+
+    logger
+        .Enrich.FromLogContext()
+        .WriteTo.Console()
+        .WriteTo.File(
+            Path.Combine(context.HostingEnvironment.ContentRootPath, "logs", "luma-.log"),
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 30,
+            shared: true);
+});
 
 builder.Services.AddLumaBeautyInfrastructure(
     builder.Configuration, builder.Environment.ContentRootPath, isDevelopment);

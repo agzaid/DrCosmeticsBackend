@@ -81,6 +81,7 @@ public static class DependencyInjection
         services.AddScoped<IIdempotencyStore, IdempotencyStore>();
         services.AddScoped<IGuestSessionStore, GuestSessionStore>();
         services.AddScoped<IOrderNumberGenerator, OrderNumberGenerator>();
+        services.AddScoped<IInvoiceIssuer, InvoiceIssuer>();
         services.AddScoped<IQuoteTokenService, QuoteTokenService>();
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IFileStorage, LocalFileStorage>();

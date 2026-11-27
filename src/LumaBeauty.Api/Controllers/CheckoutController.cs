@@ -7,6 +7,7 @@ using LumaBeauty.Application.UseCases.Checkout.Commands.PlaceOrder;
 using LumaBeauty.Application.UseCases.Checkout.Queries.GetCheckoutAttempt;
 using LumaBeauty.Application.UseCases.Checkout.Queries.QuoteCheckout;
 using LumaBeauty.Application.UseCases.Orders.Commands.CancelOrder;
+using LumaBeauty.Application.UseCases.Orders.Commands.IssueInvoice;
 using LumaBeauty.Application.UseCases.Orders.Queries.GetOrder;
 using LumaBeauty.Infrastructure;
 using LumaBeauty.Infrastructure.Checkout;
@@ -126,6 +127,18 @@ public sealed class CheckoutController : ApiControllerBase
         var viewer = await _viewers.ResolveAsync(cancellationToken);
         var result = await _mediator.Send(
             new GetOrderQuery(id, viewer.CustomerId, viewer.GuestSessionId), cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(new { order = result.Value })
+            : ProblemFrom(result.Error!);
+    }
+
+    [HttpPost("orders/{id}/invoice", Name = "IssueOrderInvoice")]
+    public async Task<IActionResult> IssueInvoice([FromRoute] string id, CancellationToken cancellationToken)
+    {
+        var viewer = await _viewers.ResolveAsync(cancellationToken);
+        var result = await _mediator.Send(
+            new IssueInvoiceCommand(id, false, viewer.CustomerId, viewer.GuestSessionId), cancellationToken);
 
         return result.IsSuccess
             ? Ok(new { order = result.Value })

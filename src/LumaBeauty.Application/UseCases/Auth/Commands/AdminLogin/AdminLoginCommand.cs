@@ -6,12 +6,6 @@ namespace LumaBeauty.Application.UseCases.Auth.Commands.AdminLogin;
 
 public sealed record AdminLoginCommand(string? Email, string? Password) : IRequest<Result<string>>;
 
-/// <summary>
-/// Sign-in for the administration pages. Correct credentials are not enough: the account must also hold the admin
-/// role. A customer's correct password gets the same answer as a wrong one, and so does an account whose sign-in is
-/// paused after too many wrong passwords, so the form cannot be used to find out which addresses belong to accounts,
-/// what they are, or whether someone has just been guessing at them.
-/// </summary>
 public sealed class AdminLoginCommandHandler
     : IRequestHandler<AdminLoginCommand, Result<string>>
 {

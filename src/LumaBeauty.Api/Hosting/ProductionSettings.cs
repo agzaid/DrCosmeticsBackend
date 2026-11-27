@@ -31,9 +31,14 @@ public static class ProductionSettings
 
         RequireDurableFolder(configuration, environment, "DataProtection:KeysPath", problems,
             "it holds the key ring that signs sign-in cookies; losing it signs every user out");
-        RequireDurableFolder(configuration, environment, "FileStorage:RootPath", problems,
-            "uploaded images and documents must survive a redeploy; this replaces Uploads:RootPath, "
-            + "and the files that were in it belong in the 'images' folder under the new path");
+        // Uploads default to uploads inside the application folder so they sit beside the site files in the host's
+        // file manager. An explicit RootPath must still be absolute. A redeploy that wipes the site folder must
+        // preserve uploads (or point RootPath elsewhere).
+        var storageRoot = configuration["FileStorage:RootPath"];
+        if (!string.IsNullOrWhiteSpace(storageRoot) && !Path.IsPathFullyQualified(storageRoot))
+        {
+            problems.Add("FileStorage:RootPath must be an absolute path, or empty to use uploads under the application.");
+        }
 
         var allowedHosts = configuration["AllowedHosts"];
         if (string.IsNullOrWhiteSpace(allowedHosts) || allowedHosts.Split(';').Any(host => host.Trim() == "*"))

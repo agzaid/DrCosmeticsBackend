@@ -22,6 +22,8 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence("InvoiceNumberSeq");
+
             modelBuilder.HasSequence("OrderNumberSeq")
                 .StartsAt(100001L);
 
@@ -466,6 +468,54 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LumaBeauty.Domain.Competitors.ScraperSchedule", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LastRunDone")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LastRunFinishedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("LastRunFound")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("LastRunInterrupted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastRunStartedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("LastRunTotal")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TimeOfDayMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ScraperSchedules", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ScraperSchedules_Run", "[LastRunFound] >= 0 AND [LastRunFound] <= [LastRunDone] AND [LastRunDone] <= [LastRunTotal]");
+
+                            t.HasCheckConstraint("CK_ScraperSchedules_Singleton", "[Id] = 1");
+
+                            t.HasCheckConstraint("CK_ScraperSchedules_TimeOfDay", "[TimeOfDayMinutes] BETWEEN 0 AND 1439");
+                        });
+                });
+
             modelBuilder.Entity("LumaBeauty.Domain.Customers.CustomerAddress", b =>
                 {
                     b.Property<string>("Id")
@@ -645,6 +695,37 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("InventoryAdjustments");
+                });
+
+            modelBuilder.Entity("LumaBeauty.Domain.Orders.Invoice", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("InvoiceNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTime>("IssuedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("OrderId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceNumber")
+                        .IsUnique();
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.ToTable("Invoices", (string)null);
                 });
 
             modelBuilder.Entity("LumaBeauty.Domain.Orders.Order", b =>
@@ -1534,6 +1615,17 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LumaBeauty.Domain.Orders.Invoice", b =>
+                {
+                    b.HasOne("LumaBeauty.Domain.Orders.Order", "Order")
+                        .WithOne("Invoice")
+                        .HasForeignKey("LumaBeauty.Domain.Orders.Invoice", "OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("LumaBeauty.Domain.Orders.Order", b =>
                 {
                     b.OwnsOne("LumaBeauty.Domain.Common.ShippingAddress", "ShippingAddress", b1 =>
@@ -1878,6 +1970,8 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LumaBeauty.Domain.Orders.Order", b =>
                 {
+                    b.Navigation("Invoice");
+
                     b.Navigation("Items");
 
                     b.Navigation("StatusHistory");

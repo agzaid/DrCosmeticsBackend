@@ -96,6 +96,12 @@ public interface IOrderNumberGenerator
     Task<string> NextAsync(CancellationToken cancellationToken = default);
 }
 
+/// <summary>Issues an order's invoice number exactly once; later calls return the stored one.</summary>
+public interface IInvoiceIssuer
+{
+    Task EnsureIssuedAsync(string orderId, CancellationToken cancellationToken = default);
+}
+
 public sealed record QuotePayloadLine(string VariantId, int Quantity, decimal UnitPrice, decimal LineTotal);
 
 public sealed record QuotePayload(

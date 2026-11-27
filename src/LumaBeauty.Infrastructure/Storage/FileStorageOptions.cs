@@ -40,7 +40,7 @@ public sealed record FileStorageOptions(
     };
 
     /// <summary>
-    /// Reads and checks the settings. A blank <c>RootPath</c> means <c>App_Data</c> under the application, which is
+    /// Reads and checks the settings. A blank <c>RootPath</c> means <c>uploads</c> under the application, which is
     /// fine for development and refused outside it (the host's production checks require an absolute path, because a
     /// redeploy replaces the application folder); a relative one is taken from the application folder too. A setting
     /// that cannot work stops the host at startup with the name of the setting, not at the first upload.
@@ -51,7 +51,7 @@ public sealed record FileStorageOptions(
 
         var root = section["RootPath"];
         var rootPath = string.IsNullOrWhiteSpace(root)
-            ? Path.Combine(contentRoot, "App_Data")
+            ? Path.Combine(contentRoot, "uploads")
             : Path.GetFullPath(root.Trim(), contentRoot);
 
         var images = FolderName(section, "ImagesFolder", DefaultImagesFolder);

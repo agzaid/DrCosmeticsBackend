@@ -14,6 +14,7 @@ using LumaBeauty.Application.UseCases.Discounts.Commands.CreateDiscount;
 using LumaBeauty.Application.UseCases.Discounts.Queries.GetDiscounts;
 using LumaBeauty.Application.UseCases.Orders.Commands.ChangeOrderStatus;
 using LumaBeauty.Application.UseCases.Orders.Commands.CollectPayment;
+using LumaBeauty.Application.UseCases.Orders.Commands.IssueInvoice;
 using LumaBeauty.Application.UseCases.Orders.Queries.GetAdminOrders;
 using LumaBeauty.Application.UseCases.Products.Commands.ArchiveProduct;
 using LumaBeauty.Application.UseCases.Products.Commands.CreateProduct;
@@ -152,6 +153,15 @@ public sealed class AdminApiController : ApiControllerBase
             new CollectPaymentCommand(id, request.Amount, request.Note, _currentUser.Id ?? "admin"),
             cancellationToken);
 
+        return result.IsSuccess
+            ? Ok(new { order = result.Value })
+            : ProblemFrom(result.Error!);
+    }
+
+    [HttpPost("orders/{id}/invoice", Name = "IssueAdminOrderInvoice")]
+    public async Task<IActionResult> IssueInvoice([FromRoute] string id, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new IssueInvoiceCommand(id, true, null, null), cancellationToken);
         return result.IsSuccess
             ? Ok(new { order = result.Value })
             : ProblemFrom(result.Error!);

@@ -50,6 +50,7 @@ public sealed class StagingFactory : WebApplicationFactory<Program>, IAsyncLifet
         ["FileStorage:RootPath"] = StoragePath,
         ["AllowedHosts"] = "shop.example.com;localhost",
         ["Retention:Enabled"] = "false",
+        ["Scraper:Schedule:Enabled"] = "false",
         ["Hosting:RedirectToHttps"] = "false",
         [WebHostDefaults.WebRootKey] = WebRootPath
     };

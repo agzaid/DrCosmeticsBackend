@@ -164,6 +164,8 @@ public sealed class OrderDto
 {
     public string Id { get; init; } = string.Empty;
     public string OrderNumber { get; init; } = string.Empty;
+    public string? InvoiceNumber { get; init; }
+    public DateTime? InvoiceIssuedAt { get; init; }
     public string? CustomerId { get; init; }
     public string? CustomerEmail { get; init; }
     public ShippingAddressDto ShippingAddress { get; init; } = new("", "", "", "", "", null, null);

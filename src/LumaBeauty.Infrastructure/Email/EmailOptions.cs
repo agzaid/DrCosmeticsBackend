@@ -36,7 +36,7 @@ public sealed class EmailOptions
 {
     public string FromAddress { get; init; } = string.Empty;
 
-    public string FromName { get; init; } = "Luma Beauty";
+    public string FromName { get; init; } = "Dr Cosmetics";
 
     public SmtpOptions Smtp { get; init; } = new();
 

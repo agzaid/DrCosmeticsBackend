@@ -65,5 +65,21 @@ public sealed partial class ApplicationDbContext
 
             entity.HasIndex(link => link.LastPriceId);
         });
+
+        modelBuilder.Entity<ScraperSchedule>(entity =>
+        {
+            entity.ToTable("ScraperSchedules", table =>
+            {
+                table.HasCheckConstraint("CK_ScraperSchedules_Singleton", "[Id] = 1");
+                table.HasCheckConstraint("CK_ScraperSchedules_TimeOfDay", "[TimeOfDayMinutes] BETWEEN 0 AND 1439");
+                table.HasCheckConstraint(
+                    "CK_ScraperSchedules_Run",
+                    "[LastRunFound] >= 0 AND [LastRunFound] <= [LastRunDone] AND [LastRunDone] <= [LastRunTotal]");
+            });
+
+            entity.HasKey(schedule => schedule.Id);
+            entity.Property(schedule => schedule.Id).ValueGeneratedNever();
+            entity.Property(schedule => schedule.UpdatedBy).HasMaxLength(450);
+        });
     }
 }

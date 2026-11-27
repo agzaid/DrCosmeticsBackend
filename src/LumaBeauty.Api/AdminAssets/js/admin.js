@@ -167,5 +167,12 @@
     }
   });
 
+  // Notices that survived a redirect arrive as hidden toasts (see Shared/_Flash.cshtml); show them.
+  if (window.bootstrap) {
+    document.querySelectorAll('[data-flash-toast]').forEach(function (element) {
+      window.bootstrap.Toast.getOrCreateInstance(element).show();
+    });
+  }
+
   window.LumaAdmin = { csrfToken: csrfToken, request: request, confirm: askConfirmation };
 })();

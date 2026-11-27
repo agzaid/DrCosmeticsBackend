@@ -38,6 +38,7 @@ ALTER ROLE [db_datawriter] ADD MEMBER [luma_app_runtime];
 
 -- NEXT VALUE FOR needs UPDATE on the sequence.
 GRANT UPDATE ON OBJECT::[dbo].[OrderNumberSeq] TO [luma_app_runtime];
+GRANT UPDATE ON OBJECT::[dbo].[InvoiceNumberSeq] TO [luma_app_runtime];
 GO
 
 IF DATABASE_PRINCIPAL_ID(N'$(AppPrincipal)') IS NULL

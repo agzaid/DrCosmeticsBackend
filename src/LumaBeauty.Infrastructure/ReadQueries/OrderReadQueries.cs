@@ -67,6 +67,8 @@ public sealed class OrderReadQueries : IOrderReadQueries
     {
         Id = row.Id,
         OrderNumber = row.OrderNumber,
+        InvoiceNumber = row.InvoiceNumber,
+        InvoiceIssuedAt = row.InvoiceIssuedAtUtc is { } issued ? Utc(issued) : null,
         CustomerId = row.CustomerId,
         CustomerEmail = row.CustomerEmail,
         ShippingAddress = new ShippingAddressDto(
@@ -122,6 +124,8 @@ public sealed class OrderReadQueries : IOrderReadQueries
         {
             Id = order.Id,
             OrderNumber = order.OrderNumber,
+            InvoiceNumber = order.Invoice != null ? order.Invoice.InvoiceNumber : null,
+            InvoiceIssuedAtUtc = order.Invoice != null ? order.Invoice.IssuedAtUtc : null,
             CustomerId = order.CustomerId,
             CustomerEmail = order.CustomerEmail,
             AddressFullName = order.ShippingAddress.FullName,
@@ -180,6 +184,8 @@ public sealed class OrderReadQueries : IOrderReadQueries
 
         public string Id { get; set; } = string.Empty;
         public string OrderNumber { get; set; } = string.Empty;
+        public string? InvoiceNumber { get; set; }
+        public DateTime? InvoiceIssuedAtUtc { get; set; }
         public string? CustomerId { get; set; }
         public string? CustomerEmail { get; set; }
         public string AddressFullName { get; set; } = string.Empty;

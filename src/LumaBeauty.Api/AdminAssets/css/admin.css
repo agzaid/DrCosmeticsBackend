@@ -88,6 +88,15 @@ h1, h2, h3, .h1, .h2, .h3 {
 .alert-success { --bs-alert-color: #1d6b3a; --bs-alert-bg: #e3f3e7; --bs-alert-border-color: #cde8d4; }
 .alert-warning { --bs-alert-color: #8a5a00; --bs-alert-bg: #fdf0d4; --bs-alert-border-color: #f6dea5; }
 .alert-danger { --bs-alert-color: #9b2335; --bs-alert-bg: #fbe1e4; --bs-alert-border-color: #f3c4ca; }
+/* Flash notices are toasts in the top-right corner, so they show wherever the page is scrolled. */
+.flash-toasts { z-index: 1090; width: min(26rem, 100vw); }
+.flash-toast { border-radius: 0.9rem; border: 1px solid var(--flash-border); background: var(--flash-bg); color: var(--flash-color); box-shadow: 0 0.5rem 1.5rem rgba(59, 35, 50, 0.18); }
+.flash-toast .toast-body { flex: 1; padding: 0.85rem 0.5rem 0.85rem 0; font-weight: 500; }
+.flash-toast-icon { padding: 0.8rem 0.6rem 0.8rem 1rem; font-size: 1.1rem; }
+.flash-info { --flash-color: #3b2332; --flash-bg: #f3e7e4; --flash-border: #e8d6d1; }
+.flash-success { --flash-color: #1d6b3a; --flash-bg: #e3f3e7; --flash-border: #cde8d4; }
+.flash-warning { --flash-color: #8a5a00; --flash-bg: #fdf0d4; --flash-border: #f6dea5; }
+.flash-danger { --flash-color: #9b2335; --flash-bg: #fbe1e4; --flash-border: #f3c4ca; }
 /* Forms */
 .form-control, .form-select { border-radius: 0.75rem; }
 .form-label { font-weight: 600; font-size: 0.875rem; }

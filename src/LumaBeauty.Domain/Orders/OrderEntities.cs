@@ -78,6 +78,24 @@ public sealed class Order
 
     public List<OrderItem> Items { get; set; } = new();
     public List<OrderStatusHistory> StatusHistory { get; set; } = new();
+    public Invoice? Invoice { get; set; }
+}
+
+/// <summary>
+/// The invoice issued for an order. Issued once, on first request, and never changes afterwards, so the number
+/// printed today is the number found tomorrow. At most one invoice exists per order.
+/// </summary>
+public sealed class Invoice
+{
+    public string Id { get; set; } = string.Empty;
+    public string OrderId { get; set; } = string.Empty;
+
+    /// <summary>Sequential display number, e.g. <c>INV-000042</c>. Unique.</summary>
+    public string InvoiceNumber { get; set; } = string.Empty;
+
+    public DateTime IssuedAtUtc { get; set; }
+
+    public Order? Order { get; set; }
 }
 
 public sealed class OrderItem

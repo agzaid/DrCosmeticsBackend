@@ -40,7 +40,7 @@ public static class IdentitySeeder
                     users,
                     adminEmail,
                     adminPassword,
-                    configuration["AdminSetup:FullName"] ?? "Luma Administrator",
+                    configuration["AdminSetup:FullName"] ?? "Dr Cosmetics Administrator",
                     configuration["AdminSetup:UserId"] is { Length: > 0 } adminId ? adminId : "user-admin");
 
                 if (created.Succeeded)

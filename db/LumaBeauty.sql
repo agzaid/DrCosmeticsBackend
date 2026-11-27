@@ -1295,3 +1295,165 @@ END;
 
 COMMIT;
 GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261114213943_AddDeliverySettingsAndOutForDelivery'
+)
+BEGIN
+    ALTER TABLE [Orders] DROP CONSTRAINT [CK_Orders_Status];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261114213943_AddDeliverySettingsAndOutForDelivery'
+)
+BEGIN
+    CREATE TABLE [StoreSettings] (
+        [Id] int NOT NULL,
+        [DeliveryFee] decimal(18,2) NOT NULL,
+        [FreeShippingThreshold] decimal(18,2) NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        [UpdatedBy] nvarchar(450) NULL,
+        CONSTRAINT [PK_StoreSettings] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_StoreSettings_DeliveryFee] CHECK ([DeliveryFee] >= 0),
+        CONSTRAINT [CK_StoreSettings_FreeShippingThreshold] CHECK ([FreeShippingThreshold] >= 0),
+        CONSTRAINT [CK_StoreSettings_Singleton] CHECK ([Id] = 1)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261114213943_AddDeliverySettingsAndOutForDelivery'
+)
+BEGIN
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Id', N'DeliveryFee', N'FreeShippingThreshold', N'UpdatedAtUtc', N'UpdatedBy') AND [object_id] = OBJECT_ID(N'[StoreSettings]'))
+        SET IDENTITY_INSERT [StoreSettings] ON;
+    EXEC(N'INSERT INTO [StoreSettings] ([Id], [DeliveryFee], [FreeShippingThreshold], [UpdatedAtUtc], [UpdatedBy])
+    VALUES (1, 50.0, 600.0, ''2026-11-14T00:00:00.0000000Z'', NULL)');
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Id', N'DeliveryFee', N'FreeShippingThreshold', N'UpdatedAtUtc', N'UpdatedBy') AND [object_id] = OBJECT_ID(N'[StoreSettings]'))
+        SET IDENTITY_INSERT [StoreSettings] OFF;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261114213943_AddDeliverySettingsAndOutForDelivery'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Orders] ADD CONSTRAINT [CK_Orders_Status] CHECK ([Status] IN (''Pending'',''Confirmed'',''Shipped'',''OutForDelivery'',''Delivered'',''Cancelled''))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261114213943_AddDeliverySettingsAndOutForDelivery'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261114213943_AddDeliverySettingsAndOutForDelivery', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261119084842_AddScraperSchedule'
+)
+BEGIN
+    CREATE TABLE [ScraperSchedules] (
+        [Id] int NOT NULL,
+        [Enabled] bit NOT NULL,
+        [TimeOfDayMinutes] int NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        [UpdatedBy] nvarchar(450) NULL,
+        [LastRunStartedAtUtc] datetime2 NULL,
+        [LastRunFinishedAtUtc] datetime2 NULL,
+        [LastRunTotal] int NOT NULL,
+        [LastRunDone] int NOT NULL,
+        [LastRunFound] int NOT NULL,
+        [LastRunInterrupted] bit NOT NULL,
+        CONSTRAINT [PK_ScraperSchedules] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_ScraperSchedules_Run] CHECK ([LastRunFound] >= 0 AND [LastRunFound] <= [LastRunDone] AND [LastRunDone] <= [LastRunTotal]),
+        CONSTRAINT [CK_ScraperSchedules_Singleton] CHECK ([Id] = 1),
+        CONSTRAINT [CK_ScraperSchedules_TimeOfDay] CHECK ([TimeOfDayMinutes] BETWEEN 0 AND 1439)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261119084842_AddScraperSchedule'
+)
+BEGIN
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Id', N'Enabled', N'TimeOfDayMinutes', N'UpdatedAtUtc', N'UpdatedBy', N'LastRunTotal', N'LastRunDone', N'LastRunFound', N'LastRunInterrupted') AND [object_id] = OBJECT_ID(N'[ScraperSchedules]'))
+        SET IDENTITY_INSERT [ScraperSchedules] ON;
+    EXEC(N'INSERT INTO [ScraperSchedules] ([Id], [Enabled], [TimeOfDayMinutes], [UpdatedAtUtc], [UpdatedBy], [LastRunTotal], [LastRunDone], [LastRunFound], [LastRunInterrupted])
+    VALUES (1, CAST(0 AS bit), 180, ''2026-11-19T00:00:00.0000000Z'', NULL, 0, 0, 0, CAST(0 AS bit))');
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Id', N'Enabled', N'TimeOfDayMinutes', N'UpdatedAtUtc', N'UpdatedBy', N'LastRunTotal', N'LastRunDone', N'LastRunFound', N'LastRunInterrupted') AND [object_id] = OBJECT_ID(N'[ScraperSchedules]'))
+        SET IDENTITY_INSERT [ScraperSchedules] OFF;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261119084842_AddScraperSchedule'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261119084842_AddScraperSchedule', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261120105848_AddInvoices'
+)
+BEGIN
+    CREATE SEQUENCE [InvoiceNumberSeq] START WITH 1 INCREMENT BY 1 NO CYCLE;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261120105848_AddInvoices'
+)
+BEGIN
+    CREATE TABLE [Invoices] (
+        [Id] nvarchar(64) NOT NULL,
+        [OrderId] nvarchar(64) NOT NULL,
+        [InvoiceNumber] nvarchar(32) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [IssuedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Invoices] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Invoices_Orders_OrderId] FOREIGN KEY ([OrderId]) REFERENCES [Orders] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261120105848_AddInvoices'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Invoices_InvoiceNumber] ON [Invoices] ([InvoiceNumber]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261120105848_AddInvoices'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Invoices_OrderId] ON [Invoices] ([OrderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261120105848_AddInvoices'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261120105848_AddInvoices', N'10.0.14');
+END;
+
+COMMIT;
+GO

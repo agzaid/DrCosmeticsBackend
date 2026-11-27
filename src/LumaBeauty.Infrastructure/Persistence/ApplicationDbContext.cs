@@ -28,6 +28,7 @@ public sealed partial class ApplicationDbContext : IdentityDbContext<Application
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
 
     public DbSet<DiscountCode> DiscountCodes => Set<DiscountCode>();
     public DbSet<DiscountRedemption> DiscountRedemptions => Set<DiscountRedemption>();
@@ -35,6 +36,7 @@ public sealed partial class ApplicationDbContext : IdentityDbContext<Application
 
     public DbSet<CompetitorLink> CompetitorLinks => Set<CompetitorLink>();
     public DbSet<CompetitorPrice> CompetitorPrices => Set<CompetitorPrice>();
+    public DbSet<ScraperSchedule> ScraperSchedules => Set<ScraperSchedule>();
 
     public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
     public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
@@ -55,6 +57,7 @@ public sealed partial class ApplicationDbContext : IdentityDbContext<Application
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.HasSequence<long>("OrderNumberSeq").StartsAt(100001).IncrementsBy(1);
+        modelBuilder.HasSequence<long>("InvoiceNumberSeq").StartsAt(1).IncrementsBy(1);
 
         ConfigureCatalog(modelBuilder);
         ConfigureOrders(modelBuilder);

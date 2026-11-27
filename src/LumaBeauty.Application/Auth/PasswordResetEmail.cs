@@ -22,27 +22,27 @@ public static class PasswordResetEmail
 
     private static readonly Copy English = new(
         RightToLeft: false,
-        Subject: "Reset your Luma Beauty password",
+        Subject: "Reset your Dr Cosmetics password",
         Greeting: name => name.Length == 0 ? "Hello," : $"Hello {name},",
         Intro: minutes =>
-            "We received a request to reset the password of your Luma Beauty account. Choose a new password with the "
+            "We received a request to reset the password of your Dr Cosmetics account. Choose a new password with the "
             + $"button below. The link works for {minutes} minutes and can be used once.",
         Button: "Choose a new password",
         LinkHint: "If the button does not work, copy this address into your browser:",
         IgnoreNote: "If you did not ask for this, you can ignore this email. Your password stays as it is.",
-        Brand: "Luma Beauty");
+        Brand: "Dr Cosmetics");
 
     private static readonly Copy Arabic = new(
         RightToLeft: true,
-        Subject: "إعادة تعيين كلمة المرور في لوما بيوتي",
+        Subject: "إعادة تعيين كلمة المرور في دكتور كوزمتكس",
         Greeting: name => name.Length == 0 ? "مرحباً،" : $"مرحباً {name}،",
         Intro: minutes =>
-            "تلقينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في لوما بيوتي. اختاري كلمة مرور جديدة عبر الزر أدناه. "
+            "تلقينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في دكتور كوزمتكس. اختاري كلمة مرور جديدة عبر الزر أدناه. "
             + $"الرابط صالح لمدة {minutes} دقيقة ويمكن استخدامه مرة واحدة فقط.",
         Button: "اختيار كلمة مرور جديدة",
         LinkHint: "إذا لم يعمل الزر، فانسخي هذا الرابط والصقيه في المتصفح:",
         IgnoreNote: "إذا لم تطلبي ذلك، فتجاهلي هذه الرسالة وستبقى كلمة المرور كما هي.",
-        Brand: "لوما بيوتي");
+        Brand: "دكتور كوزمتكس");
 
     public static EmailMessage Build(string toAddress, string fullName, string link, int validMinutes, string? language)
     {

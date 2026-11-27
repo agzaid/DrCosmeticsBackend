@@ -71,8 +71,8 @@ public sealed class AdminScraperApplyAllTests : AdminScraperTestBase
         // Doing it again applies nothing new (A and C are applied now); B is still left alone, for the same reason.
         await ApplyAllAsync(admin, decrease: "5");
         var again = await NoticesAsync(admin);
-        Assert.DoesNotContain("alert alert-success", again);
-        Assert.Contains("alert alert-warning", again);
+        Assert.DoesNotContain("flash-success", again);
+        Assert.Contains("flash-warning", again);
         Assert.Contains($"SCR-{token}-B", again);
         Assert.Equal(85m, await VariantPriceAsync(Id("A")));
     }

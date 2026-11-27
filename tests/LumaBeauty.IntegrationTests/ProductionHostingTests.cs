@@ -58,7 +58,6 @@ public sealed class ProductionConfigurationTests
     [InlineData("Quotes:SigningKey", "too-short", "Quotes:SigningKey")]
     [InlineData("DataProtection:KeysPath", null, "DataProtection:KeysPath")]
     [InlineData("DataProtection:KeysPath", "keys", "DataProtection:KeysPath must be an absolute path")]
-    [InlineData("FileStorage:RootPath", null, "FileStorage:RootPath")]
     [InlineData("FileStorage:RootPath", "uploads", "FileStorage:RootPath must be an absolute path")]
     [InlineData("AllowedHosts", "*", "AllowedHosts")]
     [InlineData("AllowedHosts", "shop.example.com;*", "AllowedHosts")]
@@ -96,17 +95,25 @@ public sealed class ProductionConfigurationTests
         Assert.Empty(Validate(settings));
     }
 
-    [Theory]
-    [InlineData("DataProtection:KeysPath")]
-    [InlineData("FileStorage:RootPath")]
-    public void Durable_folders_must_not_live_inside_the_application_folder(string key)
+    [Fact]
+    public void Key_ring_must_not_live_inside_the_application_folder()
     {
         var settings = Valid();
-        settings[key] = Path.Combine(AppFolder, "data");
+        settings["DataProtection:KeysPath"] = Path.Combine(AppFolder, "data");
 
-        var problems = Validate(settings);
+        Assert.Contains(Validate(settings), problem =>
+            problem.Contains("DataProtection:KeysPath must be outside the application folder"));
+    }
 
-        Assert.Contains(problems, problem => problem.Contains($"{key} must be outside the application folder"));
+    [Fact]
+    public void File_storage_may_be_left_empty_or_live_inside_the_application_folder()
+    {
+        var settings = Valid();
+        settings["FileStorage:RootPath"] = null;
+        Assert.Empty(Validate(settings));
+
+        settings["FileStorage:RootPath"] = Path.Combine(AppFolder, "uploads");
+        Assert.Empty(Validate(settings));
     }
 
     [Fact]
@@ -114,7 +121,7 @@ public sealed class ProductionConfigurationTests
     {
         var problems = Validate(new Dictionary<string, string?>());
 
-        Assert.True(problems.Count >= 5, string.Join(Environment.NewLine, problems));
+        Assert.True(problems.Count >= 4, string.Join(Environment.NewLine, problems));
     }
 }
 

@@ -42,6 +42,7 @@ public sealed class AdminOrderReadQueries : IAdminOrderReadQueries
 
             orders = orders.Where(order =>
                 order.OrderNumber.ToLower().Contains(lower)
+                || (order.Invoice != null && order.Invoice.InvoiceNumber.ToLower().Contains(lower))
                 || order.ShippingAddress.FullName.Contains(term)
                 || order.ShippingAddress.MobileNumber.Contains(term));
         }

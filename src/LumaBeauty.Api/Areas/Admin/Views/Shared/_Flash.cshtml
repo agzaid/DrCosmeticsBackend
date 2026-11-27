@@ -1,7 +1,20 @@
-@foreach (var message in FlashMessages.Take(TempData))
+@{
+    var messages = FlashMessages.Take(TempData);
+}
+@if (messages.Count > 0)
 {
-    <div class="alert alert-@message.CssClass alert-dismissible fade show" role="@(message.Level == FlashLevel.Error ? "alert" : "status")">
-        @message.Text
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    <div class="toast-container flash-toasts position-fixed top-0 end-0 p-3">
+        @foreach (var message in messages)
+        {
+            var isError = message.Level == FlashLevel.Error;
+            <div class="toast flash-toast flash-@message.CssClass" data-flash-toast data-bs-delay="@(isError || message.Level == FlashLevel.Warning ? 10000 : 5000)"
+                 role="@(isError ? "alert" : "status")" aria-live="@(isError ? "assertive" : "polite")" aria-atomic="true">
+                <div class="d-flex align-items-start">
+                    <i class="bi @message.Icon flash-toast-icon" aria-hidden="true"></i>
+                    <div class="toast-body">@message.Text</div>
+                    <button type="button" class="btn-close me-2 mt-2" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+        }
     </div>
 }

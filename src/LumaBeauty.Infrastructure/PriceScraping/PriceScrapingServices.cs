@@ -9,6 +9,7 @@ public static class PriceScrapingServices
     /// <summary>
     /// The price scraper's engine. The page sources are registered in the order they are tried: the plain request,
     /// then the real browser. The address policy has no switch: the scraper only ever connects to public addresses.
+    /// The automatic daily check (<see cref="ScrapeScheduleService"/>) runs inside the host, as the retention purge does.
     /// </summary>
     public static IServiceCollection AddPriceScraping(this IServiceCollection services, IConfiguration configuration)
     {
@@ -22,6 +23,9 @@ public static class PriceScrapingServices
         services.AddSingleton<IPageSource>(provider => provider.GetRequiredService<BrowserPageSource>());
 
         services.AddSingleton<IPriceFetcher, PriceFetcher>();
+
+        services.AddSingleton<ScheduledScrapeRunner>();
+        services.AddHostedService<ScrapeScheduleService>();
         return services;
     }
 }

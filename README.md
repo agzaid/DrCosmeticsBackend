@@ -251,6 +251,20 @@ button); *Apply all recent prices* applies every price that is in EGP, was read 
 most half, and lists what it left alone. Nothing changes a price by itself: reading and applying are separate actions, and
 an applied price is recorded on the reading it came from (who, when, to what). Each variant keeps its readings (*History*).
 
+The React admin console has the same tool as a tab (*Price Scraper*, between *Inventory Stock* and *Delivery Fees*). It talks to
+`/api/v1/admin/scraper` (`Controllers/AdminScraperApiController.cs`), which calls the same use cases as the page above, so the
+two cannot disagree about what can be applied. Every product of the store (each variant of a published product) is a row, with its
+current price, a field for the source URL (paste the other shop's product page address, press Enter or the tick) and the scraped
+price beside it. *Scrape price* and *Apply* work on one row, *Scrape all prices* and *Apply all prices* on every row, and the tab
+shares one reduction field between the two apply buttons.
+
+*Schedule*, also in the tab, switches on an automatic daily scrape: at the chosen time of the shop's day (Cairo time) the server
+reads every linked page by itself, one after the other, and the tab shows when it runs next and how the last run went. It only
+reads: a price changes when an administrator applies it. The schedule is one database row and the timer is a hosted service in the
+site's process (`ScrapeScheduleService`, `DECISIONS.md` D-ADMIN-17), so the site has to be running at that time (the IIS pool in
+`DEPLOYMENT.md` is set to stay running); a run missed because the site was down is made up only if the site is back within an
+hour. `Scraper:Schedule:Enabled` false switches the timer off on a host.
+
 - A page is read by a plain request first and, when that finds no price, by a real Chrome or Edge, which has to be installed
   on the host (`Scraper:Browser:ExecutablePath` names one; with none installed only the plain request is used). The browser
   is there for shops that answer an automated plain request with an empty page or only show a price to a real browser

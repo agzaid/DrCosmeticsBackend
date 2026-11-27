@@ -21,6 +21,15 @@ public sealed record FlashMessage(FlashLevel Level, string Text)
         FlashLevel.Error => "danger",
         _ => "info"
     };
+
+    /// <summary>The Bootstrap Icons class for the level.</summary>
+    public string Icon => Level switch
+    {
+        FlashLevel.Success => "bi-check-circle-fill",
+        FlashLevel.Warning => "bi-exclamation-triangle-fill",
+        FlashLevel.Error => "bi-x-circle-fill",
+        _ => "bi-info-circle-fill"
+    };
 }
 
 /// <summary>

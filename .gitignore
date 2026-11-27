@@ -363,3 +363,7 @@ MigrationBackup/
 FodyWeavers.xsd
 # Runtime uploads (dev/test); production keeps these outside the app folder
 App_Data/
+
+# Local uploads and logs beside the API project
+src/LumaBeauty.Api/uploads/
+src/LumaBeauty.Api/logs/

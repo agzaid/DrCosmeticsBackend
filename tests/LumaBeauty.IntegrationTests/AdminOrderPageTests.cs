@@ -338,7 +338,7 @@ public sealed class AdminOrderPageTests : AdminAreaTestBase
         foreach (var forged in new[] { "Shipped", "OutForDelivery", "Delivered", "Nonsense" })
         {
             var page = await FollowBackAsync(admin, order, await ChangeStatusAsync(admin, order, forged));
-            Assert.Contains("alert-danger", page);
+            Assert.Contains("flash-danger", page);
             Assert.Equal("Pending", await StatusOfAsync(order));
         }
 
@@ -351,7 +351,7 @@ public sealed class AdminOrderPageTests : AdminAreaTestBase
         foreach (var forged in new[] { "Cancelled", "Pending", "Shipped", "OutForDelivery" })
         {
             var page = Decoded(await FollowBackAsync(admin, order, await ChangeStatusAsync(admin, order, forged)));
-            Assert.Contains("alert-danger", page);
+            Assert.Contains("flash-danger", page);
             Assert.Contains("cannot", page);
             Assert.Equal("Delivered", await StatusOfAsync(order));
         }
@@ -396,7 +396,7 @@ public sealed class AdminOrderPageTests : AdminAreaTestBase
 
         // Posting the cancellation again (a double click, a stale tab) neither restores stock twice nor errors.
         var again = await FollowBackAsync(admin, order, await ChangeStatusAsync(admin, order, "Cancelled"));
-        Assert.Contains("alert-", again);
+        Assert.Contains("flash-", again);
         Assert.Equal(20, await StockOfAsync(variantId));
     }
 
@@ -432,7 +432,7 @@ public sealed class AdminOrderPageTests : AdminAreaTestBase
         // The second post of the same amount is the same outcome, not an error, and the record is untouched.
         var replay = Decoded(await FollowBackAsync(admin, order, await CollectCashAsync(admin, order, order.Total.ToString("0.00", CultureInfo.InvariantCulture))));
         Assert.Contains("is recorded for order", replay);
-        Assert.DoesNotContain("alert-danger", replay);
+        Assert.DoesNotContain("flash-danger", replay);
         Assert.Equal(collectedAt, await ScalarAsync<DateTime>("SELECT PaymentCollectedAtUtc FROM Orders WHERE Id = @id", ("@id", order.OrderId)));
         Assert.Equal(adminId, await ScalarAsync<string>("SELECT PaymentCollectedBy FROM Orders WHERE Id = @id", ("@id", order.OrderId)));
 
@@ -464,7 +464,7 @@ public sealed class AdminOrderPageTests : AdminAreaTestBase
                  })
         {
             var page = Decoded(await FollowBackAsync(admin, order, await CollectCashAsync(admin, order, amount)));
-            Assert.Contains("alert-danger", page);
+            Assert.Contains("flash-danger", page);
             Assert.Contains(message, page);
             Assert.Equal("Unpaid", await PaymentOfAsync(order));
         }
