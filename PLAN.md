@@ -413,7 +413,7 @@ Integration tests run against a **real, isolated SQL Server database** (`LumaBea
 | `AdminSetup:Email` / `AdminSetup:Password` | first admin | user-secrets / env var only |
 | `Cors:AllowedOrigins` | only if split-origin | empty in same-origin deployments |
 | `FileStorage:RootPath` (+ `ImagesFolder`, `DocumentsFolder`, `PublicBasePath`) | where uploaded images and documents live — the one place to move them | required in prod, absolute, outside the app folder; dev: `D:\Programming\luma-beauty`; images `images`, documents `documents`, public path `/media`; limits are code (5 MB images, 8 MB documents) |
-| `DataProtection:KeyPath` | cookie keys across IIS recycles | required in prod |
+| `Jwt:SigningKey` | signs sign-in JWTs, anti-forgery and reset tokens | required in prod |
 | `Pricing:FreeShippingThreshold` / `Pricing:StandardShippingFee` / `Pricing:TaxRate` | money rules | 600 / 50 / 0 |
 
 No e-mail or payment provider is wired: the frontend has no such flow (newsletter form is local-only,

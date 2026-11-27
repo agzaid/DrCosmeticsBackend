@@ -57,17 +57,16 @@ public static class DependencyInjection
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
                 options.SignIn.RequireConfirmedAccount = false;
+                options.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider.Name;
             })
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
-            .AddSignInManager()
-            .AddDefaultTokenProviders();
+            .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProvider.Name);
 
         // A reset link and the token inside it live for the same time, so the text of the email is true.
         var passwordResetMinutes = Math.Clamp(configuration.GetValue("PasswordReset:TokenLifetimeMinutes", 60), 5, 1440);
         services.AddSingleton(new PasswordResetSettings(configuration["PasswordReset:LinkBaseUrl"], passwordResetMinutes));
-        services.Configure<DataProtectionTokenProviderOptions>(options =>
-            options.TokenLifespan = TimeSpan.FromMinutes(passwordResetMinutes));
+        services.AddSingleton(new AuthKeys(ResolveSecret(configuration, "Jwt:SigningKey", isDevelopment)));
         services.AddSingleton<PasswordResetThrottle>();
         services.AddEmail(configuration);
 
@@ -109,23 +108,33 @@ public static class DependencyInjection
 
         services.AddSingleton(FileStorageOptions.FromConfiguration(configuration, contentRoot));
 
-        var signingKey = configuration["Quotes:SigningKey"];
-        if (string.IsNullOrWhiteSpace(signingKey))
-        {
-            if (!isDevelopment)
-            {
-                throw new InvalidOperationException("Quotes:SigningKey is required outside Development.");
-            }
-
-            signingKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        }
-
-        services.AddSingleton(new QuoteSigningKey(signingKey));
+        services.AddSingleton(new QuoteSigningKey(ResolveSecret(configuration, "Quotes:SigningKey", isDevelopment)));
 
         RegisterHandlers(services);
         services.AddLocalization();
         services.AddValidatorsFromAssembly(typeof(IUnitOfWork).Assembly, includeInternalTypes: false);
         return services;
+    }
+
+    /// <summary>
+    /// A signing secret from configuration. Production refuses to start without one (ProductionSettings names the
+    /// problem first); Development generates a throwaway so a fresh checkout runs, at the price of signing everyone
+    /// out when it restarts.
+    /// </summary>
+    private static string ResolveSecret(IConfiguration configuration, string key, bool isDevelopment)
+    {
+        var secret = configuration[key];
+        if (!string.IsNullOrWhiteSpace(secret))
+        {
+            return secret;
+        }
+
+        if (!isDevelopment)
+        {
+            throw new InvalidOperationException($"{key} is required outside Development.");
+        }
+
+        return Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     }
 
     /// <summary>

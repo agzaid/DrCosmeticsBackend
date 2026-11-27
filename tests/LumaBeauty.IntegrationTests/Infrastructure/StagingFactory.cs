@@ -31,8 +31,6 @@ public sealed class StagingFactory : WebApplicationFactory<Program>, IAsyncLifet
 
     public string WorkFolder => Path.Combine(Path.GetTempPath(), "luma-test-staging", DatabaseName);
 
-    public string KeysPath => Path.Combine(WorkFolder, "keys");
-
     public string StoragePath => Path.Combine(WorkFolder, "storage");
 
     public string ImagesPath => Path.Combine(StoragePath, FileStorageOptions.DefaultImagesFolder);
@@ -46,7 +44,7 @@ public sealed class StagingFactory : WebApplicationFactory<Program>, IAsyncLifet
     {
         ["ConnectionStrings:Default"] = ApplicationConnectionString,
         ["Quotes:SigningKey"] = new string('a', 64),
-        ["DataProtection:KeysPath"] = KeysPath,
+        ["Jwt:SigningKey"] = new string('b', 64),
         ["FileStorage:RootPath"] = StoragePath,
         ["AllowedHosts"] = "shop.example.com;localhost",
         ["Retention:Enabled"] = "false",

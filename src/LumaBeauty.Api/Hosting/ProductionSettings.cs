@@ -29,8 +29,13 @@ public static class ProductionSettings
                 $"Quotes:SigningKey is required and must be at least {MinimumSigningKeyLength} characters (use 64 random hex characters).");
         }
 
-        RequireDurableFolder(configuration, environment, "DataProtection:KeysPath", problems,
-            "it holds the key ring that signs sign-in cookies; losing it signs every user out");
+        var jwtKey = configuration["Jwt:SigningKey"];
+        if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < MinimumSigningKeyLength)
+        {
+            problems.Add(
+                $"Jwt:SigningKey is required and must be at least {MinimumSigningKeyLength} characters (use 64 random hex characters; it signs sign-in tokens, anti-forgery tokens and password-reset links).");
+        }
+
         // Uploads default to uploads inside the application folder so they sit beside the site files in the host's
         // file manager. An explicit RootPath must still be absolute. A redeploy that wipes the site folder must
         // preserve uploads (or point RootPath elsewhere).
@@ -63,35 +68,5 @@ public static class ProductionSettings
         }
 
         return problems;
-    }
-
-    private static void RequireDurableFolder(
-        IConfiguration configuration,
-        IHostEnvironment environment,
-        string key,
-        List<string> problems,
-        string reason)
-    {
-        var value = configuration[key];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            problems.Add($"{key} is required ({reason}).");
-            return;
-        }
-
-        if (!Path.IsPathFullyQualified(value))
-        {
-            problems.Add($"{key} must be an absolute path.");
-            return;
-        }
-
-        var folder = Path.GetFullPath(value).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        var application = Path.GetFullPath(environment.ContentRootPath).TrimEnd(Path.DirectorySeparatorChar)
-            + Path.DirectorySeparatorChar;
-
-        if (folder.StartsWith(application, StringComparison.OrdinalIgnoreCase))
-        {
-            problems.Add($"{key} must be outside the application folder ({reason}); a redeploy replaces that folder.");
-        }
     }
 }

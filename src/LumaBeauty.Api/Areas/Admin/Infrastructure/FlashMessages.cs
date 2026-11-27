@@ -33,8 +33,8 @@ public sealed record FlashMessage(FlashLevel Level, string Text)
 }
 
 /// <summary>
-/// One-shot notices that survive a redirect (post, redirect, get). They ride in TempData, which is encrypted with the
-/// application's data-protection keys, and are shown once by the layout.
+/// One-shot notices that survive a redirect (post, redirect, get). They ride in TempData, a signed cookie (see
+/// SignedCookieTempDataProvider), and are shown once by the layout.
 /// </summary>
 public static class FlashMessages
 {

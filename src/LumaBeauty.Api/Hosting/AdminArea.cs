@@ -1,5 +1,4 @@
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.FileProviders;
 
 namespace LumaBeauty.Api.Hosting;
@@ -41,18 +40,20 @@ public static class AdminArea
     }
 
     /// <summary>
-    /// The cookie scheme's answer to an unauthenticated (401) or unauthorised (403) request. The JSON API answers with
-    /// the bare status, which the pipeline then turns into a problem document. A person opening an administration page
-    /// in a browser is sent to the sign-in or access-denied page instead; a script on that page (marked with
-    /// <c>X-Requested-With</c>) still gets the status, because following the redirect would hand it a page of HTML where
-    /// it expects an answer.
+    /// The authentication scheme's answer to an unauthenticated (401) or unauthorised (403) request. The JSON API
+    /// answers with the bare status, which the pipeline then turns into a problem document. A person opening an
+    /// administration page in a browser is sent to the sign-in or access-denied page (<paramref name="redirectPath"/>)
+    /// instead; a script on that page (marked with <c>X-Requested-With</c>) still gets the status, because following
+    /// the redirect would hand it a page of HTML where it expects an answer.
     /// </summary>
-    public static Task ChallengeAsync(RedirectContext<CookieAuthenticationOptions> context, int status)
+    public static Task ChallengeAsync(HttpContext context, int status, string redirectPath)
     {
         var scripted = context.Request.Headers["X-Requested-With"] == "XMLHttpRequest";
         if (Owns(context.Request.Path) && !scripted)
         {
-            context.Response.Redirect(context.RedirectUri);
+            var returnUrl = context.Request.PathBase + context.Request.Path + context.Request.QueryString;
+            context.Response.Redirect(
+                QueryHelpers.AddQueryString(context.Request.PathBase + redirectPath, "ReturnUrl", returnUrl));
         }
         else
         {

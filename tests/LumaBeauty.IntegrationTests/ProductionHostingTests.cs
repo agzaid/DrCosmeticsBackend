@@ -33,7 +33,7 @@ public sealed class ProductionConfigurationTests
     {
         ["ConnectionStrings:Default"] = "Server=sql;Database=LumaBeauty;Trusted_Connection=True",
         ["Quotes:SigningKey"] = new string('f', 64),
-        ["DataProtection:KeysPath"] = Path.Combine(Path.GetTempPath(), "luma-keys"),
+        ["Jwt:SigningKey"] = new string('e', 64),
         ["FileStorage:RootPath"] = Path.Combine(Path.GetTempPath(), "luma-storage"),
         ["AllowedHosts"] = "shop.example.com"
     };
@@ -56,8 +56,8 @@ public sealed class ProductionConfigurationTests
     [InlineData("ConnectionStrings:Default", null, "ConnectionStrings:Default")]
     [InlineData("Quotes:SigningKey", null, "Quotes:SigningKey")]
     [InlineData("Quotes:SigningKey", "too-short", "Quotes:SigningKey")]
-    [InlineData("DataProtection:KeysPath", null, "DataProtection:KeysPath")]
-    [InlineData("DataProtection:KeysPath", "keys", "DataProtection:KeysPath must be an absolute path")]
+    [InlineData("Jwt:SigningKey", null, "Jwt:SigningKey")]
+    [InlineData("Jwt:SigningKey", "too-short", "Jwt:SigningKey")]
     [InlineData("FileStorage:RootPath", "uploads", "FileStorage:RootPath must be an absolute path")]
     [InlineData("AllowedHosts", "*", "AllowedHosts")]
     [InlineData("AllowedHosts", "shop.example.com;*", "AllowedHosts")]
@@ -93,16 +93,6 @@ public sealed class ProductionConfigurationTests
         settings["PasswordReset:LinkBaseUrl"] = "https://shop.example.com";
 
         Assert.Empty(Validate(settings));
-    }
-
-    [Fact]
-    public void Key_ring_must_not_live_inside_the_application_folder()
-    {
-        var settings = Valid();
-        settings["DataProtection:KeysPath"] = Path.Combine(AppFolder, "data");
-
-        Assert.Contains(Validate(settings), problem =>
-            problem.Contains("DataProtection:KeysPath must be outside the application folder"));
     }
 
     [Fact]
@@ -405,14 +395,9 @@ public sealed class ProductionHostingTests : IClassFixture<StagingFactory>
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
 
-        var keyFiles = Directory.GetFiles(_factory.KeysPath, "key-*.xml");
-        Assert.NotEmpty(keyFiles);
-        if (OperatingSystem.IsWindows())
-        {
-            var xml = await File.ReadAllTextAsync(keyFiles[0]);
-            Assert.Contains("encryptedSecret", xml);
-            Assert.DoesNotContain("<masterKey", xml);
-        }
+        // The credential is a signed JWT (header.payload.signature), not a key-ring-protected ticket.
+        var token = cookie["luma_auth=".Length..].Split(';')[0];
+        Assert.Equal(3, token.Split('.').Length);
     }
 
     [Fact]
@@ -514,7 +499,7 @@ public sealed class ProductionHostingTests : IClassFixture<StagingFactory>
         {
             ["Quotes:SigningKey"] = null,
             ["AllowedHosts"] = "*",
-            ["DataProtection:KeysPath"] = null
+            ["Jwt:SigningKey"] = null
         });
         await ((IAsyncLifetime)unsafeFactory).InitializeAsync();
 
@@ -523,6 +508,6 @@ public sealed class ProductionHostingTests : IClassFixture<StagingFactory>
         var text = failure.ToString();
         Assert.Contains("Quotes:SigningKey", text);
         Assert.Contains("AllowedHosts", text);
-        Assert.Contains("DataProtection:KeysPath", text);
+        Assert.Contains("Jwt:SigningKey", text);
     }
 }

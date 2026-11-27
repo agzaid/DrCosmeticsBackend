@@ -1,6 +1,7 @@
 using System.Net;
 using System.Threading.RateLimiting;
 using LumaBeauty.Api.Areas.Admin.Infrastructure;
+using LumaBeauty.Api.Security;
 using LumaBeauty.Api.Common;
 using LumaBeauty.Api.Hosting;
 using LumaBeauty.Application.Common;
@@ -9,6 +10,7 @@ using LumaBeauty.Infrastructure.Identity;
 using LumaBeauty.Infrastructure.Persistence;
 using LumaBeauty.Infrastructure.Seed;
 using LumaBeauty.Infrastructure.Storage;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -17,6 +19,7 @@ using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.FileProviders;
 using Serilog;
 
@@ -65,7 +68,6 @@ builder.Host.UseSerilog((context, services, logger) =>
 
 builder.Services.AddLumaBeautyInfrastructure(
     builder.Configuration, builder.Environment.ContentRootPath, isDevelopment);
-builder.Services.AddLumaDataProtection(builder.Configuration);
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
@@ -143,32 +145,13 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.SameSite = SameSiteMode.Lax;
 });
 
-builder.Services
-    .AddAuthentication(IdentityConstants.ApplicationScheme)
-    .AddIdentityCookies();
+// Forgery tokens and flash notices are signed with the configured secret (Jwt:SigningKey) rather than protected by
+// the data-protection key ring, so no key folder has to survive a deployment. They replace the framework's
+// implementations behind the same interfaces: forms, filters and scripts need no change.
+builder.Services.Replace(ServiceDescriptor.Singleton<IAntiforgery, SignedAntiforgery>());
+builder.Services.Replace(ServiceDescriptor.Singleton<ITempDataProvider, SignedCookieTempDataProvider>());
 
-builder.Services.ConfigureApplicationCookie(options =>
-{
-    options.Cookie.Name = "luma_auth";
-    options.Cookie.HttpOnly = true;
-    options.Cookie.SecurePolicy = secureCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.None;
-    options.Cookie.SameSite = SameSiteMode.Lax;
-    options.ExpireTimeSpan = TimeSpan.FromDays(7);
-    options.SlidingExpiration = true;
-    // The API answers an unauthenticated or unauthorised call with the bare status. A browser opening an
-    // administration page is sent to the sign-in or access-denied page instead (see AdminArea.ChallengeAsync).
-    options.LoginPath = AdminArea.LoginPath;
-    options.AccessDeniedPath = AdminArea.AccessDeniedPath;
-    options.Events.OnRedirectToLogin = context =>
-        AdminArea.ChallengeAsync(context, StatusCodes.Status401Unauthorized);
-    options.Events.OnRedirectToAccessDenied = context =>
-        AdminArea.ChallengeAsync(context, StatusCodes.Status403Forbidden);
-});
-
-// Validate the account's security stamp on every authenticated request (not every 30 minutes) so a rotated
-// stamp, a lockout, or a removed role takes effect immediately and a copied cookie dies at logout.
-builder.Services.Configure<SecurityStampValidatorOptions>(options =>
-    options.ValidationInterval = TimeSpan.Zero);
+builder.Services.AddLumaSessionAuthentication();
 
 builder.Services.AddAuthorization(options =>
 {
