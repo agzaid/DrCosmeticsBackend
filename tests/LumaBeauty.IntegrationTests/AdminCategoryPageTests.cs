@@ -8,6 +8,7 @@ using LumaBeauty.Application.Common.Mediation;
 using LumaBeauty.Application.UseCases.Categories.Commands.CreateCategory;
 using LumaBeauty.Application.UseCases.Categories.Commands.DeleteCategory;
 using LumaBeauty.Application.UseCases.Categories.Commands.UpdateCategory;
+using LumaBeauty.Application.UseCases.Categories.Queries.GetCategories;
 using LumaBeauty.Infrastructure.Storage;
 using LumaBeauty.IntegrationTests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -395,8 +396,8 @@ public sealed class AdminCategoryPageTests : AdminAreaTestBase, IDisposable
     }
 
     private static CategoryWriteDto Write(
-        string? slug, string nameEn = "Handler category", string nameAr = "قسم", string icon = "Gem", string image = "/media/0123456789abcdef0123456789abcdef.png") =>
-        new(slug, new LocalizedDto(nameEn, nameAr), new LocalizedDto(string.Empty, string.Empty), icon, image);
+        string? slug, string nameEn = "Handler category", string nameAr = "قسم", string icon = "Gem", string image = "/media/0123456789abcdef0123456789abcdef.png", bool active = true) =>
+        new(slug, new LocalizedDto(nameEn, nameAr), new LocalizedDto(string.Empty, string.Empty), icon, image, active);
 
     private Task<Result<CategoryDto>> CreateByHandlerAsync(CategoryWriteDto input) =>
         InScopeAsync(services => services.GetRequiredService<IMediator>()
@@ -416,6 +417,23 @@ public sealed class AdminCategoryPageTests : AdminAreaTestBase, IDisposable
         Assert.Equal(string.Empty, created.Value.Description.En);
         Assert.Equal("Hair and scalp", await ScalarAsync<string>("SELECT NameEn FROM Categories WHERE Id = @id", ("@id", created.Value.Id)));
         Assert.Equal(string.Empty, await ScalarAsync<string>("SELECT DescriptionAr FROM Categories WHERE Id = @id", ("@id", created.Value.Id)));
+    }
+
+    [Fact]
+    public async Task An_inactive_category_is_kept_but_left_out_of_the_storefront_list()
+    {
+        var token = Token();
+
+        var created = await CreateByHandlerAsync(Write($"hid-{token}", active: false));
+
+        Assert.True(created.IsSuccess, created.Error?.Message);
+        Assert.False(created.Value!.Active);
+        using var scope = Fixture.Services.CreateScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var storefront = await mediator.Send(new GetCategoriesQuery(ActiveOnly: true), CancellationToken.None);
+        var all = await mediator.Send(new GetCategoriesQuery(), CancellationToken.None);
+        Assert.DoesNotContain(storefront, item => item.Slug == $"hid-{token}");
+        Assert.Contains(all, item => item.Slug == $"hid-{token}" && !item.Active);
     }
 
     [Fact]

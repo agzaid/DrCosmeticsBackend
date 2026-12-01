@@ -44,6 +44,7 @@ public sealed class CreateCategoryCommandHandler
             Description = checkedInput.Description,
             IconName = checkedInput.IconName,
             ImageUrl = checkedInput.ImageUrl,
+            Active = input.Active,
             SortOrder = await _categories.NextSortOrderAsync(cancellationToken)
         };
 

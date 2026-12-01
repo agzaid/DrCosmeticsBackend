@@ -87,7 +87,8 @@ public sealed class CategoryAdminReadQueries : ICategoryAdminReadQueries
             IconName = category.IconName,
             ImageUrl = category.ImageUrl,
             SortOrder = category.SortOrder,
-            ProductCount = category.Products.Count()
+            ProductCount = category.Products.Count(),
+            Active = category.Active
         });
 
     private static CategoryAdminDto ToDto(CategoryRow row) => new(
@@ -97,7 +98,8 @@ public sealed class CategoryAdminReadQueries : ICategoryAdminReadQueries
         new LocalizedDto(row.DescriptionEn, row.DescriptionAr),
         row.IconName,
         row.ImageUrl,
-        row.ProductCount);
+        row.ProductCount,
+        row.Active);
 
     private sealed class CategoryRow
     {
@@ -111,5 +113,6 @@ public sealed class CategoryAdminReadQueries : ICategoryAdminReadQueries
         public string ImageUrl { get; set; } = string.Empty;
         public int SortOrder { get; set; }
         public int ProductCount { get; set; }
+        public bool Active { get; set; }
     }
 }

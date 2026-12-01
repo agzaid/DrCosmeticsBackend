@@ -69,6 +69,13 @@
         <span class="form-label d-block">Preview</span>
         <img id="category-image-preview" class="image-preview" alt="Image preview" src="@(hasImage ? Model.ImageUrl : null)" hidden="@(!hasImage)">
     </div>
+
+    <div class="col-12">
+        <div class="form-check">
+            <input asp-for="Active" class="form-check-input">
+            <label asp-for="Active" class="form-check-label">Shown on the storefront</label>
+        </div>
+    </div>
 </div>
 
 <div class="d-flex gap-2 mt-4">

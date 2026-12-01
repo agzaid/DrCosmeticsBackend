@@ -32,6 +32,7 @@ else
                     <th>Arabic name</th>
                     <th>Icon</th>
                     <th>Products</th>
+                    <th>Status</th>
                     <th class="text-end">Actions</th>
                 </tr>
                 </thead>
@@ -39,7 +40,7 @@ else
                 @foreach (var category in Model.Categories)
                 {
                     var productsUrl = category.ProductCount > 0 ? Url.Action("Index", "Products", new { category = category.Slug }) : null;
-                    <tr data-category="@category.Id">
+                    <tr data-category="@category.Id" data-active="@(category.Active ? "true" : "false")">
                         <td>
                             @if (!string.IsNullOrEmpty(category.ImageUrl))
                             {
@@ -64,6 +65,16 @@ else
                             else
                             {
                                 @category.ProductCount
+                            }
+                        </td>
+                        <td>
+                            @if (category.Active)
+                            {
+                                <span class="badge-soft badge-soft-success">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge-soft badge-soft-secondary">Hidden</span>
                             }
                         </td>
                         <td class="text-end text-nowrap">

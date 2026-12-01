@@ -89,7 +89,7 @@ public sealed class CatalogController : ApiControllerBase
     [HttpGet("categories", Name = "GetCategories")]
     public async Task<IActionResult> GetCategories(CancellationToken cancellationToken)
     {
-        var categories = await _mediator.Send(new GetCategoriesQuery(), cancellationToken);
+        var categories = await _mediator.Send(new GetCategoriesQuery(ActiveOnly: true), cancellationToken);
         return Ok(new { categories });
     }
 

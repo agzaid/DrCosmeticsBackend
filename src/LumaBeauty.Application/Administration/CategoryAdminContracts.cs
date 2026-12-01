@@ -12,7 +12,8 @@ public sealed record CategoryWriteDto(
     LocalizedDto? Name,
     LocalizedDto? Description,
     string? IconName,
-    string? ImageUrl);
+    string? ImageUrl,
+    bool Active);
 
 /// <summary>A category for the administration pages, with how many products (published or archived) are in it.</summary>
 public sealed record CategoryAdminDto(
@@ -22,7 +23,8 @@ public sealed record CategoryAdminDto(
     LocalizedDto Description,
     string IconName,
     string ImageUrl,
-    int ProductCount);
+    int ProductCount,
+    bool Active);
 
 public interface ICategoryRepository
 {

@@ -38,6 +38,7 @@ public sealed class UpdateCategoryCommandHandler
         category.Description = checkedInput.Description;
         category.IconName = checkedInput.IconName;
         category.ImageUrl = checkedInput.ImageUrl;
+        category.Active = input.Active;
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         return Result<CategoryDto>.Ok(CategoryRules.ToDto(category));

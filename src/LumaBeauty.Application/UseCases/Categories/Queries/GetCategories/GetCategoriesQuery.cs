@@ -3,7 +3,7 @@ using LumaBeauty.Application.Common.Mediation;
 
 namespace LumaBeauty.Application.UseCases.Categories.Queries.GetCategories;
 
-public sealed record GetCategoriesQuery : IRequest<IReadOnlyList<CategoryDto>>;
+public sealed record GetCategoriesQuery(bool ActiveOnly = false) : IRequest<IReadOnlyList<CategoryDto>>;
 
 public sealed class GetCategoriesQueryHandler : IRequestHandler<GetCategoriesQuery, IReadOnlyList<CategoryDto>>
 {
@@ -17,5 +17,5 @@ public sealed class GetCategoriesQueryHandler : IRequestHandler<GetCategoriesQue
     public Task<IReadOnlyList<CategoryDto>> Handle(
         GetCategoriesQuery query,
         CancellationToken cancellationToken)
-        => _queries.GetCategoriesAsync(cancellationToken);
+        => _queries.GetCategoriesAsync(query.ActiveOnly, cancellationToken);
 }

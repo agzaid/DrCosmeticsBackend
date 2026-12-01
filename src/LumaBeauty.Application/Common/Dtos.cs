@@ -66,7 +66,8 @@ public sealed record CategoryDto(
     LocalizedDto Name,
     LocalizedDto Description,
     string IconName,
-    string ImageUrl);
+    string ImageUrl,
+    bool Active);
 
 public sealed record BrandDto(string Id, string Slug, string Name, string Origin, string? LogoUrl);
 
@@ -204,7 +205,8 @@ public interface IProductReadQueries
     /// </param>
     Task<ProductDto?> GetDetailAsync(string productId, bool adminView, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default);
+    /// <param name="activeOnly">Public read: only the categories the storefront shows.</param>
+    Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(bool activeOnly, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<BrandDto>> GetBrandsAsync(CancellationToken cancellationToken = default);
 

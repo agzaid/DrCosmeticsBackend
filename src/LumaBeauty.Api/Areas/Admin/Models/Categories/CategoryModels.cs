@@ -34,12 +34,15 @@ public sealed class CategoryFormModel
     [StringLength(500, ErrorMessage = "The image address is at most 500 characters.")]
     public string? ImageUrl { get; set; }
 
+    public bool Active { get; set; } = true;
+
     public CategoryWriteDto ToWriteDto() => new(
         Slug,
         new LocalizedDto(Name.En ?? string.Empty, Name.Ar ?? string.Empty),
         new LocalizedDto(Description.En ?? string.Empty, Description.Ar ?? string.Empty),
         IconName,
-        ImageUrl);
+        ImageUrl,
+        Active);
 
     public static CategoryFormModel From(CategoryAdminDto category) => new()
     {
@@ -47,7 +50,8 @@ public sealed class CategoryFormModel
         Name = new LocalizedFormText { En = category.Name.En, Ar = category.Name.Ar },
         Description = new LocalizedFormText { En = category.Description.En, Ar = category.Description.Ar },
         IconName = category.IconName,
-        ImageUrl = category.ImageUrl
+        ImageUrl = category.ImageUrl,
+        Active = category.Active
     };
 }
 

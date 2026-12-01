@@ -69,6 +69,9 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<bool>("Active")
+                        .HasColumnType("bit");
+
                     b.Property<string>("IconName")
                         .IsRequired()
                         .HasMaxLength(64)

@@ -14,7 +14,7 @@ public sealed class CategoryValidatorTests
     public async Task A_category_that_arrives_without_its_name_and_description_is_refused_not_crashed()
     {
         var command = new CreateCategoryCommand(new CategoryWriteDto(
-            "slug", Name: null, Description: null, "Gem", "/media/0123456789abcdef0123456789abcdef.png"));
+            "slug", Name: null, Description: null, "Gem", "/media/0123456789abcdef0123456789abcdef.png", Active: true));
 
         var result = await new CreateCategoryCommandValidator().ValidateAsync(command);
 

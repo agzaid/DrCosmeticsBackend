@@ -8,6 +8,7 @@ using LumaBeauty.Application.UseCases.Brands.Commands.CreateBrand;
 using LumaBeauty.Application.UseCases.Brands.Commands.DeleteBrand;
 using LumaBeauty.Application.UseCases.Brands.Commands.UpdateBrand;
 using LumaBeauty.Application.UseCases.Brands.Queries.GetBrandsAdmin;
+using LumaBeauty.Application.UseCases.Categories.Queries.GetCategories;
 using LumaBeauty.Application.UseCases.Dashboard.Queries.GetAdminMetrics;
 using LumaBeauty.Application.UseCases.Discounts.Commands.ArchiveDiscount;
 using LumaBeauty.Application.UseCases.Discounts.Commands.CreateDiscount;
@@ -67,6 +68,14 @@ public sealed class AdminApiController : ApiControllerBase
     {
         var brands = await _mediator.Send(new GetBrandsAdminQuery(), cancellationToken);
         return Ok(new { brands });
+    }
+
+    /// <summary>Every category, hidden ones included: the storefront endpoint lists only the active ones.</summary>
+    [HttpGet("categories", Name = "GetAdminCategories")]
+    public async Task<IActionResult> GetCategories(CancellationToken cancellationToken)
+    {
+        var categories = await _mediator.Send(new GetCategoriesQuery(), cancellationToken);
+        return Ok(new { categories });
     }
 
     [HttpPost("brands", Name = "CreateBrand")]

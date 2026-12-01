@@ -138,6 +138,9 @@ public sealed class Category
     public string ImageUrl { get; set; } = string.Empty;
     public int SortOrder { get; set; }
 
+    /// <summary>Whether the storefront lists the category. An inactive one is kept (its products stay) but not shown.</summary>
+    public bool Active { get; set; } = true;
+
     public List<Product> Products { get; set; } = new();
 }
 

@@ -28,7 +28,8 @@ internal static partial class CategoryRules
         new LocalizedDto(category.Name.En, category.Name.Ar),
         new LocalizedDto(category.Description.En, category.Description.Ar),
         category.IconName,
-        category.ImageUrl);
+        category.ImageUrl,
+        category.Active);
 
     /// <summary>Normalises a slug the way it is stored: trimmed, lower case.</summary>
     public static string NormalizeSlug(string? slug) => (slug ?? string.Empty).Trim().ToLowerInvariant();

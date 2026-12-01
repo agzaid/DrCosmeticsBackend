@@ -107,7 +107,7 @@ internal static class BannerRules
         if (!string.IsNullOrWhiteSpace(input.CtaCategory))
         {
             var wanted = input.CtaCategory.Trim();
-            var categories = await reads.GetCategoriesAsync(cancellationToken);
+            var categories = await reads.GetCategoriesAsync(activeOnly: false, cancellationToken);
             // The banner links to the storefront, so it carries the category's slug, not its key.
             if (!categories.Any(category => string.Equals(category.Slug, wanted, StringComparison.Ordinal)))
             {

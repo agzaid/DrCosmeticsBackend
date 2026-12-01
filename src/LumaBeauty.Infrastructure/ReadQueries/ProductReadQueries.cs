@@ -146,9 +146,16 @@ public sealed class ProductReadQueries : IProductReadQueries
         return row is null ? null : Map(row, adminView);
     }
 
-    public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(
+        bool activeOnly, CancellationToken cancellationToken = default)
     {
-        var rows = await _db.Categories
+        var categories = _db.Categories.AsNoTracking();
+        if (activeOnly)
+        {
+            categories = categories.Where(category => category.Active);
+        }
+
+        var rows = await categories
             .AsNoTracking()
             .OrderBy(category => category.SortOrder)
             .Select(category => new
@@ -160,7 +167,8 @@ public sealed class ProductReadQueries : IProductReadQueries
                 DescriptionEn = category.Description.En,
                 DescriptionAr = category.Description.Ar,
                 category.IconName,
-                category.ImageUrl
+                category.ImageUrl,
+                category.Active
             })
             .ToListAsync(cancellationToken);
 
@@ -170,7 +178,8 @@ public sealed class ProductReadQueries : IProductReadQueries
                 new LocalizedDto(row.NameEn, row.NameAr),
                 new LocalizedDto(row.DescriptionEn, row.DescriptionAr),
                 row.IconName,
-                row.ImageUrl))
+                row.ImageUrl,
+                row.Active))
             .ToList();
     }
 
