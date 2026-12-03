@@ -23,6 +23,8 @@ public sealed class PlaceOrderCommandHandler
     private readonly IClock _clock;
     private readonly QuoteSettings _settings;
     private readonly IDeliverySettingsStore _deliverySettings;
+    private readonly IEmailSender _email;
+    private readonly OrderNotificationSettings _notifications;
 
     public PlaceOrderCommandHandler(
         ITransactionRunner runner,
@@ -31,7 +33,9 @@ public sealed class PlaceOrderCommandHandler
         IIdempotencyStore idempotency,
         IClock clock,
         QuoteSettings settings,
-        IDeliverySettingsStore deliverySettings)
+        IDeliverySettingsStore deliverySettings,
+        IEmailSender email,
+        OrderNotificationSettings notifications)
     {
         _runner = runner;
         _orderReads = orderReads;
@@ -40,6 +44,8 @@ public sealed class PlaceOrderCommandHandler
         _clock = clock;
         _settings = settings;
         _deliverySettings = deliverySettings;
+        _email = email;
+        _notifications = notifications;
     }
 
     public async Task<Result<PlaceOrderResponse>> Handle(
@@ -137,18 +143,10 @@ public sealed class PlaceOrderCommandHandler
                 var infos = await attempt.Products.GetCheckoutVariantsAsync(merged.Keys, ct);
                 var byId = infos.ToDictionary(info => info.VariantId, StringComparer.Ordinal);
 
-                if (byId.Count != merged.Count || merged.Keys.Any(id => !byId.ContainsKey(id)))
+                var unavailable = CheckoutAvailability.Check(merged.Keys, byId);
+                if (unavailable is not null)
                 {
-                    return Result<string>.Fail(AppError.Validation(
-                        new Dictionary<string, string[]> { ["items"] = new[] { "One or more items are no longer available." } },
-                        "One or more items are no longer available."));
-                }
-
-                if (byId.Values.Any(info => !info.ProductPublished || !info.VariantActive))
-                {
-                    return Result<string>.Fail(AppError.Validation(
-                        new Dictionary<string, string[]> { ["items"] = new[] { "One or more items are no longer available." } },
-                        "One or more items are no longer available."));
+                    return Result<string>.Fail(unavailable);
                 }
 
                 var orderedLines = merged
@@ -368,6 +366,21 @@ public sealed class PlaceOrderCommandHandler
             {
                 return Result<PlaceOrderResponse>.Fail(
                     AppError.Of(ErrorCodes.InternalError, "The order could not be loaded after placement."));
+            }
+
+            // A new order (not a replay of one already announced) is announced to the shop owner. The order is
+            // committed by now, so nothing here may fail the request or release the idempotency record.
+            if (_notifications.IsEnabled && _email.IsConfigured)
+            {
+                try
+                {
+                    await _email.SendAsync(
+                        OrderNotificationEmail.Build(_notifications.ToAddress!.Trim(), dto), CancellationToken.None);
+                }
+                catch
+                {
+                    // Mail trouble must never change the answer to the customer.
+                }
             }
 
             return Result<PlaceOrderResponse>.Ok(

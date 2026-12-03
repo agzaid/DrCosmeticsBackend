@@ -1,3 +1,4 @@
+using LumaBeauty.Application.Checkout;
 using LumaBeauty.Application.Common;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,10 @@ public static class EmailServices
     public static IServiceCollection AddEmail(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton(EmailOptions.Load(configuration));
+        var email = EmailOptions.Load(configuration);
+        var notifyTo = configuration["Email:OrderNotificationTo"];
+        services.AddSingleton(new OrderNotificationSettings(
+            string.IsNullOrWhiteSpace(notifyTo) ? email.SenderAddress : notifyTo.Trim()));
         services.AddSingleton<EmailOutbox>();
         services.AddSingleton<SmtpEmailTransport>();
         services.AddSingleton<IEmailSender, QueuedEmailSender>();

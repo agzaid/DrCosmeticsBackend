@@ -2,6 +2,7 @@ using LumaBeauty.Application.Common;
 using LumaBeauty.Application.Common.Mediation;
 using LumaBeauty.Application.Checkout;
 using LumaBeauty.Application.Settings;
+using LumaBeauty.Application.UseCases.Checkout.Common;
 using LumaBeauty.Domain.Promotions;
 
 namespace LumaBeauty.Application.UseCases.Checkout.Queries.QuoteCheckout;
@@ -57,20 +58,10 @@ public sealed class QuoteCheckoutQueryHandler
         var infos = await _products.GetCheckoutVariantsAsync(merged.Keys, cancellationToken);
         var byId = infos.ToDictionary(info => info.VariantId, StringComparer.Ordinal);
 
-        if (byId.Count != merged.Count || merged.Keys.Any(id => !byId.ContainsKey(id)))
+        var unavailable = CheckoutAvailability.Check(merged.Keys, byId);
+        if (unavailable is not null)
         {
-            return Result<CheckoutQuoteResponse>.Fail(
-                AppError.Validation(
-                    new Dictionary<string, string[]> { ["items"] = new[] { "One or more items are no longer available." } },
-                    "One or more items are no longer available."));
-        }
-
-        if (byId.Values.Any(info => !info.ProductPublished || !info.VariantActive))
-        {
-            return Result<CheckoutQuoteResponse>.Fail(
-                AppError.Validation(
-                    new Dictionary<string, string[]> { ["items"] = new[] { "One or more items are no longer available." } },
-                    "One or more items are no longer available."));
+            return Result<CheckoutQuoteResponse>.Fail(unavailable);
         }
 
         var now = _clock.UtcNow;
