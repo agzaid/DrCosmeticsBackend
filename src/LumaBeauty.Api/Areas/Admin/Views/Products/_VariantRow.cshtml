@@ -32,10 +32,6 @@
         <input asp-for="Size" class="form-control" maxlength="64" aria-label="Size">
         <span asp-validation-for="Size"></span>
     </td>
-    <td class="variant-price">
-        <input asp-for="Price" class="form-control" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Price">
-        <span asp-validation-for="Price"></span>
-    </td>
     <td class="variant-stock">
         @if (Model.IsExisting)
         {

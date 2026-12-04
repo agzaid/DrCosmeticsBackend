@@ -52,10 +52,6 @@ public sealed class VariantForm
     [StringLength(64, ErrorMessage = "A size is at most 64 characters.")]
     public string? Size { get; set; }
 
-    [Required(ErrorMessage = "Enter the price.")]
-    [Range(0, 1_000_000, ErrorMessage = "The price must be between 0 and 1,000,000.")]
-    public decimal? Price { get; set; }
-
     /// <summary>The opening stock of a NEW variant. For an existing one the posted value is ignored: stock moves through Inventory.</summary>
     [Range(0, 1_000_000, ErrorMessage = "Stock must be between 0 and 1,000,000.")]
     public int? Stock { get; set; }
@@ -74,7 +70,7 @@ public sealed class VariantForm
         ToShadeName(),
         string.IsNullOrWhiteSpace(ShadeHex) ? null : ShadeHex.Trim(),
         Size,
-        Price ?? 0m,
+        0m, // ignored: a variant always takes its product's price
         stock,
         IsActive);
 
@@ -91,7 +87,6 @@ public sealed class VariantForm
         ShadeName = LocalizedForm.From(variant.ShadeName),
         ShadeHex = variant.ShadeHex,
         Size = variant.Size,
-        Price = variant.Price,
         Stock = variant.Stock,
         CurrentStock = variant.Stock,
         IsActive = variant.IsActive
@@ -259,9 +254,7 @@ public sealed record ProductRow(ProductDto Product, string CategoryName)
 
     public string? Thumbnail => Product.Images.FirstOrDefault();
 
-    public decimal FromPrice =>
-        Product.Variants.Where(variant => variant.IsActive).Select(variant => (decimal?)variant.Price).Min()
-        ?? Product.Price;
+    public decimal FromPrice => Product.Price;
 
     public int TotalStock => Product.Variants.Sum(variant => variant.Stock);
 

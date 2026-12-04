@@ -60,23 +60,25 @@ public sealed class AdminReportTests : AdminAreaTestBase
         ApiSession admin,
         string nameEn,
         string nameAr,
+        decimal price,
         string category = "makeup",
         string brand = "Luma Signature",
         string status = "published",
-        params (decimal Price, int Stock, bool Active)[] variants)
+        params (int Stock, bool Active)[] variants)
     {
         if (variants.Length == 0)
         {
-            variants = new[] { (100m, 50, true) };
+            variants = new[] { (50, true) };
         }
 
+        // One price per product: every variant is saved at the product's price, so the payload carries it on each.
         var payloads = variants
-            .Select(variant => VariantPayload(null, UniqueSku(), variant.Price, variant.Stock, variant.Active))
+            .Select(variant => VariantPayload(null, UniqueSku(), price, variant.Stock, variant.Active))
             .ToArray();
         var response = await admin.SendAsync(
             HttpMethod.Post,
             "/api/v1/admin/products",
-            await ProductPayloadAsync(nameEn, nameAr, variants[0].Price, payloads, brand, category, status));
+            await ProductPayloadAsync(nameEn, nameAr, price, payloads, brand, category, status));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         var product = (await ApiSession.ReadJsonAsync(response))["product"]!;
@@ -93,7 +95,7 @@ public sealed class AdminReportTests : AdminAreaTestBase
         ApiSession admin, string prefix, decimal price, int stock = 100, string category = "makeup", string brand = "Luma Signature")
     {
         var nameEn = UniqueName(prefix);
-        return await NewProductAsync(admin, nameEn, "منتج " + nameEn, category, brand, "published", (price, stock, true));
+        return await NewProductAsync(admin, nameEn, "منتج " + nameEn, price, category, brand, "published", (stock, true));
     }
 
     // ---------------------------------------------------------------- SQL truth
@@ -597,8 +599,8 @@ public sealed class AdminReportTests : AdminAreaTestBase
 
         var cheap = await NewProductAsync(admin, "Bulk Mascara", 50m);                                      // makeup, many units
         var twoShades = await NewProductAsync(
-            admin, UniqueName("Two Shade Lipstick"), "أحمر شفاه", "makeup", "Luma Signature", "published",
-            (100m, 50, true), (120m, 50, true));                                                         // makeup, 2 variants
+            admin, UniqueName("Two Shade Lipstick"), "أحمر شفاه", 100m, "makeup", "Luma Signature", "published",
+            (50, true), (50, true));                                                                      // makeup, 2 variants
         var serum = await NewProductAsync(admin, "Luxury Serum", 300m, category: "skincare", brand: "GlowLab Botanicals");
 
         await OrderAtAsync("2018-05-10T10:00:00", new[] { (cheap.VariantIds[0], 5), (twoShades.VariantIds[0], 1), (serum.VariantIds[0], 1) });
@@ -612,7 +614,7 @@ public sealed class AdminReportTests : AdminAreaTestBase
         string[] Order(string html) =>
             Regex.Matches(html, "<tr data-product=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ToArray();
 
-        // Order value: serum 600, mascara 500, lipsticks 100 + 240. Units: mascara 10, lipsticks 3, serum 2.
+        // Order value: serum 600, mascara 500, lipsticks 100 + 200. Units: mascara 10, lipsticks 3, serum 2.
         Assert.Equal(new[] { serum.Id, cheap.Id, twoShades.Id }, Order(byValue));
         Assert.Equal(new[] { cheap.Id, twoShades.Id, serum.Id }, Order(byUnits));
 
@@ -634,12 +636,12 @@ public sealed class AdminReportTests : AdminAreaTestBase
 
         Assert.Equal(10, int.Parse(Cell(TableRow(byValue, "product", cheap.Id), "units")));
         Assert.Equal(3, int.Parse(Cell(TableRow(byValue, "product", twoShades.Id), "units")));
-        Assert.Equal(Money(340m), Cell(TableRow(byValue, "product", twoShades.Id), "order-value"));
+        Assert.Equal(Money(300m), Cell(TableRow(byValue, "product", twoShades.Id), "order-value"));
 
-        // Shares are of the matching products' total (1440): 600 / 1440 = 41.7%.
-        Assert.Equal("41.7%", Cell(TableRow(byValue, "product", serum.Id), "share"));
-        Assert.Equal("34.7%", Cell(TableRow(byValue, "product", cheap.Id), "share"));
-        Assert.Equal("23.6%", Cell(TableRow(byValue, "product", twoShades.Id), "share"));
+        // Shares are of the matching products' total (1400): 600 / 1400 = 42.9%.
+        Assert.Equal("42.9%", Cell(TableRow(byValue, "product", serum.Id), "share"));
+        Assert.Equal("35.7%", Cell(TableRow(byValue, "product", cheap.Id), "share"));
+        Assert.Equal("21.4%", Cell(TableRow(byValue, "product", twoShades.Id), "share"));
 
         // Both languages, the brand and the category are on the row.
         var serumRow = TableRow(byValue, "product", serum.Id);
@@ -795,10 +797,10 @@ public sealed class AdminReportTests : AdminAreaTestBase
         var browser = await NewAdminBrowserAsync();
 
         var mixed = await NewProductAsync(
-            admin, UniqueName("Stock Mixed"), "مخزون مختلط", "makeup", "Luma Signature", "published",
-            (200m, 3, true), (40m, 0, true), (10m, 7, true), (999m, 9, false));
+            admin, UniqueName("Stock Mixed"), "مخزون مختلط", 50m, "makeup", "Luma Signature", "published",
+            (3, true), (0, true), (7, true), (9, false));
         var archived = await NewProductAsync(
-            admin, UniqueName("Stock Archived"), "مخزون مؤرشف", "makeup", "Luma Signature", "archived", (500m, 4, true));
+            admin, UniqueName("Stock Archived"), "مخزون مؤرشف", 500m, "makeup", "Luma Signature", "archived", (4, true));
         var healthy = await NewProductAsync(admin, "Stock Healthy", 15m, stock: 60, category: "skincare");
 
         var html = await browser.GetHtmlAsync("/admin/reports/stock");
@@ -823,11 +825,11 @@ public sealed class AdminReportTests : AdminAreaTestBase
             (await ScalarAsync<int>($"SELECT COUNT(*) FROM ProductVariants v JOIN Products p ON p.Id = v.ProductId WHERE {scope} AND v.Stock = 0")).ToString(),
             Metric(html, "out-of-stock"));
 
-        // The product row: three switched-on variants, 3 + 0 + 7 units, 3*200 + 0*40 + 7*10 = 670 at selling price.
+        // The product row: three switched-on variants, 3 + 0 + 7 units, all at the product's 50 selling price: 10 * 50 = 500.
         var row = TableRow(html, "product", mixed.Id);
         Assert.Equal("3", Cell(row, "variants"));
         Assert.Equal("10", Cell(row, "units"));
-        Assert.Equal(Money(670m), Cell(row, "stock-value"));
+        Assert.Equal(Money(500m), Cell(row, "stock-value"));
         Assert.Contains("data-flag=\"low\"", row);
         Assert.Contains("data-flag=\"out\"", row);
         Assert.Contains(mixed.NameAr, WebUtility.HtmlDecode(row));
@@ -968,7 +970,7 @@ public sealed class AdminReportTests : AdminAreaTestBase
         foreach (var (key, name) in names)
         {
             products[key] = await NewProductAsync(
-                admin, name, "عطر " + key + " " + suffix, "makeup", "Luma Signature", "published", (1234.5m, 100, true));
+                admin, name, "عطر " + key + " " + suffix, 1234.5m, "makeup", "Luma Signature", "published", (100, true));
         }
 
         await OrderAtAsync(

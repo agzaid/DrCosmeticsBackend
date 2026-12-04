@@ -139,6 +139,11 @@ public sealed class UpdateProductCommandHandler
         product.Ingredients = LocalizedText.Create(input.Ingredients?.En, input.Ingredients?.Ar);
         product.HowToUse = LocalizedText.Create(input.HowToUse?.En, input.HowToUse?.Ar);
         product.Price = input.Price;
+        // One price per product: every variant follows it, including those the form did not send.
+        foreach (var priced in product.Variants)
+        {
+            priced.Price = input.Price;
+        }
         product.OriginalPrice = input.OriginalPrice;
         product.Rating = input.Rating;
         product.ReviewsCount = input.ReviewsCount;
@@ -201,7 +206,7 @@ public sealed class UpdateProductCommandHandler
                         : LocalizedText.Create(variant.ShadeName.En, variant.ShadeName.Ar),
                     ShadeHex = string.IsNullOrWhiteSpace(variant.ShadeHex) ? null : variant.ShadeHex.Trim(),
                     Size = string.IsNullOrWhiteSpace(variant.Size) ? null : variant.Size.Trim(),
-                    Price = variant.Price,
+                    Price = product.Price,
                     Stock = variant.Stock,
                     IsActive = variant.IsActive,
                     CreatedAtUtc = now,
@@ -216,7 +221,6 @@ public sealed class UpdateProductCommandHandler
                 : LocalizedText.Create(variant.ShadeName.En, variant.ShadeName.Ar);
             existing.ShadeHex = string.IsNullOrWhiteSpace(variant.ShadeHex) ? null : variant.ShadeHex.Trim();
             existing.Size = string.IsNullOrWhiteSpace(variant.Size) ? null : variant.Size.Trim();
-            existing.Price = variant.Price;
             existing.IsActive = variant.IsActive;
 
             if (existing.Stock != variant.Stock)

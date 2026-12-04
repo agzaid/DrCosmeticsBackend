@@ -26,8 +26,9 @@ public sealed class AdminScraperPageTests : AdminScraperTestBase
     {
         var admin = await NewScraperAdminAsync();
         var token = Token();
-        var item = await NewProductAsync(token, null, ("A", 100m), ("B", 200m), ("C", 300m), ("D", 400m));
-        var (a, b, c, d) = (item.Variants["A"].Id, item.Variants["B"].Id, item.Variants["C"].Id, item.Variants["D"].Id);
+        // Each variant has its own product: a product has one price, so variants of one product would all show the same.
+        var shelf = await NewShelfAsync(token, ("A", 100m), ("B", 200m), ("C", 300m), ("D", 400m));
+        var (a, b, c, d) = (shelf.Variants["A"].Id, shelf.Variants["B"].Id, shelf.Variants["C"].Id, shelf.Variants["D"].Id);
 
         await LinkAndCheckAsync(admin, a, 90m);        // the other shop is cheaper by 10 %
         await LinkAndCheckAsync(admin, b, 250m);       // dearer by 25 %
@@ -468,36 +469,24 @@ public sealed class AdminScraperPageTests : AdminScraperTestBase
     }
 
     [Fact]
-    public async Task The_products_from_price_follows_when_it_was_following_the_cheapest_active_variant()
+    public async Task Applying_a_price_to_one_variant_moves_the_product_and_every_sibling_variant()
     {
         var admin = await NewScraperAdminAsync();
-        var item = await NewProductAsync(Token(), productPrice: 100m, ("A", 100m), ("B", 150m));
-        var (a, b) = (item.Variants["A"].Id, item.Variants["B"].Id);
+        var item = await NewProductAsync(Token(), productPrice: 100m, ("A", 100m), ("B", 100m), ("C", 100m));
+        var (a, b, c) = (item.Variants["A"].Id, item.Variants["B"].Id, item.Variants["C"].Id);
 
-        await LinkAndCheckAsync(admin, a, 80m);
-        await ApplyAsync(admin, a);
-        Assert.Equal(80m, await VariantPriceAsync(a));
-        Assert.Equal(80m, await ProductPriceAsync(item.ProductId));
-
-        // A dearer variant moves without touching the "from" price.
-        await LinkAndCheckAsync(admin, b, 120m);
+        await LinkAndCheckAsync(admin, b, 80m);
         await ApplyAsync(admin, b);
-        Assert.Equal(120m, await VariantPriceAsync(b));
+
         Assert.Equal(80m, await ProductPriceAsync(item.ProductId));
-    }
+        Assert.Equal(new[] { 80m, 80m, 80m }, new[] { await VariantPriceAsync(a), await VariantPriceAsync(b), await VariantPriceAsync(c) });
 
-    [Fact]
-    public async Task A_from_price_an_administrator_set_on_purpose_is_left_alone()
-    {
-        var admin = await NewScraperAdminAsync();
-        var item = await NewProductAsync(Token(), productPrice: 120m, ("A", 100m), ("B", 150m));
-        var a = item.Variants["A"].Id;
-        await LinkAndCheckAsync(admin, a, 90m);
+        // A later reading of another variant of the same product moves them all again.
+        await LinkAndCheckAsync(admin, c, 120m);
+        await ApplyAsync(admin, c);
 
-        await ApplyAsync(admin, a);
-
-        Assert.Equal(90m, await VariantPriceAsync(a));
         Assert.Equal(120m, await ProductPriceAsync(item.ProductId));
+        Assert.Equal(new[] { 120m, 120m, 120m }, new[] { await VariantPriceAsync(a), await VariantPriceAsync(b), await VariantPriceAsync(c) });
     }
 
     [Fact]

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The same secrets store as the API, so one `dotnet user-secrets set ConnectionStrings:Default ...` serves both. -->
+    <UserSecretsId>DrCosmetics-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Hangfire.AspNetCore" />
+    <PackageReference Include="Hangfire.SqlServer" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Development settings point at a local database; the release must not ship them. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LumaBeauty.Application\LumaBeauty.Application.csproj" />
+    <ProjectReference Include="..\LumaBeauty.Infrastructure\LumaBeauty.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

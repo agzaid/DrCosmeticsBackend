@@ -10,8 +10,6 @@ namespace LumaBeauty.IntegrationTests;
 /// </summary>
 public sealed class CatalogProductDetailTests : CatalogTestBase
 {
-    private const string NoLongerAvailable = "One or more items are no longer available.";
-
     public CatalogProductDetailTests(LumaBeautyApiFixture fixture) : base(fixture)
     {
     }
@@ -49,15 +47,19 @@ public sealed class CatalogProductDetailTests : CatalogTestBase
             new { items = items.Select(item => new { variantId = item.VariantId, quantity = item.Quantity }).ToArray() });
     }
 
-    private static async Task AssertNoLongerAvailableAsync(HttpResponseMessage response)
+    /// <summary>A 400 ValidationFailed that names exactly the given variants as the ones that cannot be bought.</summary>
+    private static async Task AssertUnavailableAsync(HttpResponseMessage response, params string[] expectedVariantIds)
     {
         var text = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"expected 400, got {(int)response.StatusCode}: {text}");
 
         var body = JsonNode.Parse(text)!;
         Assert.Equal("ValidationFailed", body["errorCode"]!.GetValue<string>());
-        Assert.Equal(NoLongerAvailable, body["detail"]!.GetValue<string>());
-        Assert.Equal(NoLongerAvailable, body["errors"]!["items"]![0]!.GetValue<string>());
+        Assert.Equal(
+            expectedVariantIds.OrderBy(id => id, StringComparer.Ordinal),
+            body["context"]!["unavailableVariantIds"]!.AsArray()
+                .Select(id => id!.GetValue<string>())
+                .OrderBy(id => id, StringComparer.Ordinal));
     }
 
     [Fact]
@@ -153,7 +155,7 @@ public sealed class CatalogProductDetailTests : CatalogTestBase
     [Fact]
     public async Task Quote_rejects_an_unknown_variant()
     {
-        await AssertNoLongerAvailableAsync(await QuoteRawAsync(NewSession(), ("det-ghost-variant", 1)));
+        await AssertUnavailableAsync(await QuoteRawAsync(NewSession(), ("det-ghost-variant", 1)), "det-ghost-variant");
     }
 
     [Fact]
@@ -161,7 +163,7 @@ public sealed class CatalogProductDetailTests : CatalogTestBase
     {
         var (_, red, _, green) = await AddShadeProductAsync();
 
-        await AssertNoLongerAvailableAsync(await QuoteRawAsync(NewSession(), (green, 1)));
+        await AssertUnavailableAsync(await QuoteRawAsync(NewSession(), (green, 1)), green);
 
         // The active sibling of the same product is still purchasable.
         Assert.Equal(HttpStatusCode.OK, (await QuoteRawAsync(NewSession(), (red, 1))).StatusCode);
@@ -173,7 +175,7 @@ public sealed class CatalogProductDetailTests : CatalogTestBase
         var (id, red, _, _) = await AddShadeProductAsync();
         await ExecuteSqlAsync("UPDATE Products SET Status = 'Archived' WHERE Id = @id", ("@id", id));
 
-        await AssertNoLongerAvailableAsync(await QuoteRawAsync(NewSession(), (red, 1)));
+        await AssertUnavailableAsync(await QuoteRawAsync(NewSession(), (red, 1)), red);
     }
 
     [Fact]
@@ -183,7 +185,7 @@ public sealed class CatalogProductDetailTests : CatalogTestBase
 
         var response = await QuoteRawAsync(NewSession(), (red, 1), (green, 1));
 
-        await AssertNoLongerAvailableAsync(response);
+        await AssertUnavailableAsync(response, green);
         Assert.Null((await ApiSession.ReadJsonAsync(response))["quoteToken"]);
     }
 
@@ -204,7 +206,7 @@ public sealed class CatalogProductDetailTests : CatalogTestBase
 
         var rejected = await session.PlaceOrderAsync(token, key, new[] { (red, 1), (blue, 1) });
 
-        await AssertNoLongerAvailableAsync(rejected);
+        await AssertUnavailableAsync(rejected, red);
         Assert.Equal(orders, await OrderCountAsync());
         Assert.Equal(redStock, await StockOfAsync(red));
         Assert.Equal(blueStock, await StockOfAsync(blue)); // the valid line was not deducted either
@@ -234,7 +236,7 @@ public sealed class CatalogProductDetailTests : CatalogTestBase
 
         var rejected = await session.PlaceOrderAsync(token, key, new[] { (red, 2) });
 
-        await AssertNoLongerAvailableAsync(rejected);
+        await AssertUnavailableAsync(rejected, red);
         Assert.Equal(orders, await OrderCountAsync());
         Assert.Equal(stock, await StockOfAsync(red));
 
@@ -255,7 +257,7 @@ public sealed class CatalogProductDetailTests : CatalogTestBase
 
         var rejected = await session.PlaceOrderAsync(token, NewIdempotencyKey(), new[] { ("det-ghost-variant", 1) });
 
-        await AssertNoLongerAvailableAsync(rejected);
+        await AssertUnavailableAsync(rejected, "det-ghost-variant");
         Assert.Equal(orders, await OrderCountAsync());
         Assert.Equal(stock, await StockOfAsync(red));
     }
@@ -273,7 +275,7 @@ public sealed class CatalogProductDetailTests : CatalogTestBase
 
         var rejected = await session.PlaceOrderAsync(token, NewIdempotencyKey(), new[] { (green, 1) });
 
-        await AssertNoLongerAvailableAsync(rejected);
+        await AssertUnavailableAsync(rejected, green);
         Assert.Equal(orders, await OrderCountAsync());
         Assert.Equal(greenStock, await StockOfAsync(green));
         Assert.Equal(5, await StockOfAsync(red));

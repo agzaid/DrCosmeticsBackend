@@ -33,9 +33,10 @@ public sealed class AdminScraperApplyAllTests : AdminScraperTestBase
         await ClearAsync();
         var admin = await NewScraperAdminAsync();
         var token = Token();
-        var item = await NewProductAsync(
-            token, null, ("A", 100m), ("B", 100m), ("C", 100m), ("D", 100m), ("E", 100m), ("F", 100m), ("G", 100m));
-        string Id(string key) => item.Variants[key].Id;
+        // Applying a price moves the whole product, so each variant is its own product and moves (or not) on its own.
+        var shelf = await NewShelfAsync(
+            token, ("A", 100m), ("B", 100m), ("C", 100m), ("D", 100m), ("E", 100m), ("F", 100m), ("G", 100m));
+        string Id(string key) => shelf.Variants[key].Id;
 
         await LinkAndCheckAsync(admin, Id("A"), 90m);                    // applied: 90 - 5
         await LinkAndCheckAsync(admin, Id("B"), 400m);                   // would move the price by 295 %: left alone
@@ -46,15 +47,18 @@ public sealed class AdminScraperApplyAllTests : AdminScraperTestBase
         await LinkAndCheckAsync(admin, Id("F"), 70m);                    // applied once already
         await ApplyAsync(admin, Id("F"));
         await ExecuteSqlAsync("UPDATE ProductVariants SET Price = 100 WHERE Id = @id", ("@id", Id("F")));   // set back by hand
+        await ExecuteSqlAsync("UPDATE Products SET Price = 100 WHERE Id = @id", ("@id", shelf.ProductIds["F"]));
         await LinkAsync(admin, Id("G"), ShopUrl());                      // never checked: nothing to apply
 
         var response = await ApplyAllAsync(admin, decrease: "5");
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal(85m, await VariantPriceAsync(Id("A")));
+        Assert.Equal(85m, await ProductPriceAsync(shelf.ProductIds["A"]));
         foreach (var untouched in new[] { "B", "C", "D", "E", "F", "G" })
         {
             Assert.Equal(100m, await VariantPriceAsync(Id(untouched)));
+            Assert.Equal(100m, await ProductPriceAsync(shelf.ProductIds[untouched]));
         }
 
         var notices = await NoticesAsync(admin);
@@ -83,19 +87,19 @@ public sealed class AdminScraperApplyAllTests : AdminScraperTestBase
         await ClearAsync();
         var admin = await NewScraperAdminAsync();
         var token = Token();
-        var item = await NewProductAsync(token, null, ("A", 100m), ("B", 100m), ("C", 100m), ("D", 100m));
+        var shelf = await NewShelfAsync(token, ("A", 100m), ("B", 100m), ("C", 100m), ("D", 100m));
 
-        await LinkAndCheckAsync(admin, item.Variants["A"].Id, 50m);       // -50 %: allowed
-        await LinkAndCheckAsync(admin, item.Variants["B"].Id, 49.99m);    // -50.01 %: left alone
-        await LinkAndCheckAsync(admin, item.Variants["C"].Id, 150m);      // +50 %: allowed
-        await LinkAndCheckAsync(admin, item.Variants["D"].Id, 150.01m);   // +50.01 %: left alone
+        await LinkAndCheckAsync(admin, shelf.Variants["A"].Id, 50m);       // -50 %: allowed
+        await LinkAndCheckAsync(admin, shelf.Variants["B"].Id, 49.99m);    // -50.01 %: left alone
+        await LinkAndCheckAsync(admin, shelf.Variants["C"].Id, 150m);      // +50 %: allowed
+        await LinkAndCheckAsync(admin, shelf.Variants["D"].Id, 150.01m);   // +50.01 %: left alone
 
         await ApplyAllAsync(admin);
 
         var prices = new List<decimal>();
         foreach (var key in new[] { "A", "B", "C", "D" })
         {
-            prices.Add(await VariantPriceAsync(item.Variants[key].Id));
+            prices.Add(await ProductPriceAsync(shelf.ProductIds[key]));
         }
 
         Assert.Equal(new[] { 50m, 100m, 150m, 100m }, prices);
@@ -107,14 +111,14 @@ public sealed class AdminScraperApplyAllTests : AdminScraperTestBase
         await ClearAsync();
         var admin = await NewScraperAdminAsync();
         var token = Token();
-        var item = await NewProductAsync(token, productPrice: 100m, ("A", 100m), ("B", 150m), ("C", 200m));
-        string Id(string key) => item.Variants[key].Id;
+        var shelf = await NewShelfAsync(token, ("A", 100m), ("B", 150m), ("C", 200m));
+        string Id(string key) => shelf.Variants[key].Id;
         await LinkAndCheckAsync(admin, Id("A"), 90m);
         await LinkAndCheckAsync(admin, Id("B"), 120m);
         await LinkAndCheckAsync(admin, Id("C"), 180m);
 
-        // The first variant (A) finds its row changed under it. The ones after it share its product, so a half-changed
-        // A left in the unit of work would be saved with them: it must not be.
+        // The first variant (A) finds its row changed under it. The ones after it are saved by the same context, so a
+        // half-changed A left in the unit of work would be saved with them: it must not be.
         Fixture.Faults.Reset();
         admin.Browser.Client.DefaultRequestHeaders.Add(FaultPlan.OperationHeader, "bulk-race");
         var rule = Fixture.Faults.Arm(
@@ -129,6 +133,7 @@ public sealed class AdminScraperApplyAllTests : AdminScraperTestBase
 
             Assert.Equal(1, rule.Fired);
             Assert.Equal(100m, await VariantPriceAsync(Id("A")));
+            Assert.Equal(100m, await ProductPriceAsync(shelf.ProductIds["A"]));
             Assert.Equal(120m, await VariantPriceAsync(Id("B")));
             Assert.Equal(180m, await VariantPriceAsync(Id("C")));
             Assert.Equal(0, await ScalarAsync<int>("SELECT COUNT(*) FROM CompetitorPrices WHERE VariantId = @id AND AppliedAtUtc IS NOT NULL", ("@id", Id("A"))));

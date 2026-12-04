@@ -260,10 +260,17 @@ shares one reduction field between the two apply buttons.
 
 *Schedule*, also in the tab, switches on an automatic daily scrape: at the chosen time of the shop's day (Cairo time) the server
 reads every linked page by itself, one after the other, and the tab shows when it runs next and how the last run went. It only
-reads: a price changes when an administrator applies it. The schedule is one database row and the timer is a hosted service in the
-site's process (`ScrapeScheduleService`, `DECISIONS.md` D-ADMIN-17), so the site has to be running at that time (the IIS pool in
-`DEPLOYMENT.md` is set to stay running); a run missed because the site was down is made up only if the site is back within an
-hour. `Scraper:Schedule:Enabled` false switches the timer off on a host.
+reads: a price changes when an administrator applies it. The schedule is one database row; the timer is **Hangfire in its own
+host, `src/LumaBeauty.Scheduler`**, not the site. That host must be running at the scheduled time. Every minute a recurring job
+(`scraper-schedule-check`) reads the schedule and, when a run is due, claims it (one atomic update, so two looks or two hosts never
+start the same moment) and enqueues the run as its own job (`ScraperJobs.RunAsync`, never retried). A run missed because the host
+was down is made up only if it is back within an hour.
+
+Run it with `dotnet run --project src/LumaBeauty.Scheduler` (http://localhost:5050; dashboard at `/hangfire`, reachable only from
+the machine it runs on). It needs `ConnectionStrings:Default` (the API's database; with user-secrets it shares the API's store:
+`dotnet user-secrets set "ConnectionStrings:Default" "..." --project src/LumaBeauty.Scheduler`) and keeps Hangfire's own tables in
+the `HangFire` schema of that database, created on first start, so the login needs permission to create a schema and tables. Its
+`Scraper` section should match the API's, and the browser (Chrome or Edge) must be installed on the scheduler's machine.
 
 - A page is read by a plain request first and, when that finds no price, by a real Chrome or Edge, which has to be installed
   on the host (`Scraper:Browser:ExecutablePath` names one; with none installed only the plain request is used). The browser

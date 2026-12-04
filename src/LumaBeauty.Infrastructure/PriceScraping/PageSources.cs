@@ -107,9 +107,6 @@ public sealed class ScraperOptions
 
 public sealed class ScraperScheduleOptions
 {
-    /// <summary>Whether this host carries out the automatic check at all. Off in tests, which call the runner directly.</summary>
-    public bool Enabled { get; init; } = true;
-
     /// <summary>
     /// The wait between two pages of one run, so another shop sees one visitor at a time (the "check all" button waits a
     /// second as well).

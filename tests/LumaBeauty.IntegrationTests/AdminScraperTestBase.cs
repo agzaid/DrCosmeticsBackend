@@ -21,6 +21,10 @@ public abstract class AdminScraperTestBase : AdminAreaTestBase
 
     protected sealed record Item(string ProductId, IReadOnlyDictionary<string, (string Id, string Sku)> Variants);
 
+    /// <summary>Products that each hold exactly one variant: the variants by key, and the product each one belongs to.</summary>
+    protected sealed record Shelf(
+        IReadOnlyDictionary<string, string> ProductIds, IReadOnlyDictionary<string, (string Id, string Sku)> Variants);
+
     private sealed record Shared(Admin Admin, ApiSession Api);
 
     // Every sign-in counts against the sign-in rate limit, which a class of this size would exceed: one administrator
@@ -53,31 +57,57 @@ public abstract class AdminScraperTestBase : AdminAreaTestBase
 
     protected static string Decode(string html) => WebUtility.HtmlDecode(html);
 
-    /// <summary>One product whose variants are SCR-{token}-{key}, so a search for the token finds exactly them.</summary>
+    /// <summary>
+    /// One product whose variants are SCR-{token}-{key}, so a search for the token finds exactly them. A product has
+    /// one price: every variant is saved at <paramref name="productPrice"/> (the first variant's price when null).
+    /// Applying a competitor price to any variant moves them all, so tests that need variants to move independently
+    /// use <see cref="NewShelfAsync"/>.
+    /// </summary>
     protected async Task<Item> NewProductAsync(string token, decimal? productPrice, params (string Key, decimal Price)[] variants)
     {
+        var price = productPrice ?? variants[0].Price;
+        return await CreateScraperProductAsync(token, $"Serum {token}", price, variants.Select(variant => variant.Key).ToArray());
+    }
+
+    /// <summary>One product per entry, each with the single variant SCR-{token}-{key} and the given price.</summary>
+    protected async Task<Shelf> NewShelfAsync(string token, params (string Key, decimal Price)[] products)
+    {
+        var productIds = new Dictionary<string, string>();
+        var variants = new Dictionary<string, (string Id, string Sku)>();
+        foreach (var (key, price) in products)
+        {
+            var item = await CreateScraperProductAsync(token, $"Serum {token} {key}", price, new[] { key });
+            productIds[key] = item.ProductId;
+            variants[key] = item.Variants[key];
+        }
+
+        return new Shelf(productIds, variants);
+    }
+
+    private async Task<Item> CreateScraperProductAsync(string token, string name, decimal price, string[] keys)
+    {
         var api = (await SharedAsync()).Api;
-        var payload = variants.Select(variant => (object)new
+        var payload = keys.Select(key => (object)new
         {
             id = (string?)null,
-            sku = $"SCR-{token}-{variant.Key}",
-            shadeName = new { en = $"Shade {variant.Key}", ar = $"درجة {variant.Key}" },
+            sku = $"SCR-{token}-{key}",
+            shadeName = new { en = $"Shade {key}", ar = $"درجة {key}" },
             shadeHex = "#aa5544",
             size = "8g",
-            price = variant.Price,
+            price,
             stock = 10,
             isActive = true
         }).ToArray();
 
-        var product = await CreateProductAsync(api, $"Serum {token}", productPrice ?? variants.Min(variant => variant.Price), payload);
+        var product = await CreateProductAsync(api, name, price, payload);
         var ids = product["variants"]!.AsArray().ToDictionary(
             item => item!["sku"]!.GetValue<string>(), item => item!["id"]!.GetValue<string>());
 
         return new Item(
             product["id"]!.GetValue<string>(),
-            variants.ToDictionary(variant => variant.Key, variant =>
+            keys.ToDictionary(key => key, key =>
             {
-                var sku = $"SCR-{token}-{variant.Key}";
+                var sku = $"SCR-{token}-{key}";
                 return (ids[sku], sku);
             }));
     }

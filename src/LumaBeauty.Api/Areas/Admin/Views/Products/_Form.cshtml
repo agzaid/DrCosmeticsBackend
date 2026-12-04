@@ -66,7 +66,7 @@
                 <label asp-for="Price" class="form-label required">Price (EGP)</label>
                 <input asp-for="Price" class="form-control" type="number" min="0" step="0.01" inputmode="decimal">
                 <span asp-validation-for="Price"></span>
-                <div class="form-text">The "from" price shown on listings. Each variant below carries the price a customer pays.</div>
+                <div class="form-text">The one price customers pay for this product, whatever the shade or size. Saving it updates the storefront straight away.</div>
             </div>
             <div class="col-md-4">
                 <label asp-for="OriginalPrice" class="form-label">Original price (EGP)</label>
@@ -239,7 +239,6 @@
                     <th>Shade (English / Arabic)</th>
                     <th>Colour</th>
                     <th>Size</th>
-                    <th>Price (EGP)</th>
                     <th>Stock</th>
                     <th>Active</th>
                     <th></th>

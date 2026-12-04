@@ -3,7 +3,6 @@ using LumaBeauty.Application.Common;
 using LumaBeauty.Application.Common.Mediation;
 using LumaBeauty.Application.UseCases.Competitors.Commands.ScrapeCompetitorPrice;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace LumaBeauty.Infrastructure.PriceScraping;
@@ -11,7 +10,8 @@ namespace LumaBeauty.Infrastructure.PriceScraping;
 /// <summary>
 /// Carries out the automatic price check: when the schedule is due, reads every linked page one after the other with the
 /// same use case the "check all" button calls, and records how the run went on the schedule. A run only reads pages; it
-/// never applies a price. The timing lives in <see cref="ScrapeScheduleService"/>, so a test can call this directly.
+/// never applies a price. The timing lives in the scheduler host (Hangfire, <c>LumaBeauty.Scheduler</c>); starting a due
+/// run and carrying it out are separate steps so the host can claim the moment quickly and run the long part as its own job.
 /// </summary>
 public sealed class ScheduledScrapeRunner
 {
@@ -36,25 +36,35 @@ public sealed class ScheduledScrapeRunner
     }
 
     /// <summary>
-    /// Starts and carries out the run the schedule is due for at <paramref name="nowUtc"/>, and answers when it has
-    /// ended. False, having done nothing, when no run is due or another run has taken the moment.
+    /// Claims the run the schedule is due for at <paramref name="nowUtc"/>. False, having done nothing, when no run is
+    /// due or another run has taken the moment. After true, <see cref="RunClaimedAsync"/> must carry the run out.
     /// </summary>
-    public async Task<bool> RunIfDueAsync(DateTime nowUtc, CancellationToken cancellationToken)
+    public async Task<bool> TryStartDueRunAsync(DateTime nowUtc, CancellationToken cancellationToken)
     {
-        await using (var scope = _scopes.CreateAsyncScope())
-        {
-            var schedule = scope.ServiceProvider.GetRequiredService<IScraperScheduleStore>();
-            var state = await schedule.GetAsync(cancellationToken);
+        await using var scope = _scopes.CreateAsyncScope();
+        var schedule = scope.ServiceProvider.GetRequiredService<IScraperScheduleStore>();
+        var state = await schedule.GetAsync(cancellationToken);
 
-            if (ScraperScheduleRules.DueRunUtc(state, nowUtc, StoreTimeZone.Zone) is not { } due
-                || !await schedule.TryStartRunAsync(due, nowUtc, cancellationToken))
-            {
-                return false;
-            }
-        }
+        return ScraperScheduleRules.DueRunUtc(state, nowUtc, StoreTimeZone.Zone) is { } due
+            && await schedule.TryStartRunAsync(due, nowUtc, cancellationToken);
+    }
 
+    /// <summary>Reads every linked page for the run <see cref="TryStartDueRunAsync"/> claimed, and records how it ended.</summary>
+    public async Task RunClaimedAsync(CancellationToken cancellationToken)
+    {
         _logger.LogInformation("Automatic price check started.");
         await ReadLinkedPagesAsync(cancellationToken);
+    }
+
+    /// <summary>Claims and carries out the run that is due, and answers when it has ended. False when none was due.</summary>
+    public async Task<bool> RunIfDueAsync(DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        if (!await TryStartDueRunAsync(nowUtc, cancellationToken))
+        {
+            return false;
+        }
+
+        await RunClaimedAsync(cancellationToken);
         return true;
     }
 
@@ -176,68 +186,3 @@ public sealed class ScheduledScrapeRunner
     }
 }
 
-/// <summary>
-/// Looks at the schedule twice a minute and has <see cref="ScheduledScrapeRunner"/> carry out the run that is due. A
-/// failed look is logged and tried again at the next one. The schedule itself (on or off, which time) is the
-/// administrators' to change while the host runs, so it is read from the database each time rather than computed once.
-/// </summary>
-public sealed class ScrapeScheduleService : BackgroundService
-{
-    private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(20);
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(30);
-
-    private readonly ScheduledScrapeRunner _runner;
-    private readonly ScraperScheduleOptions _options;
-    private readonly IClock _clock;
-    private readonly ILogger<ScrapeScheduleService> _logger;
-
-    public ScrapeScheduleService(
-        ScheduledScrapeRunner runner,
-        ScraperOptions options,
-        IClock clock,
-        ILogger<ScrapeScheduleService> logger)
-    {
-        _runner = runner;
-        _options = options.Schedule;
-        _clock = clock;
-        _logger = logger;
-    }
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        if (!_options.Enabled)
-        {
-            _logger.LogInformation("The automatic price check is disabled on this host.");
-            return;
-        }
-
-        try
-        {
-            // The host is still starting (and applying migrations); the schedule is read once it has settled.
-            await Task.Delay(StartupDelay, stoppingToken);
-            await TryAsync(() => _runner.AbandonUnfinishedRunAsync(stoppingToken));
-
-            while (!stoppingToken.IsCancellationRequested)
-            {
-                await TryAsync(() => _runner.RunIfDueAsync(_clock.UtcNow, stoppingToken));
-                await Task.Delay(PollInterval, stoppingToken);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Host is stopping.
-        }
-    }
-
-    private async Task TryAsync(Func<Task> step)
-    {
-        try
-        {
-            await step();
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            _logger.LogError(exception, "The automatic price check could not look at its schedule; it is tried again shortly.");
-        }
-    }
-}

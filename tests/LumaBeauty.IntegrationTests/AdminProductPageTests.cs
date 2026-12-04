@@ -26,7 +26,6 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
 
     private sealed record V(
         string Sku,
-        string price = "120",
         string stock = "5",
         bool Active = true,
         string? Id = null,
@@ -94,7 +93,6 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
             fields.Add($"Variants[{i}].ShadeName.Ar", v.ShadeAr);
             fields.Add($"Variants[{i}].ShadeHex", v.Hex);
             fields.Add($"Variants[{i}].Size", "5g");
-            fields.Add($"Variants[{i}].Price", v.price);
             fields.Add($"Variants[{i}].Stock", v.stock);
             fields.Add($"Variants[{i}].IsActive", v.Active ? "true" : "false");
         }
@@ -173,11 +171,11 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
                 name,
                 new[]
                 {
-                    new V(skuA.ToLowerInvariant(), price: "150.50", stock: "12", ShadeEn: "Rose", ShadeAr: "وردي", Hex: "#BD6B73"),
-                    new V(skuB, price: "99", stock: "0", Active: false)
+                    new V(skuA.ToLowerInvariant(), stock: "12", ShadeEn: "Rose", ShadeAr: "وردي", Hex: "#BD6B73"),
+                    new V(skuB, stock: "0", Active: false)
                 },
                 images: new[] { "https://example.com/a.jpg", "https://example.com/b.jpg" },
-                price: "99",
+                price: "150.50",
                 skinTypes: new[] { "dry", "oily" },
                 finish: "matte"));
 
@@ -198,8 +196,9 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
             new[] { "https://example.com/a.jpg", "https://example.com/b.jpg" },
             product["images"]!.AsArray().Select(image => image!.GetValue<string>()));
 
-        // The SKU was normalised, the money and stock are exactly what was typed.
+        // The SKU was normalised; the stock is what was typed and every variant carries the product's one price.
         var first = VariantBySku(product, skuA);
+        Assert.Equal(150.50m, (decimal)product["price"]!);
         Assert.Equal(150.50m, (decimal)first["price"]!);
         Assert.Equal(12, first["stock"]!.GetValue<int>());
         Assert.Equal("Rose", first["shadeName"]!["en"]!.GetValue<string>());
@@ -222,13 +221,12 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
             admin,
             await ProductFieldsAsync(
                 name,
-                new[] { new V(Sku(), price: "-4", stock: "-1", Hex: "pink") },
+                new[] { new V(Sku(), stock: "-1", Hex: "pink") },
                 price: "-5"));
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         AssertMessageBeside(html, "Price", "The price must be between 0 and 1,000,000.");
-        AssertMessageBeside(html, "Variants[0].Price", "The price must be between 0 and 1,000,000.");
         AssertMessageBeside(html, "Variants[0].Stock", "Stock must be between 0 and 1,000,000.");
         AssertMessageBeside(html, "Variants[0].ShadeHex", "Use a colour such as #BD6B73.");
         // What was typed stays in the form.
@@ -311,17 +309,19 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         var skuA = Sku();
         var skuB = Sku();
         var created = await CreateProductAsync(
-            apiAdmin, UniqueName("Editable"), 100m, VariantPayload(null, skuA, 100m, 10), VariantPayload(null, skuB, 80m, 20));
+            apiAdmin, UniqueName("Editable"), 100m, VariantPayload(null, skuA, 100m, 10), VariantPayload(null, skuB, 100m, 20));
         var id = created["id"]!.GetValue<string>();
         var idA = VariantBySku(created, skuA)["id"]!.GetValue<string>();
         var idB = VariantBySku(created, skuB)["id"]!.GetValue<string>();
         await ExecuteSqlAsync("UPDATE Products SET Rating = 4.5, ReviewsCount = 12 WHERE Id = @id", ("@id", id));
 
-        // The page carries each existing variant's identity and shows its stock without offering a field for it.
+        // The page carries each existing variant's identity and shows its stock without offering a field for it;
+        // the product's one price is the only price on the form.
         var page = await admin.GetHtmlAsync($"/admin/products/edit/{id}");
         Assert.Equal(idA, AdminBrowser.FieldValue(page, "Variants[0].Id"));
         Assert.Equal(idB, AdminBrowser.FieldValue(page, "Variants[1].Id"));
         Assert.Null(AdminBrowser.FieldValue(page, "Variants[0].Stock"));
+        Assert.Null(AdminBrowser.FieldValue(page, "Variants[0].Price"));
         Assert.Matches("data-current-stock>10<", page);
         Assert.Matches("data-current-stock>20<", page);
 
@@ -331,10 +331,11 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
             new[]
             {
                 // The page cannot move stock: whatever is posted for an existing variant is ignored.
-                new V(skuA, price: "110", stock: "999", Id: idA),
-                new V(skuB, price: "80", stock: "20", Active: false, Id: idB),
-                new V(newSku, price: "60", stock: "7")
-            });
+                new V(skuA, stock: "999", Id: idA),
+                new V(skuB, stock: "20", Active: false, Id: idB),
+                new V(newSku, stock: "7")
+            },
+            price: "110");
         var response = await EditAsync(admin, id, fields);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
@@ -347,11 +348,14 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         Assert.Equal(10, a["stock"]!.GetValue<int>());
         Assert.Equal(110m, (decimal)a["price"]!);
         var b = VariantBySku(after, skuB);
+        Assert.Equal(110m, (decimal)after["price"]!);
+        Assert.Equal(110m, (decimal)b["price"]!);
         Assert.Equal(idB, b["id"]!.GetValue<string>());
         Assert.Equal(20, b["stock"]!.GetValue<int>());
         Assert.False(b["isActive"]!.GetValue<bool>());
         var added = VariantBySku(after, newSku);
         Assert.Equal(7, added["stock"]!.GetValue<int>());
+        Assert.Equal(110m, (decimal)added["price"]!);
         Assert.True(added["isActive"]!.GetValue<bool>());
 
         // The deactivated variant is gone from the storefront; the rating the page never showed is untouched.
@@ -372,7 +376,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         // A customer bought three while the administrator had the form open.
         await SetStockAsync(variantId, 7);
         var response = await EditAsync(
-            admin, id, await ProductFieldsAsync(created["name"]!["en"]!.GetValue<string>(), new[] { new V(sku, price: "100", stock: "10", Id: variantId) }));
+            admin, id, await ProductFieldsAsync(created["name"]!["en"]!.GetValue<string>(), new[] { new V(sku, stock: "10", Id: variantId) }));
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal(7, await StockOfAsync(variantId));
@@ -393,7 +397,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
             mine["id"]!.GetValue<string>(),
             await ProductFieldsAsync(
                 mine["name"]!["en"]!.GetValue<string>(),
-                new[] { new V(otherSku, price: "1", stock: "10", Id: otherVariant["id"]!.GetValue<string>()) }));
+                new[] { new V(otherSku, stock: "10", Id: otherVariant["id"]!.GetValue<string>()) }));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("Variant does not belong to this product", await response.Content.ReadAsStringAsync());
@@ -412,7 +416,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         var variantId = VariantBySku(created, sku)["id"]!.GetValue<string>();
 
         var response = await EditAsync(
-            admin, id, await ProductFieldsAsync(string.Empty, new[] { new V(sku, price: "5", stock: "10", Id: variantId) }, price: "77"));
+            admin, id, await ProductFieldsAsync(string.Empty, new[] { new V(sku, stock: "10", Id: variantId) }, price: "77"));
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -517,7 +521,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
         var created = await CreateProductAsync(apiAdmin, UniqueName("Toggled"), 100m, VariantPayload(null, Sku(), 100m, 10));
         var id = created["id"]!.GetValue<string>();
         var variant = created["variants"]![0]!;
-        V Same() => new(variant["sku"]!.GetValue<string>(), "100", "10", Id: variant["id"]!.GetValue<string>());
+        V Same() => new(variant["sku"]!.GetValue<string>(), "10", Id: variant["id"]!.GetValue<string>());
 
         await EditAsync(admin, id, await ProductFieldsAsync(created["name"]!["en"]!.GetValue<string>(), new[] { Same() }, status: "archived"));
         Assert.Equal(HttpStatusCode.NotFound, await StorefrontStatusAsync(id));
@@ -625,7 +629,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
     }
 
     [Fact]
-    public async Task A_row_shows_both_names_the_cheapest_active_price_the_variant_count_and_flags_low_stock()
+    public async Task A_row_shows_both_names_the_product_price_the_variant_count_and_flags_low_stock()
     {
         var admin = await NewAdminBrowserAsync();
         var apiAdmin = await NewAdminAsync();
@@ -635,8 +639,8 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
             name,
             200m,
             VariantPayload(null, Sku(), 200m, 3),
-            VariantPayload(null, Sku(), 150m, 40),
-            VariantPayload(null, Sku(), 90m, 100, isActive: false));
+            VariantPayload(null, Sku(), 200m, 40),
+            VariantPayload(null, Sku(), 200m, 100, isActive: false));
         var id = created["id"]!.GetValue<string>();
 
         var calm = await NewProductAsync(apiAdmin, UniqueName("Row Calm"), 100m, stock: 60);
@@ -645,8 +649,7 @@ public sealed class AdminProductPageTests : AdminAreaTestBase
 
         Assert.Contains(name, row);
         Assert.Contains("منتج " + name, System.Net.WebUtility.HtmlDecode(row));
-        Assert.Contains("150.00 EGP", row);        // the inactive 90 does not count
-        Assert.DoesNotContain("90.00 EGP", row);
+        Assert.Contains("200.00 EGP", row);
         Assert.Contains("data-stock=\"143\"", row);
         Assert.Contains(">3<", row);                // three variants
         Assert.Contains("Low", row);

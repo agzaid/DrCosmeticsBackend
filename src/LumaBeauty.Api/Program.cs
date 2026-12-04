@@ -372,8 +372,19 @@ if (allowedOrigins.Length > 0)
 // content: cache them for good. The documents folder is created beside it and is deliberately not served: a document
 // leaves the server only through the files API, which asks for an administrator.
 var storage = app.Services.GetRequiredService<FileStorageOptions>();
-Directory.CreateDirectory(storage.ImagesPath);
-Directory.CreateDirectory(storage.DocumentsPath);
+try
+{
+    Directory.CreateDirectory(storage.ImagesPath);
+    Directory.CreateDirectory(storage.DocumentsPath);
+}
+catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+{
+    throw new InvalidOperationException(
+        $"The upload folders under FileStorage:RootPath ('{storage.ImagesPath}' and '{storage.DocumentsPath}') cannot be created. "
+        + $"Create the folder and give the identity this site runs as ({Environment.UserName}) Modify permission on it, "
+        + "or point FileStorage:RootPath at a folder it can write.",
+        exception);
+}
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(storage.ImagesPath),

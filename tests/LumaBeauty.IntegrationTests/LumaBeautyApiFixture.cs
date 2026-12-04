@@ -103,7 +103,7 @@ public sealed class LumaBeautyApiFixture : WebApplicationFactory<Program>, IAsyn
             // The automatic price check's timer never races a test either: its runner is called directly, and the pause
             // between pages (a courtesy to other shops' servers) would only slow the tests down.
             services.RemoveAll<ScraperOptions>();
-            services.AddSingleton(new ScraperOptions { Schedule = new ScraperScheduleOptions { Enabled = false, PauseMilliseconds = 0 } });
+            services.AddSingleton(new ScraperOptions { Schedule = new ScraperScheduleOptions { PauseMilliseconds = 0 } });
 
             // Program resolves the storage root before these configuration overrides exist, so the options are
             // replaced directly; uploads from tests must never land in the source tree or the developer's folder.

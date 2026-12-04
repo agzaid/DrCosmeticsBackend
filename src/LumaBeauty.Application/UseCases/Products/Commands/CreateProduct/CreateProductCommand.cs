@@ -75,11 +75,6 @@ public sealed class CreateProductCommandHandler
                 errors[$"variants[{i}].sku"] = new[] { "Duplicate SKU in this product" };
             }
 
-            if (variant.Price < 0)
-            {
-                errors[$"variants[{i}].price"] = new[] { "Price cannot be negative" };
-            }
-
             if (variant.Stock < 0)
             {
                 errors[$"variants[{i}].stock"] = new[] { "Stock cannot be negative" };
@@ -181,7 +176,7 @@ public sealed class CreateProductCommandHandler
                     : LocalizedText.Create(variant.ShadeName.En, variant.ShadeName.Ar),
                 ShadeHex = string.IsNullOrWhiteSpace(variant.ShadeHex) ? null : variant.ShadeHex.Trim(),
                 Size = string.IsNullOrWhiteSpace(variant.Size) ? null : variant.Size.Trim(),
-                Price = variant.Price,
+                Price = input.Price,
                 Stock = variant.Stock,
                 IsActive = variant.IsActive,
                 CreatedAtUtc = now,

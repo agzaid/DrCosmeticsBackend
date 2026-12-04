@@ -253,7 +253,7 @@ public sealed class AdminProductTests : AdminTestBase
         var created = await CreateProductAsync(
             admin, name, 100m,
             VariantPayload(null, skuA, 100m, 10),
-            VariantPayload(null, skuB, 120m, 4, size: "15ml"));
+            VariantPayload(null, skuB, 100m, 4, size: "15ml"));
         var productId = created["id"]!.GetValue<string>();
         var variantA = VariantBySku(created, skuA);
         var variantB = VariantBySku(created, skuB);
@@ -283,8 +283,8 @@ public sealed class AdminProductTests : AdminTestBase
 
         var storedB = VariantBySku(stored, skuB);
         Assert.Equal(variantBId, storedB["id"]!.GetValue<string>());
-        Assert.Equal(120m, (decimal)storedB["price"]!);
         Assert.Equal(4, storedB["stock"]!.GetValue<int>());
+        Assert.Equal(175m, (decimal)storedB["price"]!);
         Assert.Equal("15ml", storedB["size"]!.GetValue<string>());
         Assert.True(storedB["isActive"]!.GetValue<bool>());
 
@@ -312,7 +312,7 @@ public sealed class AdminProductTests : AdminTestBase
                 new[]
                 {
                     VariantPayload(existingId, existingSku, 100m, 5),
-                    VariantPayload(null, addedSku, 130m, 9)
+                    VariantPayload(null, addedSku, 100m, 9)
                 }));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -320,7 +320,7 @@ public sealed class AdminProductTests : AdminTestBase
         Assert.Equal(2, stored["variants"]!.AsArray().Count);
         Assert.Equal(existingId, VariantBySku(stored, existingSku)["id"]!.GetValue<string>());
         Assert.Equal(9, VariantBySku(stored, addedSku)["stock"]!.GetValue<int>());
-        Assert.Equal(130m, (decimal)VariantBySku(stored, addedSku)["price"]!);
+        Assert.Equal(100m, (decimal)VariantBySku(stored, addedSku)["price"]!);
     }
 
     [Fact]

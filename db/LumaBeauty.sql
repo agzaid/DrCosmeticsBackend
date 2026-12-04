@@ -1457,3 +1457,49 @@ END;
 
 COMMIT;
 GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130074516_AddCategoryActive'
+)
+BEGIN
+    ALTER TABLE [Categories] ADD [Active] bit NOT NULL DEFAULT CAST(1 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130074516_AddCategoryActive'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261130074516_AddCategoryActive', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203121647_SinglePricePerProduct'
+)
+BEGIN
+    UPDATE v
+    SET v.Price = p.Price, v.UpdatedAtUtc = SYSUTCDATETIME()
+    FROM ProductVariants AS v
+    INNER JOIN Products AS p ON p.Id = v.ProductId
+    WHERE v.Price <> p.Price;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203121647_SinglePricePerProduct'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261203121647_SinglePricePerProduct', N'10.0.14');
+END;
+
+COMMIT;
+GO

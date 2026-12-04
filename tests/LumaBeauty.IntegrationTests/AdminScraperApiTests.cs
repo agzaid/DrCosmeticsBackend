@@ -28,17 +28,17 @@ public sealed class AdminScraperApiTests : AdminTestBase
 
     private static string ShopUrl() => $"https://shop.example/p/{Guid.NewGuid():N}";
 
-    /// <summary>One product whose variants are SCA-{token}-{n}, priced as given; a search for the token finds exactly them.</summary>
-    private async Task<(string Id, string Sku)[]> NewVariantsAsync(ApiSession admin, string token, params decimal[] prices)
+    /// <summary>One product (priced 100) with <paramref name="count"/> variants SCA-{token}-{n}; a search for the token finds exactly them.</summary>
+    private async Task<(string Id, string Sku)[]> NewVariantsAsync(ApiSession admin, string token, int count)
     {
-        var variants = prices.Select((price, index) => VariantPayload(null, $"SCA-{token}-{index}", price, 10)).ToArray();
-        var product = await CreateProductAsync(admin, UniqueName("Serum"), prices.Min(), variants);
+        var variants = Enumerable.Range(0, count).Select(index => VariantPayload(null, $"SCA-{token}-{index}", 100m, 10)).ToArray();
+        var product = await CreateProductAsync(admin, UniqueName("Serum"), 100m, variants);
         var created = product["variants"]!.AsArray().ToDictionary(
             variant => variant!["sku"]!.GetValue<string>(), variant => variant!["id"]!.GetValue<string>());
-        return prices.Select((_, index) => (created[$"SCA-{token}-{index}"], $"SCA-{token}-{index}")).ToArray();
+        return Enumerable.Range(0, count).Select(index => (created[$"SCA-{token}-{index}"], $"SCA-{token}-{index}")).ToArray();
     }
 
-    private async Task<string> NewSingleVariantAsync(ApiSession admin) => (await NewVariantsAsync(admin, Token(), 100m))[0].Id;
+    private async Task<string> NewSingleVariantAsync(ApiSession admin) => (await NewVariantsAsync(admin, Token(), 1))[0].Id;
 
     private static async Task<JsonNode> BodyOfAsync(HttpResponseMessage response, HttpStatusCode expected)
     {
@@ -90,7 +90,7 @@ public sealed class AdminScraperApiTests : AdminTestBase
     public async Task Only_an_administrator_may_use_the_scraper_and_a_forbidden_caller_never_triggers_a_fetch()
     {
         var admin = await AdminAsync();
-        var variant = (await NewVariantsAsync(admin, Token(), 100m))[0].Id;
+        var variant = (await NewVariantsAsync(admin, Token(), 1))[0].Id;
         var url = ShopUrl();
         Fixture.PriceFetcher.Page(url, 90m);
         await LinkAsync(admin, variant, url);
@@ -127,7 +127,7 @@ public sealed class AdminScraperApiTests : AdminTestBase
     {
         var admin = await AdminAsync();
         var token = Token();
-        var variant = (await NewVariantsAsync(admin, token, 100m))[0];
+        var variant = (await NewVariantsAsync(admin, token, 1))[0];
         var url = ShopUrl();
         Fixture.PriceFetcher.Page(url, 90m);
 
@@ -174,7 +174,7 @@ public sealed class AdminScraperApiTests : AdminTestBase
     {
         var admin = await AdminAsync();
         var token = Token();
-        var variant = (await NewVariantsAsync(admin, token, 100m))[0];
+        var variant = (await NewVariantsAsync(admin, token, 1))[0];
         var url = ShopUrl();
         Fixture.PriceFetcher.Fails(url, PriceFetchStatus.Refused);
         await LinkAsync(admin, variant.Id, url);
@@ -262,7 +262,7 @@ public sealed class AdminScraperApiTests : AdminTestBase
     public async Task A_price_that_cannot_be_applied_is_refused_with_a_client_error_and_the_price_is_left_alone()
     {
         var admin = await AdminAsync();
-        var variants = await NewVariantsAsync(admin, Token(), 100m, 100m, 100m);
+        var variants = await NewVariantsAsync(admin, Token(), 3);
         var (unread, usd, good) = (variants[0].Id, variants[1].Id, variants[2].Id);
         await LinkAsync(admin, unread, ShopUrl());
         var usdRow = (await LinkAndCheckAsync(admin, usd, 95m, "USD"))["row"]!;
@@ -295,8 +295,8 @@ public sealed class AdminScraperApiTests : AdminTestBase
         await ExecuteSqlAsync(
             "UPDATE CompetitorLinks SET LastPriceId = NULL; DELETE FROM CompetitorPrices; DELETE FROM CompetitorLinks;");
         var admin = await AdminAsync();
-        var variants = await NewVariantsAsync(admin, Token(), 100m, 100m);
-        var (cheaper, dollars) = (variants[0].Id, variants[1].Id);
+        // Applying a price moves the whole product, so the two candidates live in products of their own.
+        var (cheaper, dollars) = (await NewSingleVariantAsync(admin), await NewSingleVariantAsync(admin));
         await LinkAndCheckAsync(admin, cheaper, 90m);
         await LinkAndCheckAsync(admin, dollars, 95m, "USD");
 
@@ -317,7 +317,7 @@ public sealed class AdminScraperApiTests : AdminTestBase
     {
         var admin = await AdminAsync();
         var token = Token();
-        var variants = await NewVariantsAsync(admin, token, 100m, 120m, 140m);
+        var variants = await NewVariantsAsync(admin, token, 3);
         await LinkAsync(admin, variants[0].Id, ShopUrl());
         await LinkAsync(admin, variants[1].Id, ShopUrl());
 

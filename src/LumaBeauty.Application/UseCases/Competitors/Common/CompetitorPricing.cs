@@ -55,7 +55,7 @@ internal static class CompetitorPricing
             return Refused(CompetitorErrors.VariantNotFound());
         }
 
-        var previous = variant.Price;
+        var previous = variant.Product?.Price ?? variant.Price;
         if (limitChange
             && previous > 0
             && Math.Abs(target - previous) / previous > CompetitorPriceRules.MaxBulkChange)
@@ -89,31 +89,23 @@ internal static class CompetitorPricing
     }
 
     /// <summary>
-    /// Sets the variant's price. The product's "from" price (what listings show) follows when it was following: it
-    /// equalled the cheapest active variant before the change. A "from" price an administrator set on purpose, to
-    /// something else, is left alone.
+    /// Sets the product's price. A product has one price: every variant follows it, so the storefront, the cart and the
+    /// scraper tab all show the new price at once.
     /// </summary>
     private static void Change(ProductVariant variant, decimal target, DateTime nowUtc)
     {
         var product = variant.Product
             ?? throw new InvalidOperationException("The variant was loaded without its product.");
 
-        var fromBefore = FromPrice(product);
-
-        variant.Price = target;
-        variant.UpdatedAtUtc = nowUtc;
-
-        if (product.Price == fromBefore)
-        {
-            product.Price = FromPrice(product);
-        }
-
+        product.Price = target;
         product.UpdatedAtUtc = nowUtc;
-    }
 
-    private static decimal FromPrice(Product product) =>
-        product.Variants.Where(variant => variant.IsActive).Select(variant => (decimal?)variant.Price).Min()
-        ?? product.Price;
+        foreach (var sibling in product.Variants.Append(variant).Distinct())
+        {
+            sibling.Price = target;
+            sibling.UpdatedAtUtc = nowUtc;
+        }
+    }
 
     private static Outcome Refused(string code, string message) => Refused(AppError.Of(code, message));
 

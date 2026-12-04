@@ -5,7 +5,6 @@
 .variants-table .variant-shade { min-width: 13rem; }
 .variants-table .variant-colour { min-width: 12rem; }
 .variants-table .variant-size { min-width: 7rem; }
-.variants-table .variant-price { min-width: 8rem; }
 .variants-table .variant-stock { min-width: 7rem; }
 .variants-table .form-control-color { width: 3rem; flex: 0 0 auto; padding: 0.2rem; }
 .variants-table [data-current-stock] { display: inline-block; padding-top: 0.4rem; }
