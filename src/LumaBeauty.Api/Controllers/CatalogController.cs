@@ -123,7 +123,8 @@ public sealed class CatalogController : ApiControllerBase
             settings = new
             {
                 settings.DeliveryFee,
-                settings.FreeShippingThreshold
+                settings.FreeShippingThreshold,
+                settings.ZoneFees
             }
         });
     }

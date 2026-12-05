@@ -1503,3 +1503,29 @@ END;
 
 COMMIT;
 GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204162115_AddDeliveryZoneFees'
+)
+BEGIN
+    CREATE TABLE [DeliveryZoneFees] (
+        [Governorate] nvarchar(120) NOT NULL,
+        [Fee] decimal(18,2) NOT NULL,
+        CONSTRAINT [PK_DeliveryZoneFees] PRIMARY KEY ([Governorate]),
+        CONSTRAINT [CK_DeliveryZoneFees_Fee] CHECK ([Fee] >= 0)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261204162115_AddDeliveryZoneFees'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261204162115_AddDeliveryZoneFees', N'10.0.14');
+END;
+
+COMMIT;
+GO

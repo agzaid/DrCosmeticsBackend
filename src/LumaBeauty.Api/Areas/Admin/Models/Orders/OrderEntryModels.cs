@@ -151,7 +151,11 @@ public sealed record OrderTotalsView(
 public sealed record OrderTotalsLine(string VariantId, int Quantity, string UnitPrice, string LineTotal, int Stock);
 
 /// <summary>The body the page's script posts to ask for the figures of the lines it is showing.</summary>
-public sealed record OrderPreviewRequest(IReadOnlyList<OrderPreviewLine>? Lines, string? DiscountCode, bool WaiveDeliveryFee);
+public sealed record OrderPreviewRequest(
+    IReadOnlyList<OrderPreviewLine>? Lines,
+    string? DiscountCode,
+    bool WaiveDeliveryFee,
+    string? Governorate = null);
 
 public sealed record OrderPreviewLine(string? VariantId, int Quantity);
 

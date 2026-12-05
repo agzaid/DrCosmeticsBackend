@@ -1106,6 +1106,24 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                     b.ToTable("PromotionalBanners", (string)null);
                 });
 
+            modelBuilder.Entity("LumaBeauty.Domain.Settings.DeliveryZoneFee", b =>
+                {
+                    b.Property<string>("Governorate")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<decimal>("Fee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Governorate");
+
+                    b.ToTable("DeliveryZoneFees", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DeliveryZoneFees_Fee", "[Fee] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("LumaBeauty.Domain.Settings.StoreSettings", b =>
                 {
                     b.Property<int>("Id")

@@ -36,7 +36,12 @@ public sealed record OrderStatusRequest(string? Status, string? Note);
 
 public sealed record PaymentCollectRequest(decimal? Amount, string? Note);
 
-public sealed record DeliverySettingsRequest(decimal? DeliveryFee, decimal? FreeShippingThreshold);
+public sealed record DeliveryZoneFeeRequest(string? Governorate, decimal? Fee);
+
+public sealed record DeliverySettingsRequest(
+    decimal? DeliveryFee,
+    decimal? FreeShippingThreshold,
+    List<DeliveryZoneFeeRequest>? ZoneFees);
 
 /// <summary>
 /// The JSON surface the storefront's administration client uses. The same use cases back the server-rendered
@@ -288,6 +293,7 @@ public sealed class AdminApiController : ApiControllerBase
             new UpdateDeliverySettingsCommand(
                 request.DeliveryFee,
                 request.FreeShippingThreshold,
+                request.ZoneFees?.Select(zone => new DeliveryZoneFeeInput(zone.Governorate, zone.Fee)).ToList(),
                 _currentUser.Id ?? "admin"),
             cancellationToken);
 

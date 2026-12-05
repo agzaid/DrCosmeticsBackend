@@ -347,7 +347,12 @@
     form.classList.add('is-pricing');
     window.LumaAdmin.request(urls.preview, {
       method: 'POST',
-      body: { lines: lines, discountCode: coupon.value.trim() || null, waiveDeliveryFee: waive.checked }
+      body: {
+        lines: lines,
+        discountCode: coupon.value.trim() || null,
+        waiveDeliveryFee: waive.checked,
+        governorate: form.elements.Governorate.value || null
+      }
     })
       .then(function (answer) {
         if (ticket === previewTicket) {
@@ -376,6 +381,7 @@
     }
   });
   waive.addEventListener('change', refreshTotals);
+  form.elements.Governorate.addEventListener('change', refreshTotals);
 
   // -------------------------------------------------------------------------------------------------- customer
 
@@ -426,6 +432,8 @@
       fields.governorate.appendChild(added);
     }
     fields.governorate.value = address.governorate || '';
+    // The delivery fee depends on the governorate, so the totals are priced again.
+    fields.governorate.dispatchEvent(new Event('change'));
   }
 
   function deliveryIsEmpty() {

@@ -22,5 +22,15 @@ public sealed partial class ApplicationDbContext
             entity.Property(settings => settings.FreeShippingThreshold).HasPrecision(18, 2);
             entity.Property(settings => settings.UpdatedBy).HasMaxLength(450);
         });
+
+        modelBuilder.Entity<DeliveryZoneFee>(entity =>
+        {
+            entity.ToTable("DeliveryZoneFees", table =>
+                table.HasCheckConstraint("CK_DeliveryZoneFees_Fee", "[Fee] >= 0"));
+
+            entity.HasKey(zone => zone.Governorate);
+            entity.Property(zone => zone.Governorate).HasMaxLength(120).ValueGeneratedNever();
+            entity.Property(zone => zone.Fee).HasPrecision(18, 2);
+        });
     }
 }

@@ -4,9 +4,13 @@ using LumaBeauty.Application.Settings;
 
 namespace LumaBeauty.Application.UseCases.Settings.Commands.UpdateDeliverySettings;
 
+/// <summary>A governorate fee as typed; the validator checks it before the handler trusts it.</summary>
+public sealed record DeliveryZoneFeeInput(string? Governorate, decimal? Fee);
+
 public sealed record UpdateDeliverySettingsCommand(
     decimal? DeliveryFee,
     decimal? FreeShippingThreshold,
+    IReadOnlyList<DeliveryZoneFeeInput>? ZoneFees,
     string ActorId) : IRequest<Result<DeliverySettingsDto>>;
 
 /// <summary>
@@ -33,6 +37,10 @@ public sealed class UpdateDeliverySettingsCommandHandler
         var updated = await _settings.UpdateAsync(
             PricingService.Round2(command.DeliveryFee!.Value),
             PricingService.Round2(command.FreeShippingThreshold!.Value),
+            (command.ZoneFees ?? [])
+                .Select(zone => new DeliveryZoneFeeDto(zone.Governorate!.Trim(), PricingService.Round2(zone.Fee!.Value)))
+                .OrderBy(zone => zone.Governorate, StringComparer.OrdinalIgnoreCase)
+                .ToList(),
             actor,
             _clock.UtcNow,
             cancellationToken);

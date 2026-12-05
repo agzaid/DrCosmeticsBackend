@@ -109,7 +109,7 @@ public sealed class QuoteCheckoutQueryHandler
             pricingDiscount,
             now,
             delivery.FreeShippingThreshold,
-            delivery.DeliveryFee);
+            delivery.FeeFor(request.Governorate));
 
         foreach (var line in lines)
         {

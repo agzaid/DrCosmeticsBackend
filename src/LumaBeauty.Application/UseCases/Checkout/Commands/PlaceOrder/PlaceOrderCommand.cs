@@ -172,7 +172,8 @@ public sealed class PlaceOrderCommandHandler
                         coupon.ExpiryDateUtc, coupon.UsageLimit, coupon.CurrentUsage, coupon.IsActive);
 
                 var totals = PricingService.Calculate(
-                    pricingLines, pricingDiscount, now, delivery.FreeShippingThreshold, delivery.DeliveryFee);
+                    pricingLines, pricingDiscount, now, delivery.FreeShippingThreshold,
+                    delivery.FeeFor(request.ShippingAddress.Governorate));
 
                 var mismatch = QuoteMismatch(payload, orderedLines, totals);
                 if (mismatch is not null)

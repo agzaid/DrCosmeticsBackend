@@ -9,7 +9,8 @@ namespace LumaBeauty.Application.UseCases.OrderEntry.Queries.PreviewAdminOrder;
 public sealed record PreviewAdminOrderQuery(
     IReadOnlyList<AdminOrderEntryLine>? Items,
     string? DiscountCode,
-    bool WaiveDeliveryFee) : IRequest<Result<CheckoutQuoteDto>>;
+    bool WaiveDeliveryFee,
+    string? Governorate = null) : IRequest<Result<CheckoutQuoteDto>>;
 
 /// <summary>
 /// The totals the server would charge for an order being entered, without writing anything. It is the same pricing as
@@ -36,7 +37,7 @@ public sealed class PreviewAdminOrderQueryHandler
         var request = new QuoteCheckoutRequest(
             items?.Select(line => new QuoteLineRequest(line.VariantId, line.Quantity)).ToList(),
             discountCode,
-            Governorate: null);
+            query.Governorate);
 
         var result = await _mediator.Send(new QuoteCheckoutQuery(request), cancellationToken);
         if (!result.IsSuccess)

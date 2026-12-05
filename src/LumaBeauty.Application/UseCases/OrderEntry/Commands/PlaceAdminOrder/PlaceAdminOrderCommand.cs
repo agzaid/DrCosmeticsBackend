@@ -175,7 +175,7 @@ public sealed class PlaceAdminOrderCommandHandler
                         discount,
                         now,
                         entry.WaiveDeliveryFee ? 0m : delivery.FreeShippingThreshold,
-                        delivery.DeliveryFee);
+                        delivery.FeeFor(entry.ShippingAddress?.Governorate));
 
                     var orderId = $"ord-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}-{Random.Shared.Next(100000, 999999)}";
                     var movements = new Dictionary<string, StockMovement>(StringComparer.Ordinal);

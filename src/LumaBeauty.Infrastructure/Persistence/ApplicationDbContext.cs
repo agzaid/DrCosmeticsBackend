@@ -50,6 +50,8 @@ public sealed partial class ApplicationDbContext : IdentityDbContext<Application
 
     public DbSet<StoreSettings> StoreSettings => Set<StoreSettings>();
 
+    public DbSet<DeliveryZoneFee> DeliveryZoneFees => Set<DeliveryZoneFee>();
+
     public const string MachineKeyCollation = "Latin1_General_100_BIN2";
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

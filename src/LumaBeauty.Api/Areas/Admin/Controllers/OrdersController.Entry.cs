@@ -81,7 +81,8 @@ public sealed partial class OrdersController
             .ToList();
 
         var result = await _mediator.Send(
-            new PreviewAdminOrderQuery(lines, request.DiscountCode, request.WaiveDeliveryFee), cancellationToken);
+            new PreviewAdminOrderQuery(lines, request.DiscountCode, request.WaiveDeliveryFee, request.Governorate?.Trim()),
+            cancellationToken);
 
         return Json(result.IsSuccess
             ? new OrderPreviewResponse(true, null, OrderTotalsView.From(result.Value!))
