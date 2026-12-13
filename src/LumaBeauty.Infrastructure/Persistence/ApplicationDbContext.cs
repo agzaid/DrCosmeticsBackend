@@ -68,6 +68,7 @@ public sealed partial class ApplicationDbContext : IdentityDbContext<Application
         ConfigureCustomers(modelBuilder);
         ConfigureCheckout(modelBuilder);
         ConfigureFiles(modelBuilder);
+        ConfigureChat(modelBuilder);
         ConfigureSettings(modelBuilder);
         ConfigureIdentityModel(modelBuilder);
     }

@@ -1,4 +1,7 @@
 using System.Security.Cryptography;
+using LumaBeauty.Application.Chatbot;
+using LumaBeauty.Application.Chatbot.Engine;
+using LumaBeauty.Infrastructure.Chatbot;
 using FluentValidation;
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Auth;
@@ -86,6 +89,27 @@ public static class DependencyInjection
         services.AddScoped<IFileStorage, LocalFileStorage>();
         services.AddScoped<DevDataSeeder>();
 
+        // The shopping assistant. Which AI provider answers is configuration (Chatbot:Providers), behind one abstraction
+        // (IAiChatClient); a key is read from configuration at the moment of a call and goes nowhere but to its provider.
+        // The HTTP client never follows a redirect: a header carrying a key must not be re-sent to a host the provider
+        // did not name.
+        services.Configure<ChatbotOptions>(configuration.GetSection(ChatbotOptions.SectionName));
+        services.AddSingleton<IChatbotRuntime, ChatbotRuntime>();
+        services
+            .AddHttpClient(AiChatClient.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                ConnectTimeout = TimeSpan.FromSeconds(10)
+            })
+            .ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan);
+        services.AddSingleton<IAiChatClient, AiChatClient>();
+        services.AddScoped<ChatToolbox>();
+        services.AddScoped<ChatTurnRunner>();
+
         services.AddSingleton(new QuoteSettings(
             configuration.GetValue("Pricing:QuoteLifetimeMinutes", 15)));
 
@@ -99,7 +123,9 @@ public static class DependencyInjection
             configuration.GetValue("Retention:AbandonedReservationDays", 1),
             configuration.GetValue("Retention:GuestSessionGraceDays", 7),
             configuration.GetValue("Retention:IntervalMinutes", 360),
-            configuration.GetValue("Retention:BatchSize", 1000)));
+            configuration.GetValue("Retention:BatchSize", 1000),
+            configuration.GetValue("Retention:ChatSessionDays", 90),
+            configuration.GetValue("Retention:ChatUsageDays", 400)));
         services.AddScoped<RetentionPurger>();
         services.AddHostedService<RetentionService>();
 

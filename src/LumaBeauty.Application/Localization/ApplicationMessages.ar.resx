@@ -28,4 +28,67 @@
   <data name="Validation.CorrectTheFields" xml:space="preserve">
     <value>يرجى تصحيح الحقول المحددة</value>
   </data>
+  <data name="Chat.Error.Disabled" xml:space="preserve">
+    <value>المساعد غير متاح حالياً.</value>
+  </data>
+  <data name="Chat.Error.SessionRequired" xml:space="preserve">
+    <value>يرجى بدء محادثة جديدة للمتابعة.</value>
+  </data>
+  <data name="Chat.Error.Unavailable" xml:space="preserve">
+    <value>المساعد غير متاح مؤقتاً. يرجى المحاولة بعد قليل.</value>
+  </data>
+  <data name="Chat.Error.BudgetExhausted" xml:space="preserve">
+    <value>وصل المساعد إلى حده الأقصى لهذا اليوم. يرجى المحاولة غداً.</value>
+  </data>
+  <data name="Chat.Error.TooFast" xml:space="preserve">
+    <value>ترسل الرسائل بسرعة كبيرة. يرجى الانتظار قليلاً.</value>
+  </data>
+  <data name="Chat.Error.DailyLimit" xml:space="preserve">
+    <value>وصلت إلى الحد اليومي لرسائل المساعد. يرجى العودة غداً.</value>
+  </data>
+  <data name="Chat.Error.ConversationFull" xml:space="preserve">
+    <value>وصلت هذه المحادثة إلى حدها الأقصى. يرجى بدء محادثة جديدة.</value>
+  </data>
+  <data name="Chat.Validation.ConsentRequired" xml:space="preserve">
+    <value>يرجى الموافقة على إشعار الخصوصية لبدء المحادثة.</value>
+  </data>
+  <data name="Chat.Validation.NoticeOutdated" xml:space="preserve">
+    <value>تم تحديث إشعار الخصوصية. يرجى مراجعته والمحاولة مرة أخرى.</value>
+  </data>
+  <data name="Chat.Validation.InvalidLanguage" xml:space="preserve">
+    <value>اختر الإنجليزية أو العربية.</value>
+  </data>
+  <data name="Chat.Validation.InvalidSkinType" xml:space="preserve">
+    <value>اختر أحد أنواع البشرة المعروضة.</value>
+  </data>
+  <data name="Chat.Validation.InvalidConcern" xml:space="preserve">
+    <value>اختر أحد الاهتمامات المعروضة.</value>
+  </data>
+  <data name="Chat.Validation.InvalidBudgetRange" xml:space="preserve">
+    <value>اختر أحد نطاقات الميزانية المعروضة.</value>
+  </data>
+  <data name="Chat.Validation.BudgetEither" xml:space="preserve">
+    <value>أدخل مبلغاً أو اختر نطاقاً، وليس الاثنين معاً.</value>
+  </data>
+  <data name="Chat.Validation.BudgetAmount" xml:space="preserve">
+    <value>أدخل ميزانية بين {0} و{1} جنيه.</value>
+  </data>
+  <data name="Chat.Validation.MessageRequired" xml:space="preserve">
+    <value>يرجى كتابة رسالة.</value>
+  </data>
+  <data name="Chat.Validation.MessageTooLong" xml:space="preserve">
+    <value>يرجى ألا تزيد رسالتك على {0} حرفاً.</value>
+  </data>
+  <data name="Chat.Validation.InvalidConversation" xml:space="preserve">
+    <value>المحادثة غير صالحة. يرجى بدء محادثة جديدة.</value>
+  </data>
+  <data name="Chat.Validation.InvalidEvent" xml:space="preserve">
+    <value>هذا الحدث غير صالح.</value>
+  </data>
+  <data name="Chat.Fallback.NoAnswer" xml:space="preserve">
+    <value>عذراً، لم أتمكن من تكوين إجابة مناسبة. هل يمكنك إعادة صياغة سؤالك أو إخباري بالمزيد عمّا تبحث عنه؟</value>
+  </data>
+  <data name="Chat.Fallback.WithProducts" xml:space="preserve">
+    <value>إليك بعض منتجات متجرنا التي قد تناسبك.</value>
+  </data>
 </root>

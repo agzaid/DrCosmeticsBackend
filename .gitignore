@@ -367,3 +367,17 @@ App_Data/
 # Local uploads and logs beside the API project
 src/LumaBeauty.Api/uploads/
 src/LumaBeauty.Api/logs/
+# Local scheduler configuration
+**/LumaBeauty.Scheduler/appsettings.json
+**/LumaBeauty.Scheduler/appsettings.Development.json
+# Local API configuration
+src/LumaBeauty.Api/appsettings.json
+src/LumaBeauty.Api/appsettings.Development.json
+
+# Local scheduler configuration
+**/LumaBeauty.Scheduler/appsettings.json
+**/LumaBeauty.Scheduler/appsettings.Development.json
+
+# Local deployment configuration
+/appsettings.production.json
+/web.config

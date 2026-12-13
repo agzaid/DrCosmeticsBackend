@@ -1529,3 +1529,1396 @@ END;
 
 COMMIT;
 GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    IF SCHEMA_ID(N'beauty') IS NULL EXEC(N'CREATE SCHEMA [beauty];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[BudgetRanges] (
+        [Id] int NOT NULL IDENTITY,
+        [MinAmount] decimal(18,2) NOT NULL,
+        [MaxAmount] decimal(18,2) NULL,
+        [LabelEn] nvarchar(120) NOT NULL,
+        [LabelAr] nvarchar(120) NOT NULL,
+        [SortOrder] int NOT NULL,
+        [Active] bit NOT NULL,
+        CONSTRAINT [PK_BudgetRanges] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_BudgetRanges_Max] CHECK ([MaxAmount] IS NULL OR [MaxAmount] > [MinAmount]),
+        CONSTRAINT [CK_BudgetRanges_Min] CHECK ([MinAmount] >= 0)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[Concerns] (
+        [Id] int NOT NULL IDENTITY,
+        [Key] nvarchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [Domain] nvarchar(20) NOT NULL,
+        [NameEn] nvarchar(120) NOT NULL,
+        [NameAr] nvarchar(120) NOT NULL,
+        [Active] bit NOT NULL,
+        [SortOrder] int NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Concerns] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[Ingredients] (
+        [Id] int NOT NULL IDENTITY,
+        [Key] nvarchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [NameEn] nvarchar(200) NOT NULL,
+        [NameAr] nvarchar(200) NOT NULL,
+        [InciName] nvarchar(200) NULL,
+        [DescriptionEn] nvarchar(1000) NOT NULL,
+        [DescriptionAr] nvarchar(1000) NOT NULL,
+        [PurposeEn] nvarchar(500) NOT NULL,
+        [PurposeAr] nvarchar(500) NOT NULL,
+        [KnownRestrictionsEn] nvarchar(1000) NOT NULL,
+        [KnownRestrictionsAr] nvarchar(1000) NOT NULL,
+        [ReferenceSource] nvarchar(500) NULL,
+        [LastReviewedAtUtc] datetime2 NULL,
+        [AllergenGroup] nvarchar(64) COLLATE Latin1_General_100_BIN2 NULL,
+        [Active] bit NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Ingredients] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[Profiles] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] nvarchar(450) NOT NULL,
+        [Domain] nvarchar(20) NOT NULL,
+        [SkinTypeKey] nvarchar(64) NULL,
+        [ConcernKeys] nvarchar(1000) NOT NULL,
+        [Budget] decimal(18,2) NULL,
+        [RoutineSize] int NULL,
+        [SensitiveAnswersProtected] nvarchar(4000) NULL,
+        [ConsentGivenAtUtc] datetime2 NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Profiles] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[Questions] (
+        [Id] int NOT NULL IDENTITY,
+        [Key] nvarchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [Domain] nvarchar(20) NOT NULL,
+        [Type] nvarchar(20) NOT NULL,
+        [TitleEn] nvarchar(300) NOT NULL,
+        [TitleAr] nvarchar(300) NOT NULL,
+        [HelpEn] nvarchar(600) NOT NULL,
+        [HelpAr] nvarchar(600) NOT NULL,
+        [Required] bit NOT NULL,
+        [SortOrder] int NOT NULL,
+        [Active] bit NOT NULL,
+        [ConditionQuestionKey] nvarchar(64) COLLATE Latin1_General_100_BIN2 NULL,
+        [ConditionOptionKey] nvarchar(64) COLLATE Latin1_General_100_BIN2 NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Questions] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[Recommendations] (
+        [Id] uniqueidentifier NOT NULL,
+        [OwnerUserId] nvarchar(450) NULL,
+        [GuestSessionId] nvarchar(64) NULL,
+        [Domain] nvarchar(20) NOT NULL,
+        [SkinTypeKey] nvarchar(64) NULL,
+        [ConcernKeys] nvarchar(1000) NOT NULL,
+        [Budget] decimal(18,2) NOT NULL,
+        [RoutineSize] int NOT NULL,
+        [Language] nvarchar(5) NOT NULL,
+        [SensitiveAnswersProtected] nvarchar(4000) NULL,
+        [Saved] bit NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [ExpiresAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Recommendations] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_Recommendations_Budget] CHECK ([Budget] >= 0),
+        CONSTRAINT [CK_Recommendations_Owner] CHECK (([OwnerUserId] IS NOT NULL AND [GuestSessionId] IS NULL) OR ([OwnerUserId] IS NULL AND [GuestSessionId] IS NOT NULL))
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[RoutineSteps] (
+        [Id] int NOT NULL IDENTITY,
+        [Key] nvarchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [Domain] nvarchar(20) NOT NULL,
+        [NameEn] nvarchar(120) NOT NULL,
+        [NameAr] nvarchar(120) NOT NULL,
+        [Essential] bit NOT NULL,
+        [Morning] bit NOT NULL,
+        [Evening] bit NOT NULL,
+        [Active] bit NOT NULL,
+        [SortOrder] int NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_RoutineSteps] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[Settings] (
+        [Id] int NOT NULL,
+        [EngineEnabled] bit NOT NULL,
+        [SkinTypeWeight] int NOT NULL,
+        [ConcernWeight] int NOT NULL,
+        [PreferenceWeight] int NOT NULL,
+        [ValueWeight] int NOT NULL,
+        [RatingWeight] int NOT NULL,
+        [MaxProducts] int NOT NULL,
+        [MinimumSuitabilityPercent] int NOT NULL,
+        [MinimumMarginalBenefitPercent] int NOT NULL,
+        [RatingConfidenceReviews] int NOT NULL,
+        [RecommendationRetentionDays] int NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        [UpdatedBy] nvarchar(450) NULL,
+        CONSTRAINT [PK_Settings] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_BeautySettings_MaxProducts] CHECK ([MaxProducts] BETWEEN 1 AND 10),
+        CONSTRAINT [CK_BeautySettings_Percents] CHECK ([MinimumSuitabilityPercent] BETWEEN 0 AND 100 AND [MinimumMarginalBenefitPercent] BETWEEN 0 AND 100),
+        CONSTRAINT [CK_BeautySettings_Retention] CHECK ([RecommendationRetentionDays] BETWEEN 1 AND 365),
+        CONSTRAINT [CK_BeautySettings_Singleton] CHECK ([Id] = 1),
+        CONSTRAINT [CK_BeautySettings_Weights] CHECK ([SkinTypeWeight] >= 0 AND [ConcernWeight] >= 0 AND [PreferenceWeight] >= 0 AND [ValueWeight] >= 0 AND [RatingWeight] >= 0 AND [SkinTypeWeight] + [ConcernWeight] + [PreferenceWeight] + [ValueWeight] + [RatingWeight] = 100)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[SkinTypes] (
+        [Id] int NOT NULL IDENTITY,
+        [Key] nvarchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [Domain] nvarchar(20) NOT NULL,
+        [NameEn] nvarchar(120) NOT NULL,
+        [NameAr] nvarchar(120) NOT NULL,
+        [Active] bit NOT NULL,
+        [SortOrder] int NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_SkinTypes] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[IngredientCompatibilityRules] (
+        [Id] int NOT NULL IDENTITY,
+        [IngredientAId] int NOT NULL,
+        [IngredientBId] int NOT NULL,
+        [Severity] nvarchar(20) NOT NULL,
+        [ReasonEn] nvarchar(500) NOT NULL,
+        [ReasonAr] nvarchar(500) NOT NULL,
+        [ReferenceSource] nvarchar(500) NULL,
+        [LastReviewedAtUtc] datetime2 NULL,
+        [Active] bit NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_IngredientCompatibilityRules] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_IngredientCompatibilityRules_Order] CHECK ([IngredientAId] < [IngredientBId]),
+        CONSTRAINT [FK_IngredientCompatibilityRules_Ingredients_IngredientAId] FOREIGN KEY ([IngredientAId]) REFERENCES [beauty].[Ingredients] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_IngredientCompatibilityRules_Ingredients_IngredientBId] FOREIGN KEY ([IngredientBId]) REFERENCES [beauty].[Ingredients] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[QuestionOptions] (
+        [Id] int NOT NULL IDENTITY,
+        [QuestionId] int NOT NULL,
+        [Key] nvarchar(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [LabelEn] nvarchar(200) NOT NULL,
+        [LabelAr] nvarchar(200) NOT NULL,
+        [IconName] nvarchar(64) NULL,
+        [SortOrder] int NOT NULL,
+        [Active] bit NOT NULL,
+        CONSTRAINT [PK_QuestionOptions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_QuestionOptions_Questions_QuestionId] FOREIGN KEY ([QuestionId]) REFERENCES [beauty].[Questions] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[ProductProfiles] (
+        [ProductId] nvarchar(64) NOT NULL,
+        [RoutineStepId] int NULL,
+        [UsesMorning] bit NOT NULL,
+        [UsesEvening] bit NOT NULL,
+        [Origin] nvarchar(20) NULL,
+        [FragranceFree] bit NOT NULL,
+        [Lightweight] bit NOT NULL,
+        [NonGreasy] bit NOT NULL,
+        [IngredientsReviewed] bit NOT NULL,
+        [ReviewedAtUtc] datetime2 NULL,
+        [ReviewedBy] nvarchar(450) NULL,
+        [Eligible] bit NOT NULL,
+        [ExclusionNotes] nvarchar(1000) NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_ProductProfiles] PRIMARY KEY ([ProductId]),
+        CONSTRAINT [CK_ProductProfiles_EligibleNeedsReview] CHECK ([Eligible] = 0 OR ([IngredientsReviewed] = 1 AND [RoutineStepId] IS NOT NULL AND [Origin] IS NOT NULL AND ([UsesMorning] = 1 OR [UsesEvening] = 1))),
+        CONSTRAINT [FK_ProductProfiles_Products_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [Products] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_ProductProfiles_RoutineSteps_RoutineStepId] FOREIGN KEY ([RoutineStepId]) REFERENCES [beauty].[RoutineSteps] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[RecommendationItems] (
+        [Id] bigint NOT NULL IDENTITY,
+        [RecommendationId] uniqueidentifier NOT NULL,
+        [Option] nvarchar(20) NOT NULL,
+        [RoutineStepId] int NOT NULL,
+        [ProductId] nvarchar(64) NOT NULL,
+        [VariantId] nvarchar(64) NOT NULL,
+        [UnitPrice] decimal(18,2) NOT NULL,
+        [Score] decimal(5,4) NOT NULL,
+        [Owned] bit NOT NULL,
+        [Optional] bit NOT NULL,
+        [SortOrder] int NOT NULL,
+        [ReasonKeys] nvarchar(1000) NOT NULL,
+        CONSTRAINT [PK_RecommendationItems] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_RecommendationItems_UnitPrice] CHECK ([UnitPrice] >= 0),
+        CONSTRAINT [FK_RecommendationItems_Recommendations_RecommendationId] FOREIGN KEY ([RecommendationId]) REFERENCES [beauty].[Recommendations] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_RecommendationItems_RoutineSteps_RoutineStepId] FOREIGN KEY ([RoutineStepId]) REFERENCES [beauty].[RoutineSteps] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[ProductConcerns] (
+        [ProductId] nvarchar(64) NOT NULL,
+        [ConcernId] int NOT NULL,
+        [Strength] int NOT NULL,
+        CONSTRAINT [PK_ProductConcerns] PRIMARY KEY ([ProductId], [ConcernId]),
+        CONSTRAINT [CK_ProductConcerns_Strength] CHECK ([Strength] BETWEEN 1 AND 3),
+        CONSTRAINT [FK_ProductConcerns_Concerns_ConcernId] FOREIGN KEY ([ConcernId]) REFERENCES [beauty].[Concerns] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ProductConcerns_ProductProfiles_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [beauty].[ProductProfiles] ([ProductId]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[ProductIngredients] (
+        [ProductId] nvarchar(64) NOT NULL,
+        [IngredientId] int NOT NULL,
+        [Position] int NOT NULL,
+        CONSTRAINT [PK_ProductIngredients] PRIMARY KEY ([ProductId], [IngredientId]),
+        CONSTRAINT [CK_ProductIngredients_Position] CHECK ([Position] >= 1),
+        CONSTRAINT [FK_ProductIngredients_Ingredients_IngredientId] FOREIGN KEY ([IngredientId]) REFERENCES [beauty].[Ingredients] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ProductIngredients_ProductProfiles_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [beauty].[ProductProfiles] ([ProductId]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE TABLE [beauty].[ProductSkinTypes] (
+        [ProductId] nvarchar(64) NOT NULL,
+        [SkinTypeId] int NOT NULL,
+        [Suitability] nvarchar(20) NOT NULL,
+        CONSTRAINT [PK_ProductSkinTypes] PRIMARY KEY ([ProductId], [SkinTypeId]),
+        CONSTRAINT [FK_ProductSkinTypes_ProductProfiles_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [beauty].[ProductProfiles] ([ProductId]) ON DELETE CASCADE,
+        CONSTRAINT [FK_ProductSkinTypes_SkinTypes_SkinTypeId] FOREIGN KEY ([SkinTypeId]) REFERENCES [beauty].[SkinTypes] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_BudgetRanges_Active_SortOrder] ON [beauty].[BudgetRanges] ([Active], [SortOrder]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Concerns_Domain_Key] ON [beauty].[Concerns] ([Domain], [Key]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_IngredientCompatibilityRules_IngredientAId_IngredientBId] ON [beauty].[IngredientCompatibilityRules] ([IngredientAId], [IngredientBId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_IngredientCompatibilityRules_IngredientBId] ON [beauty].[IngredientCompatibilityRules] ([IngredientBId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_Ingredients_AllergenGroup] ON [beauty].[Ingredients] ([AllergenGroup]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Ingredients_Key] ON [beauty].[Ingredients] ([Key]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_ProductConcerns_ConcernId] ON [beauty].[ProductConcerns] ([ConcernId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_ProductIngredients_IngredientId] ON [beauty].[ProductIngredients] ([IngredientId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_ProductProfiles_Eligible_RoutineStepId] ON [beauty].[ProductProfiles] ([Eligible], [RoutineStepId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_ProductProfiles_RoutineStepId] ON [beauty].[ProductProfiles] ([RoutineStepId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_ProductSkinTypes_SkinTypeId] ON [beauty].[ProductSkinTypes] ([SkinTypeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Profiles_UserId_Domain] ON [beauty].[Profiles] ([UserId], [Domain]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_QuestionOptions_QuestionId_Key] ON [beauty].[QuestionOptions] ([QuestionId], [Key]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_Questions_Domain_Active_SortOrder] ON [beauty].[Questions] ([Domain], [Active], [SortOrder]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Questions_Domain_Key] ON [beauty].[Questions] ([Domain], [Key]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_RecommendationItems_ProductId] ON [beauty].[RecommendationItems] ([ProductId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_RecommendationItems_RecommendationId] ON [beauty].[RecommendationItems] ([RecommendationId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_RecommendationItems_RoutineStepId] ON [beauty].[RecommendationItems] ([RoutineStepId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_Recommendations_CreatedAtUtc] ON [beauty].[Recommendations] ([CreatedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_Recommendations_ExpiresAtUtc] ON [beauty].[Recommendations] ([ExpiresAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_Recommendations_GuestSessionId] ON [beauty].[Recommendations] ([GuestSessionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE INDEX [IX_Recommendations_OwnerUserId] ON [beauty].[Recommendations] ([OwnerUserId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_RoutineSteps_Domain_Key] ON [beauty].[RoutineSteps] ([Domain], [Key]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SkinTypes_Domain_Key] ON [beauty].[SkinTypes] ([Domain], [Key]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    SET IDENTITY_INSERT [beauty].[SkinTypes] ON;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[SkinTypes] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (1, N'oily', N'Skincare', N'Oily', (NCHAR(1583) + NCHAR(1607) + NCHAR(1606) + NCHAR(1610) + NCHAR(1577)), 1, 1, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[SkinTypes] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (2, N'dry', N'Skincare', N'Dry', (NCHAR(1580) + NCHAR(1575) + NCHAR(1601) + NCHAR(1577)), 1, 2, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[SkinTypes] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (3, N'combination', N'Skincare', N'Combination', (NCHAR(1605) + NCHAR(1582) + NCHAR(1578) + NCHAR(1604) + NCHAR(1591) + NCHAR(1577)), 1, 3, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[SkinTypes] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (4, N'normal', N'Skincare', N'Normal', (NCHAR(1593) + NCHAR(1575) + NCHAR(1583) + NCHAR(1610) + NCHAR(1577)), 1, 4, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[SkinTypes] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (5, N'sensitive', N'Skincare', N'Sensitive', (NCHAR(1581) + NCHAR(1587) + NCHAR(1575) + NCHAR(1587) + NCHAR(1577)), 1, 5, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    SET IDENTITY_INSERT [beauty].[SkinTypes] OFF;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    SET IDENTITY_INSERT [beauty].[Concerns] ON;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[Concerns] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (1, N'dryness', N'Skincare', N'Dryness', (NCHAR(1575) + NCHAR(1604) + NCHAR(1580) + NCHAR(1601) + NCHAR(1575) + NCHAR(1601)), 1, 1, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[Concerns] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (2, N'excess_oil', N'Skincare', N'Excess oil', (NCHAR(1586) + NCHAR(1610) + NCHAR(1575) + NCHAR(1583) + NCHAR(1577) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1583) + NCHAR(1607) + NCHAR(1608) + NCHAR(1606)), 1, 2, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[Concerns] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (3, N'acne_prone', N'Skincare', N'Acne-prone skin', (NCHAR(1575) + NCHAR(1604) + NCHAR(1576) + NCHAR(1588) + NCHAR(1585) + NCHAR(1577) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1605) + NCHAR(1593) + NCHAR(1585) + NCHAR(1617) + NCHAR(1590) + NCHAR(1577) + N' ' + NCHAR(1604) + NCHAR(1581) + NCHAR(1576) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1588) + NCHAR(1576) + NCHAR(1575) + NCHAR(1576)), 1, 3, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[Concerns] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (4, N'uneven_tone', N'Skincare', N'Uneven skin tone', (NCHAR(1593) + NCHAR(1583) + NCHAR(1605) + N' ' + NCHAR(1578) + NCHAR(1608) + NCHAR(1581) + NCHAR(1610) + NCHAR(1583) + N' ' + NCHAR(1604) + NCHAR(1608) + NCHAR(1606) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1576) + NCHAR(1588) + NCHAR(1585) + NCHAR(1577)), 1, 4, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[Concerns] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (5, N'dark_spots', N'Skincare', N'Dark spots', (NCHAR(1575) + NCHAR(1604) + NCHAR(1576) + NCHAR(1602) + NCHAR(1593) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1583) + NCHAR(1575) + NCHAR(1603) + NCHAR(1606) + NCHAR(1577)), 1, 5, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[Concerns] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (6, N'dullness', N'Skincare', N'Dullness', (NCHAR(1576) + NCHAR(1607) + NCHAR(1578) + NCHAR(1575) + NCHAR(1606) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1576) + NCHAR(1588) + NCHAR(1585) + NCHAR(1577)), 1, 6, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[Concerns] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (7, N'sensitivity', N'Skincare', N'Sensitivity', (NCHAR(1581) + NCHAR(1587) + NCHAR(1575) + NCHAR(1587) + NCHAR(1610) + NCHAR(1577) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1576) + NCHAR(1588) + NCHAR(1585) + NCHAR(1577)), 1, 7, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[Concerns] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (8, N'fine_lines', N'Skincare', N'Fine lines', (NCHAR(1575) + NCHAR(1604) + NCHAR(1582) + NCHAR(1591) + NCHAR(1608) + NCHAR(1591) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1583) + NCHAR(1602) + NCHAR(1610) + NCHAR(1602) + NCHAR(1577)), 1, 8, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[Concerns] ([Id], [Key], [Domain], [NameEn], [NameAr], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (9, N'maintenance', N'Skincare', N'General skincare maintenance', (NCHAR(1575) + NCHAR(1604) + NCHAR(1593) + NCHAR(1606) + NCHAR(1575) + NCHAR(1610) + NCHAR(1577) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1593) + NCHAR(1575) + NCHAR(1605) + NCHAR(1577) + N' ' + NCHAR(1576) + NCHAR(1575) + NCHAR(1604) + NCHAR(1576) + NCHAR(1588) + NCHAR(1585) + NCHAR(1577)), 1, 9, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    SET IDENTITY_INSERT [beauty].[Concerns] OFF;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    SET IDENTITY_INSERT [beauty].[RoutineSteps] ON;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[RoutineSteps] ([Id], [Key], [Domain], [NameEn], [NameAr], [Essential], [Morning], [Evening], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (1, N'cleanser', N'Skincare', N'Cleanser', (NCHAR(1594) + NCHAR(1587) + NCHAR(1608) + NCHAR(1604)), 1, 1, 1, 1, 1, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[RoutineSteps] ([Id], [Key], [Domain], [NameEn], [NameAr], [Essential], [Morning], [Evening], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (2, N'toner', N'Skincare', N'Toner', (NCHAR(1578) + NCHAR(1608) + NCHAR(1606) + NCHAR(1585)), 0, 1, 1, 1, 2, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[RoutineSteps] ([Id], [Key], [Domain], [NameEn], [NameAr], [Essential], [Morning], [Evening], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (3, N'exfoliant', N'Skincare', N'Exfoliant', (NCHAR(1605) + NCHAR(1602) + NCHAR(1588) + NCHAR(1617) + NCHAR(1585)), 0, 0, 1, 1, 3, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[RoutineSteps] ([Id], [Key], [Domain], [NameEn], [NameAr], [Essential], [Morning], [Evening], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (4, N'serum', N'Skincare', N'Serum', (NCHAR(1587) + NCHAR(1610) + NCHAR(1585) + NCHAR(1608) + NCHAR(1605)), 0, 1, 1, 1, 4, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[RoutineSteps] ([Id], [Key], [Domain], [NameEn], [NameAr], [Essential], [Morning], [Evening], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (5, N'moisturizer', N'Skincare', N'Moisturizer', (NCHAR(1605) + NCHAR(1585) + NCHAR(1591) + NCHAR(1617) + NCHAR(1576)), 1, 1, 1, 1, 5, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[RoutineSteps] ([Id], [Key], [Domain], [NameEn], [NameAr], [Essential], [Morning], [Evening], [Active], [SortOrder], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (6, N'sunscreen', N'Skincare', N'Sunscreen', (NCHAR(1608) + NCHAR(1575) + NCHAR(1602) + NCHAR(1610) + N' ' + NCHAR(1588) + NCHAR(1605) + NCHAR(1587)), 1, 1, 0, 1, 6, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    SET IDENTITY_INSERT [beauty].[RoutineSteps] OFF;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    SET IDENTITY_INSERT [beauty].[BudgetRanges] ON;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[BudgetRanges] ([Id], [MinAmount], [MaxAmount], [LabelEn], [LabelAr], [SortOrder], [Active]) VALUES (1, 0, 300, N'Under 300 EGP', (NCHAR(1571) + NCHAR(1602) + NCHAR(1604) + N' ' + NCHAR(1605) + NCHAR(1606) + N' 300 ' + NCHAR(1580) + NCHAR(1606) + NCHAR(1610) + NCHAR(1607)), 1, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[BudgetRanges] ([Id], [MinAmount], [MaxAmount], [LabelEn], [LabelAr], [SortOrder], [Active]) VALUES (2, 300, 500, N'300-500 EGP', (NCHAR(1605) + NCHAR(1606) + N' 300 ' + NCHAR(1573) + NCHAR(1604) + NCHAR(1609) + N' 500 ' + NCHAR(1580) + NCHAR(1606) + NCHAR(1610) + NCHAR(1607)), 2, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[BudgetRanges] ([Id], [MinAmount], [MaxAmount], [LabelEn], [LabelAr], [SortOrder], [Active]) VALUES (3, 500, 1000, N'500-1,000 EGP', (NCHAR(1605) + NCHAR(1606) + N' 500 ' + NCHAR(1573) + NCHAR(1604) + NCHAR(1609) + N' 1,000 ' + NCHAR(1580) + NCHAR(1606) + NCHAR(1610) + NCHAR(1607)), 3, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[BudgetRanges] ([Id], [MinAmount], [MaxAmount], [LabelEn], [LabelAr], [SortOrder], [Active]) VALUES (4, 1000, 1500, N'1,000-1,500 EGP', (NCHAR(1605) + NCHAR(1606) + N' 1,000 ' + NCHAR(1573) + NCHAR(1604) + NCHAR(1609) + N' 1,500 ' + NCHAR(1580) + NCHAR(1606) + NCHAR(1610) + NCHAR(1607)), 4, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [beauty].[BudgetRanges] ([Id], [MinAmount], [MaxAmount], [LabelEn], [LabelAr], [SortOrder], [Active]) VALUES (5, 1500, 2500, N'1,500-2,500 EGP', (NCHAR(1605) + NCHAR(1606) + N' 1,500 ' + NCHAR(1573) + NCHAR(1604) + NCHAR(1609) + N' 2,500 ' + NCHAR(1580) + NCHAR(1606) + NCHAR(1610) + NCHAR(1607)), 5, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    SET IDENTITY_INSERT [beauty].[BudgetRanges] OFF;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Id', N'EngineEnabled', N'SkinTypeWeight', N'ConcernWeight', N'PreferenceWeight', N'ValueWeight', N'RatingWeight', N'MaxProducts', N'MinimumSuitabilityPercent', N'MinimumMarginalBenefitPercent', N'RatingConfidenceReviews', N'RecommendationRetentionDays', N'UpdatedAtUtc', N'UpdatedBy') AND [object_id] = OBJECT_ID(N'[beauty].[Settings]'))
+        SET IDENTITY_INSERT [beauty].[Settings] ON;
+    EXEC(N'INSERT INTO [beauty].[Settings] ([Id], [EngineEnabled], [SkinTypeWeight], [ConcernWeight], [PreferenceWeight], [ValueWeight], [RatingWeight], [MaxProducts], [MinimumSuitabilityPercent], [MinimumMarginalBenefitPercent], [RatingConfidenceReviews], [RecommendationRetentionDays], [UpdatedAtUtc], [UpdatedBy])
+    VALUES (1, CAST(0 AS bit), 30, 30, 15, 15, 10, 5, 40, 10, 5, 30, ''2026-12-10T00:00:00.0000000Z'', NULL)');
+    IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Id', N'EngineEnabled', N'SkinTypeWeight', N'ConcernWeight', N'PreferenceWeight', N'ValueWeight', N'RatingWeight', N'MaxProducts', N'MinimumSuitabilityPercent', N'MinimumMarginalBenefitPercent', N'RatingConfidenceReviews', N'RecommendationRetentionDays', N'UpdatedAtUtc', N'UpdatedBy') AND [object_id] = OBJECT_ID(N'[beauty].[Settings]'))
+        SET IDENTITY_INSERT [beauty].[Settings] OFF;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210092049_AddBeautyAssistant'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261210092049_AddBeautyAssistant', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210103447_AddBeautyRecommendationResult'
+)
+BEGIN
+    ALTER TABLE [beauty].[Recommendations] ADD [ResultJson] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210103447_AddBeautyRecommendationResult'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261210103447_AddBeautyRecommendationResult', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210111841_AddBeautySessionsAndAttribution'
+)
+BEGIN
+    ALTER TABLE [beauty].[Recommendations] ADD [SessionId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210111841_AddBeautySessionsAndAttribution'
+)
+BEGIN
+    ALTER TABLE [beauty].[RecommendationItems] ADD [AddedToCartAtUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210111841_AddBeautySessionsAndAttribution'
+)
+BEGIN
+    ALTER TABLE [Orders] ADD [BeautyRecommendationId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210111841_AddBeautySessionsAndAttribution'
+)
+BEGIN
+    CREATE TABLE [beauty].[AssistantSessions] (
+        [Id] uniqueidentifier NOT NULL,
+        [OwnerUserId] nvarchar(450) NULL,
+        [GuestSessionId] nvarchar(64) NULL,
+        [Language] nvarchar(5) NOT NULL,
+        [StartedAtUtc] datetime2 NOT NULL,
+        [CompletedAtUtc] datetime2 NULL,
+        [RecommendationId] uniqueidentifier NULL,
+        CONSTRAINT [PK_AssistantSessions] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_AssistantSessions_Owner] CHECK (([OwnerUserId] IS NOT NULL AND [GuestSessionId] IS NULL) OR ([OwnerUserId] IS NULL AND [GuestSessionId] IS NOT NULL))
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210111841_AddBeautySessionsAndAttribution'
+)
+BEGIN
+    CREATE INDEX [IX_Orders_BeautyRecommendationId] ON [Orders] ([BeautyRecommendationId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210111841_AddBeautySessionsAndAttribution'
+)
+BEGIN
+    CREATE INDEX [IX_AssistantSessions_CompletedAtUtc] ON [beauty].[AssistantSessions] ([CompletedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210111841_AddBeautySessionsAndAttribution'
+)
+BEGIN
+    CREATE INDEX [IX_AssistantSessions_RecommendationId] ON [beauty].[AssistantSessions] ([RecommendationId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210111841_AddBeautySessionsAndAttribution'
+)
+BEGIN
+    CREATE INDEX [IX_AssistantSessions_StartedAtUtc] ON [beauty].[AssistantSessions] ([StartedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210111841_AddBeautySessionsAndAttribution'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261210111841_AddBeautySessionsAndAttribution', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    SET IDENTITY_INSERT [beauty].[Questions] ON;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[Questions] ([Id], [Key], [Domain], [Type], [TitleEn], [TitleAr], [HelpEn], [HelpAr], [Required], [SortOrder], [Active], [ConditionQuestionKey], [ConditionOptionKey], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (1, N'area', N'Skincare', N'SingleChoice', N'What would you like help with?', (NCHAR(1593) + NCHAR(1575) + NCHAR(1610) + NCHAR(1586) + NCHAR(1577) + N' ' + NCHAR(1605) + NCHAR(1587) + NCHAR(1575) + NCHAR(1593) + NCHAR(1583) + NCHAR(1577) + N' ' + NCHAR(1601) + NCHAR(1610) + N' ' + NCHAR(1573) + NCHAR(1610) + NCHAR(1607) + NCHAR(1567)), N'Pick the area you want a personalised routine for.', (NCHAR(1575) + NCHAR(1582) + NCHAR(1578) + NCHAR(1575) + NCHAR(1585) + NCHAR(1610) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1605) + NCHAR(1580) + NCHAR(1575) + NCHAR(1604) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1604) + NCHAR(1610) + N' ' + NCHAR(1593) + NCHAR(1575) + NCHAR(1610) + NCHAR(1586) + NCHAR(1577) + N' ' + NCHAR(1585) + NCHAR(1608) + NCHAR(1578) + NCHAR(1610) + NCHAR(1606) + N' ' + NCHAR(1605) + NCHAR(1606) + NCHAR(1575) + NCHAR(1587) + NCHAR(1576) + N' ' + NCHAR(1604) + NCHAR(1610) + NCHAR(1607) + N'.'), 1, 10, 1, NULL, NULL, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[Questions] ([Id], [Key], [Domain], [Type], [TitleEn], [TitleAr], [HelpEn], [HelpAr], [Required], [SortOrder], [Active], [ConditionQuestionKey], [ConditionOptionKey], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (2, N'skin_type', N'Skincare', N'SkinType', N'What is your skin type?', (NCHAR(1606) + NCHAR(1608) + NCHAR(1593) + N' ' + NCHAR(1576) + NCHAR(1588) + NCHAR(1585) + NCHAR(1578) + NCHAR(1603) + N' ' + NCHAR(1573) + NCHAR(1610) + NCHAR(1607) + NCHAR(1567)), N'If you are not sure, choose "Not sure" and we will ask two quick questions. This is shopping guidance, not a diagnosis.', (NCHAR(1604) + NCHAR(1608) + N' ' + NCHAR(1605) + NCHAR(1588) + N' ' + NCHAR(1605) + NCHAR(1578) + NCHAR(1571) + NCHAR(1603) + NCHAR(1583) + NCHAR(1577) + N' ' + NCHAR(1575) + NCHAR(1582) + NCHAR(1578) + NCHAR(1575) + NCHAR(1585) + NCHAR(1610) + N' "' + NCHAR(1605) + NCHAR(1588) + N' ' + NCHAR(1605) + NCHAR(1578) + NCHAR(1571) + NCHAR(1603) + NCHAR(1583) + NCHAR(1577) + N'" ' + NCHAR(1608) + NCHAR(1607) + NCHAR(1606) + NCHAR(1587) + NCHAR(1571) + NCHAR(1604) + NCHAR(1603) + N' ' + NCHAR(1587) + NCHAR(1572) + NCHAR(1575) + NCHAR(1604) + NCHAR(1610) + NCHAR(1606) + N' ' + NCHAR(1587) + NCHAR(1585) + NCHAR(1610) + NCHAR(1593) + NCHAR(1610) + NCHAR(1606) + N'. ' + NCHAR(1583) + NCHAR(1607) + N' ' + NCHAR(1573) + NCHAR(1585) + NCHAR(1588) + NCHAR(1575) + NCHAR(1583) + N' ' + NCHAR(1604) + NCHAR(1604) + NCHAR(1578) + NCHAR(1587) + NCHAR(1608) + NCHAR(1602) + N' ' + NCHAR(1605) + NCHAR(1588) + N' ' + NCHAR(1578) + NCHAR(1588) + NCHAR(1582) + NCHAR(1610) + NCHAR(1589) + N' ' + NCHAR(1591) + NCHAR(1576) + NCHAR(1610) + N'.'), 1, 20, 1, NULL, NULL, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[Questions] ([Id], [Key], [Domain], [Type], [TitleEn], [TitleAr], [HelpEn], [HelpAr], [Required], [SortOrder], [Active], [ConditionQuestionKey], [ConditionOptionKey], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (3, N'quiz_feel', N'Skincare', N'SingleChoice', N'A few hours after washing your face, how does it feel?', (NCHAR(1576) + NCHAR(1593) + NCHAR(1583) + N' ' + NCHAR(1605) + NCHAR(1575) + N' ' + NCHAR(1578) + NCHAR(1594) + NCHAR(1587) + NCHAR(1604) + NCHAR(1610) + N' ' + NCHAR(1608) + NCHAR(1588) + NCHAR(1603) + N' ' + NCHAR(1576) + NCHAR(1603) + NCHAR(1575) + NCHAR(1605) + N' ' + NCHAR(1587) + NCHAR(1575) + NCHAR(1593) + NCHAR(1577) + NCHAR(1548) + N' ' + NCHAR(1576) + NCHAR(1578) + NCHAR(1581) + NCHAR(1587) + NCHAR(1610) + N' ' + NCHAR(1576) + NCHAR(1610) + NCHAR(1607) + N' ' + NCHAR(1573) + NCHAR(1586) + NCHAR(1575) + NCHAR(1610) + NCHAR(1567)), N'Answer for a day with no products on your skin.', (NCHAR(1580) + NCHAR(1575) + NCHAR(1608) + NCHAR(1576) + NCHAR(1610) + N' ' + NCHAR(1593) + NCHAR(1604) + NCHAR(1609) + N' ' + NCHAR(1571) + NCHAR(1587) + NCHAR(1575) + NCHAR(1587) + N' ' + NCHAR(1610) + NCHAR(1608) + NCHAR(1605) + N' ' + NCHAR(1605) + NCHAR(1606) + N' ' + NCHAR(1594) + NCHAR(1610) + NCHAR(1585) + N' ' + NCHAR(1605) + NCHAR(1575) + N' ' + NCHAR(1578) + NCHAR(1581) + NCHAR(1591) + NCHAR(1610) + N' ' + NCHAR(1571) + NCHAR(1610) + N' ' + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + NCHAR(1575) + NCHAR(1578) + N'.'), 1, 30, 1, N'skin_type', N'not_sure', '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[Questions] ([Id], [Key], [Domain], [Type], [TitleEn], [TitleAr], [HelpEn], [HelpAr], [Required], [SortOrder], [Active], [ConditionQuestionKey], [ConditionOptionKey], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (4, N'quiz_reaction', N'Skincare', N'SingleChoice', N'Does your skin often sting, burn or turn red with new products?', (NCHAR(1576) + NCHAR(1588) + NCHAR(1585) + NCHAR(1578) + NCHAR(1603) + N' ' + NCHAR(1576) + NCHAR(1578) + NCHAR(1604) + NCHAR(1587) + NCHAR(1593) + N' ' + NCHAR(1571) + NCHAR(1608) + N' ' + NCHAR(1576) + NCHAR(1578) + NCHAR(1581) + NCHAR(1605) + NCHAR(1585) + NCHAR(1617) + N' ' + NCHAR(1605) + NCHAR(1593) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1580) + NCHAR(1583) + NCHAR(1610) + NCHAR(1583) + NCHAR(1577) + NCHAR(1567)), N'These answers only help us suggest a likely skin type.', (NCHAR(1575) + NCHAR(1604) + NCHAR(1573) + NCHAR(1580) + NCHAR(1575) + NCHAR(1576) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1583) + NCHAR(1610) + N' ' + NCHAR(1576) + NCHAR(1578) + NCHAR(1587) + NCHAR(1575) + NCHAR(1593) + NCHAR(1583) + NCHAR(1606) + NCHAR(1575) + N' ' + NCHAR(1576) + NCHAR(1587) + N' ' + NCHAR(1606) + NCHAR(1585) + NCHAR(1580) + NCHAR(1617) + NCHAR(1581) + N' ' + NCHAR(1606) + NCHAR(1608) + NCHAR(1593) + N' ' + NCHAR(1576) + NCHAR(1588) + NCHAR(1585) + NCHAR(1578) + NCHAR(1603) + N'.'), 1, 40, 1, N'skin_type', N'not_sure', '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[Questions] ([Id], [Key], [Domain], [Type], [TitleEn], [TitleAr], [HelpEn], [HelpAr], [Required], [SortOrder], [Active], [ConditionQuestionKey], [ConditionOptionKey], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (5, N'concerns', N'Skincare', N'Concerns', N'What are your main skincare concerns?', (NCHAR(1573) + NCHAR(1610) + NCHAR(1607) + N' ' + NCHAR(1571) + NCHAR(1607) + NCHAR(1605) + N' ' + NCHAR(1605) + NCHAR(1588) + NCHAR(1575) + NCHAR(1603) + NCHAR(1604) + N' ' + NCHAR(1576) + NCHAR(1588) + NCHAR(1585) + NCHAR(1578) + NCHAR(1603) + NCHAR(1567)), N'Choose all that apply, then mark your top priority.', (NCHAR(1575) + NCHAR(1582) + NCHAR(1578) + NCHAR(1575) + NCHAR(1585) + NCHAR(1610) + N' ' + NCHAR(1603) + NCHAR(1604) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1604) + NCHAR(1610) + N' ' + NCHAR(1610) + NCHAR(1606) + NCHAR(1591) + NCHAR(1576) + NCHAR(1602) + N' ' + NCHAR(1593) + NCHAR(1604) + NCHAR(1610) + NCHAR(1603) + NCHAR(1610) + NCHAR(1548) + N' ' + NCHAR(1608) + NCHAR(1576) + NCHAR(1593) + NCHAR(1583) + NCHAR(1610) + NCHAR(1606) + N' ' + NCHAR(1581) + NCHAR(1583) + NCHAR(1583) + NCHAR(1610) + N' ' + NCHAR(1571) + NCHAR(1607) + NCHAR(1605) + N' ' + NCHAR(1571) + NCHAR(1608) + NCHAR(1604) + NCHAR(1608) + NCHAR(1610) + NCHAR(1577) + N'.'), 1, 50, 1, NULL, NULL, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[Questions] ([Id], [Key], [Domain], [Type], [TitleEn], [TitleAr], [HelpEn], [HelpAr], [Required], [SortOrder], [Active], [ConditionQuestionKey], [ConditionOptionKey], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (6, N'owned_steps', N'Skincare', N'OwnedSteps', N'Which products do you already use?', (NCHAR(1573) + NCHAR(1610) + NCHAR(1607) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1604) + NCHAR(1610) + N' ' + NCHAR(1576) + NCHAR(1578) + NCHAR(1587) + NCHAR(1578) + NCHAR(1582) + NCHAR(1583) + NCHAR(1605) + NCHAR(1610) + NCHAR(1607) + NCHAR(1575) + N' ' + NCHAR(1583) + NCHAR(1604) + NCHAR(1608) + NCHAR(1602) + NCHAR(1578) + NCHAR(1610) + NCHAR(1567)), N'Mark what you already have. Switch on "No need to buy again" for anything you do not want us to recommend.', (NCHAR(1581) + NCHAR(1583) + NCHAR(1583) + NCHAR(1610) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1604) + NCHAR(1610) + N' ' + NCHAR(1593) + NCHAR(1606) + NCHAR(1583) + NCHAR(1603) + N'. ' + NCHAR(1601) + NCHAR(1593) + NCHAR(1617) + NCHAR(1604) + NCHAR(1610) + N' "' + NCHAR(1605) + NCHAR(1588) + N' ' + NCHAR(1605) + NCHAR(1581) + NCHAR(1578) + NCHAR(1575) + NCHAR(1580) + NCHAR(1577) + N' ' + NCHAR(1571) + NCHAR(1588) + NCHAR(1578) + NCHAR(1585) + NCHAR(1610) + NCHAR(1607) + N' ' + NCHAR(1578) + NCHAR(1575) + NCHAR(1606) + NCHAR(1610) + N'" ' + NCHAR(1604) + NCHAR(1571) + NCHAR(1610) + N' ' + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + N' ' + NCHAR(1605) + NCHAR(1588) + N' ' + NCHAR(1593) + NCHAR(1575) + NCHAR(1610) + NCHAR(1586) + NCHAR(1577) + N' ' + NCHAR(1606) + NCHAR(1585) + NCHAR(1588) + NCHAR(1581) + NCHAR(1607) + N'.'), 0, 60, 1, NULL, NULL, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[Questions] ([Id], [Key], [Domain], [Type], [TitleEn], [TitleAr], [HelpEn], [HelpAr], [Required], [SortOrder], [Active], [ConditionQuestionKey], [ConditionOptionKey], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (7, N'preferences', N'Skincare', N'MultiChoice', N'Any product preferences?', (NCHAR(1593) + NCHAR(1606) + NCHAR(1583) + NCHAR(1603) + N' ' + NCHAR(1578) + NCHAR(1601) + NCHAR(1590) + NCHAR(1610) + NCHAR(1604) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1604) + NCHAR(1604) + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + NCHAR(1575) + NCHAR(1578) + NCHAR(1567)), N'All optional.', (NCHAR(1603) + NCHAR(1604) + NCHAR(1607) + NCHAR(1575) + N' ' + NCHAR(1575) + NCHAR(1582) + NCHAR(1578) + NCHAR(1610) + NCHAR(1575) + NCHAR(1585) + NCHAR(1610) + NCHAR(1577) + N'.'), 0, 70, 1, NULL, NULL, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[Questions] ([Id], [Key], [Domain], [Type], [TitleEn], [TitleAr], [HelpEn], [HelpAr], [Required], [SortOrder], [Active], [ConditionQuestionKey], [ConditionOptionKey], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (8, N'preferred_brands', N'Skincare', N'Brands', N'Do you have preferred brands?', (NCHAR(1593) + NCHAR(1606) + NCHAR(1583) + NCHAR(1603) + N' ' + NCHAR(1605) + NCHAR(1575) + NCHAR(1585) + NCHAR(1603) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1605) + NCHAR(1601) + NCHAR(1590) + NCHAR(1604) + NCHAR(1577) + NCHAR(1567)), N'Optional. We will favour them when they suit you.', (NCHAR(1575) + NCHAR(1582) + NCHAR(1578) + NCHAR(1610) + NCHAR(1575) + NCHAR(1585) + NCHAR(1610) + N'. ' + NCHAR(1607) + NCHAR(1606) + NCHAR(1601) + NCHAR(1590) + NCHAR(1617) + NCHAR(1604) + NCHAR(1607) + NCHAR(1575) + N' ' + NCHAR(1604) + NCHAR(1608) + N' ' + NCHAR(1603) + NCHAR(1575) + NCHAR(1606) + NCHAR(1578) + N' ' + NCHAR(1605) + NCHAR(1606) + NCHAR(1575) + NCHAR(1587) + NCHAR(1576) + NCHAR(1577) + N' ' + NCHAR(1604) + NCHAR(1610) + NCHAR(1603) + NCHAR(1610) + N'.'), 0, 80, 1, NULL, NULL, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[Questions] ([Id], [Key], [Domain], [Type], [TitleEn], [TitleAr], [HelpEn], [HelpAr], [Required], [SortOrder], [Active], [ConditionQuestionKey], [ConditionOptionKey], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (9, N'excluded_ingredients', N'Skincare', N'Ingredients', N'Ingredients you would like to avoid', (NCHAR(1605) + NCHAR(1603) + NCHAR(1608) + NCHAR(1606) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1593) + NCHAR(1575) + NCHAR(1610) + NCHAR(1586) + NCHAR(1577) + N' ' + NCHAR(1578) + NCHAR(1578) + NCHAR(1580) + NCHAR(1606) + NCHAR(1576) + NCHAR(1610) + NCHAR(1607) + NCHAR(1575)), N'Products containing these are never recommended.', (NCHAR(1575) + NCHAR(1604) + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1604) + NCHAR(1610) + N' ' + NCHAR(1601) + NCHAR(1610) + NCHAR(1607) + NCHAR(1575) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1605) + NCHAR(1603) + NCHAR(1608) + NCHAR(1606) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1583) + NCHAR(1610) + N' ' + NCHAR(1605) + NCHAR(1588) + N' ' + NCHAR(1607) + NCHAR(1606) + NCHAR(1585) + NCHAR(1588) + NCHAR(1581) + NCHAR(1607) + NCHAR(1575) + N' ' + NCHAR(1571) + NCHAR(1576) + NCHAR(1583) + NCHAR(1611) + NCHAR(1575) + N'.'), 0, 90, 1, NULL, NULL, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[Questions] ([Id], [Key], [Domain], [Type], [TitleEn], [TitleAr], [HelpEn], [HelpAr], [Required], [SortOrder], [Active], [ConditionQuestionKey], [ConditionOptionKey], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (10, N'allergy_ingredients', N'Skincare', N'Ingredients', N'Known ingredient allergies', (NCHAR(1581) + NCHAR(1587) + NCHAR(1575) + NCHAR(1587) + NCHAR(1610) + NCHAR(1577) + N' ' + NCHAR(1605) + NCHAR(1593) + NCHAR(1585) + NCHAR(1608) + NCHAR(1601) + NCHAR(1577) + N' ' + NCHAR(1605) + NCHAR(1606) + N' ' + NCHAR(1605) + NCHAR(1603) + NCHAR(1608) + NCHAR(1606) + NCHAR(1575) + NCHAR(1578)), N'Products containing these are never recommended, and products whose ingredients we have not verified are left out when you list an allergy.', (NCHAR(1575) + NCHAR(1604) + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1604) + NCHAR(1610) + N' ' + NCHAR(1601) + NCHAR(1610) + NCHAR(1607) + NCHAR(1575) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1605) + NCHAR(1603) + NCHAR(1608) + NCHAR(1606) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1583) + NCHAR(1610) + N' ' + NCHAR(1605) + NCHAR(1588) + N' ' + NCHAR(1607) + NCHAR(1606) + NCHAR(1585) + NCHAR(1588) + NCHAR(1581) + NCHAR(1607) + NCHAR(1575) + N' ' + NCHAR(1571) + NCHAR(1576) + NCHAR(1583) + NCHAR(1611) + NCHAR(1575) + NCHAR(1548) + N' ' + NCHAR(1608) + NCHAR(1575) + NCHAR(1604) + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1604) + NCHAR(1610) + N' ' + NCHAR(1605) + NCHAR(1603) + NCHAR(1608) + NCHAR(1606) + NCHAR(1575) + NCHAR(1578) + NCHAR(1607) + NCHAR(1575) + N' ' + NCHAR(1605) + NCHAR(1588) + N' ' + NCHAR(1605) + NCHAR(1578) + NCHAR(1571) + NCHAR(1603) + NCHAR(1583) + NCHAR(1577) + N' ' + NCHAR(1593) + NCHAR(1606) + NCHAR(1583) + NCHAR(1606) + NCHAR(1575) + N' ' + NCHAR(1576) + NCHAR(1606) + NCHAR(1587) + NCHAR(1578) + NCHAR(1576) + NCHAR(1593) + NCHAR(1583) + NCHAR(1607) + NCHAR(1575) + N' ' + NCHAR(1604) + NCHAR(1608) + N' ' + NCHAR(1587) + NCHAR(1580) + NCHAR(1617) + NCHAR(1604) + NCHAR(1578) + NCHAR(1610) + N' ' + NCHAR(1581) + NCHAR(1587) + NCHAR(1575) + NCHAR(1587) + NCHAR(1610) + NCHAR(1577) + N'.'), 0, 100, 1, NULL, NULL, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[Questions] ([Id], [Key], [Domain], [Type], [TitleEn], [TitleAr], [HelpEn], [HelpAr], [Required], [SortOrder], [Active], [ConditionQuestionKey], [ConditionOptionKey], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (11, N'budget', N'Skincare', N'Budget', N'What is your total budget for the routine?', (NCHAR(1605) + NCHAR(1610) + NCHAR(1586) + NCHAR(1575) + NCHAR(1606) + NCHAR(1610) + NCHAR(1578) + NCHAR(1603) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1573) + NCHAR(1580) + NCHAR(1605) + NCHAR(1575) + NCHAR(1604) + NCHAR(1610) + NCHAR(1577) + N' ' + NCHAR(1604) + NCHAR(1604) + NCHAR(1585) + NCHAR(1608) + NCHAR(1578) + NCHAR(1610) + NCHAR(1606) + N' ' + NCHAR(1603) + NCHAR(1575) + NCHAR(1605) + NCHAR(1567)), N'This is the total for everything we recommend, in Egyptian pounds.', (NCHAR(1583) + NCHAR(1607) + N' ' + NCHAR(1573) + NCHAR(1580) + NCHAR(1605) + NCHAR(1575) + NCHAR(1604) + NCHAR(1610) + N' ' + NCHAR(1603) + NCHAR(1604) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1604) + NCHAR(1610) + N' ' + NCHAR(1607) + NCHAR(1606) + NCHAR(1585) + NCHAR(1588) + NCHAR(1581) + NCHAR(1607) + NCHAR(1575) + NCHAR(1548) + N' ' + NCHAR(1576) + NCHAR(1575) + NCHAR(1604) + NCHAR(1580) + NCHAR(1606) + NCHAR(1610) + NCHAR(1607) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1605) + NCHAR(1589) + NCHAR(1585) + NCHAR(1610) + N'.'), 1, 110, 1, NULL, NULL, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[Questions] ([Id], [Key], [Domain], [Type], [TitleEn], [TitleAr], [HelpEn], [HelpAr], [Required], [SortOrder], [Active], [ConditionQuestionKey], [ConditionOptionKey], [CreatedAtUtc], [UpdatedAtUtc]) VALUES (12, N'routine_size', N'Skincare', N'SingleChoice', N'How big a routine do you want?', (NCHAR(1593) + NCHAR(1575) + NCHAR(1610) + NCHAR(1586) + NCHAR(1577) + N' ' + NCHAR(1585) + NCHAR(1608) + NCHAR(1578) + NCHAR(1610) + NCHAR(1606) + N' ' + NCHAR(1603) + NCHAR(1576) + NCHAR(1610) + NCHAR(1585) + N' ' + NCHAR(1602) + NCHAR(1583) + N' ' + NCHAR(1573) + NCHAR(1610) + NCHAR(1607) + NCHAR(1567)), N'We never add products just to reach a number.', (NCHAR(1605) + NCHAR(1588) + N' ' + NCHAR(1607) + NCHAR(1606) + NCHAR(1586) + NCHAR(1608) + NCHAR(1617) + NCHAR(1583) + N' ' + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1576) + NCHAR(1587) + N' ' + NCHAR(1593) + NCHAR(1588) + NCHAR(1575) + NCHAR(1606) + N' ' + NCHAR(1606) + NCHAR(1608) + NCHAR(1589) + NCHAR(1604) + N' ' + NCHAR(1604) + NCHAR(1593) + NCHAR(1583) + NCHAR(1583) + N' ' + NCHAR(1605) + NCHAR(1593) + NCHAR(1610) + NCHAR(1606) + N'.'), 1, 120, 1, NULL, NULL, '2026-12-10T00:00:00', '2026-12-10T00:00:00');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    SET IDENTITY_INSERT [beauty].[Questions] OFF;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (1, N'skincare', N'Skincare', (NCHAR(1575) + NCHAR(1604) + NCHAR(1593) + NCHAR(1606) + NCHAR(1575) + NCHAR(1610) + NCHAR(1577) + N' ' + NCHAR(1576) + NCHAR(1575) + NCHAR(1604) + NCHAR(1576) + NCHAR(1588) + NCHAR(1585) + NCHAR(1577)), N'droplet', 10, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (2, N'not_sure', N'Not sure', (NCHAR(1605) + NCHAR(1588) + N' ' + NCHAR(1605) + NCHAR(1578) + NCHAR(1571) + NCHAR(1603) + NCHAR(1583) + NCHAR(1577)), N'question-circle', 10, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (3, N'tight', N'Tight or rough', (NCHAR(1605) + NCHAR(1588) + NCHAR(1583) + NCHAR(1608) + NCHAR(1583) + NCHAR(1577) + N' ' + NCHAR(1571) + NCHAR(1608) + N' ' + NCHAR(1582) + NCHAR(1588) + NCHAR(1606) + NCHAR(1577)), N'wind', 10, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (3, N'comfortable', N'Comfortable', (NCHAR(1605) + NCHAR(1585) + NCHAR(1610) + NCHAR(1581) + NCHAR(1577)), N'emoji-smile', 20, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (3, N'shiny_all', N'Shiny all over', (NCHAR(1604) + NCHAR(1575) + NCHAR(1605) + NCHAR(1593) + NCHAR(1577) + N' ' + NCHAR(1601) + NCHAR(1610) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1608) + NCHAR(1588) + N' ' + NCHAR(1603) + NCHAR(1604) + NCHAR(1607)), N'brightness-high', 30, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (3, N'shiny_tzone', N'Shiny in the forehead and nose only', (NCHAR(1604) + NCHAR(1575) + NCHAR(1605) + NCHAR(1593) + NCHAR(1577) + N' ' + NCHAR(1601) + NCHAR(1610) + N' ' + NCHAR(1575) + NCHAR(1604) + NCHAR(1580) + NCHAR(1576) + NCHAR(1607) + NCHAR(1577) + N' ' + NCHAR(1608) + NCHAR(1575) + NCHAR(1604) + NCHAR(1571) + NCHAR(1606) + NCHAR(1601) + N' ' + NCHAR(1576) + NCHAR(1587)), N'layout-split', 40, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (4, N'often', N'Often', (NCHAR(1603) + NCHAR(1578) + NCHAR(1610) + NCHAR(1585)), N'exclamation-triangle', 10, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (4, N'sometimes', N'Sometimes', (NCHAR(1571) + NCHAR(1581) + NCHAR(1610) + NCHAR(1575) + NCHAR(1606) + NCHAR(1611) + NCHAR(1575)), N'dash-circle', 20, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (4, N'rarely', N'Rarely or never', (NCHAR(1606) + NCHAR(1575) + NCHAR(1583) + NCHAR(1585) + NCHAR(1611) + NCHAR(1575) + N' ' + NCHAR(1571) + NCHAR(1608) + N' ' + NCHAR(1571) + NCHAR(1576) + NCHAR(1583) + NCHAR(1611) + NCHAR(1575)), N'check-circle', 30, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (6, N'none', N'None', (NCHAR(1605) + NCHAR(1601) + NCHAR(1610) + NCHAR(1588)), N'x-circle', 10, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (7, N'fragrance_free', N'Fragrance-free', (NCHAR(1605) + NCHAR(1606) + N' ' + NCHAR(1594) + NCHAR(1610) + NCHAR(1585) + N' ' + NCHAR(1593) + NCHAR(1591) + NCHAR(1585)), N'flower1', 10, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (7, N'lightweight', N'Lightweight texture', (NCHAR(1602) + NCHAR(1608) + NCHAR(1575) + NCHAR(1605) + N' ' + NCHAR(1582) + NCHAR(1601) + NCHAR(1610) + NCHAR(1601)), N'feather', 20, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (7, N'non_greasy', N'Non-greasy', (NCHAR(1605) + NCHAR(1588) + N' ' + NCHAR(1583) + NCHAR(1607) + NCHAR(1606) + NCHAR(1610)), N'droplet-half', 30, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (7, N'egyptian_brands', N'Egyptian brands', (NCHAR(1605) + NCHAR(1575) + NCHAR(1585) + NCHAR(1603) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1605) + NCHAR(1589) + NCHAR(1585) + NCHAR(1610) + NCHAR(1577)), N'geo-alt', 40, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (7, N'imported_brands', N'Imported brands', (NCHAR(1605) + NCHAR(1575) + NCHAR(1585) + NCHAR(1603) + NCHAR(1575) + NCHAR(1578) + N' ' + NCHAR(1605) + NCHAR(1587) + NCHAR(1578) + NCHAR(1608) + NCHAR(1585) + NCHAR(1583) + NCHAR(1577)), N'globe2', 50, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (7, N'no_preference', N'No preference', (NCHAR(1605) + NCHAR(1601) + NCHAR(1610) + NCHAR(1588) + N' ' + NCHAR(1578) + NCHAR(1601) + NCHAR(1590) + NCHAR(1610) + NCHAR(1604)), N'hand-thumbs-up', 60, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (12, N'essential', N'Essential: 2-3 products', (NCHAR(1571) + NCHAR(1587) + NCHAR(1575) + NCHAR(1587) + NCHAR(1610) + N': ' + NCHAR(1605) + NCHAR(1606) + N' 2 ' + NCHAR(1604) + NCHAR(1600) + N' 3 ' + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + NCHAR(1575) + NCHAR(1578)), N'1-circle', 10, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (12, N'balanced', N'Balanced: 3-4 products', (NCHAR(1605) + NCHAR(1578) + NCHAR(1608) + NCHAR(1575) + NCHAR(1586) + NCHAR(1606) + N': ' + NCHAR(1605) + NCHAR(1606) + N' 3 ' + NCHAR(1604) + NCHAR(1600) + N' 4 ' + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + NCHAR(1575) + NCHAR(1578)), N'2-circle', 20, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [beauty].[QuestionOptions] ([QuestionId], [Key], [LabelEn], [LabelAr], [IconName], [SortOrder], [Active]) VALUES (12, N'advanced', N'Advanced: up to 5 products', (NCHAR(1605) + NCHAR(1578) + NCHAR(1602) + NCHAR(1583) + NCHAR(1605) + N': ' + NCHAR(1604) + NCHAR(1581) + NCHAR(1583) + N' 5 ' + NCHAR(1605) + NCHAR(1606) + NCHAR(1578) + NCHAR(1580) + NCHAR(1575) + NCHAR(1578)), N'3-circle', 30, 1);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261210120000_SeedBeautyQuestionnaire'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261210120000_SeedBeautyQuestionnaire', N'10.0.14');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    IF SCHEMA_ID(N'chat') IS NULL EXEC(N'CREATE SCHEMA [chat];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    CREATE TABLE [chat].[Sessions] (
+        [Id] uniqueidentifier NOT NULL,
+        [SecretHash] char(64) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [ExpiresAtUtc] datetime2 NOT NULL,
+        [ConsentedAtUtc] datetime2 NOT NULL,
+        [NoticeVersion] varchar(16) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [Language] varchar(2) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [SkinType] varchar(16) COLLATE Latin1_General_100_BIN2 NULL,
+        [Concern] varchar(16) COLLATE Latin1_General_100_BIN2 NULL,
+        [BudgetBand] varchar(16) COLLATE Latin1_General_100_BIN2 NULL,
+        [BudgetMaxEgp] decimal(18,2) NULL,
+        [MessageCount] int NOT NULL,
+        [TokensUsed] bigint NOT NULL,
+        [ConversationId] uniqueidentifier NULL,
+        [ConversationMessageCount] int NOT NULL,
+        [DayWindowStartUtc] datetime2 NULL,
+        [DayMessageCount] int NOT NULL,
+        [DayTokenCount] bigint NOT NULL,
+        [LastMessageAtUtc] datetime2 NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_Sessions] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_Sessions_BudgetBand] CHECK ([BudgetBand] IS NULL OR [BudgetBand] IN ('under_200', '200_400', '400_700', '700_1000', 'over_1000')),
+        CONSTRAINT [CK_Sessions_BudgetMax] CHECK ([BudgetMaxEgp] IS NULL OR [BudgetMaxEgp] > 0),
+        CONSTRAINT [CK_Sessions_Concern] CHECK ([Concern] IS NULL OR [Concern] IN ('acne', 'dryness', 'dark_spots', 'sensitivity', 'fine_lines', 'general')),
+        CONSTRAINT [CK_Sessions_Counters] CHECK ([MessageCount] >= 0 AND [TokensUsed] >= 0 AND [ConversationMessageCount] >= 0 AND [DayMessageCount] >= 0 AND [DayTokenCount] >= 0),
+        CONSTRAINT [CK_Sessions_Language] CHECK ([Language] IN ('en', 'ar')),
+        CONSTRAINT [CK_Sessions_SkinType] CHECK ([SkinType] IS NULL OR [SkinType] IN ('oily', 'dry', 'combination', 'sensitive', 'normal', 'not_sure'))
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    CREATE TABLE [chat].[UsageDaily] (
+        [Date] date NOT NULL,
+        [Requests] int NOT NULL,
+        [FailedRequests] int NOT NULL,
+        [InputTokens] bigint NOT NULL,
+        [OutputTokens] bigint NOT NULL,
+        [EstimatedCostUsd] decimal(18,6) NOT NULL,
+        CONSTRAINT [PK_UsageDaily] PRIMARY KEY ([Date]),
+        CONSTRAINT [CK_UsageDaily_Counters] CHECK ([Requests] >= 0 AND [FailedRequests] >= 0 AND [InputTokens] >= 0 AND [OutputTokens] >= 0 AND [EstimatedCostUsd] >= 0)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    CREATE TABLE [chat].[Settings] (
+        [Id] int NOT NULL,
+        [Enabled] bit NOT NULL,
+        [Provider] varchar(40) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [Model] varchar(100) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        [UpdatedBy] nvarchar(450) NULL,
+        CONSTRAINT [PK_Settings] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_ChatSettings_Singleton] CHECK ([Id] = 1)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    CREATE TABLE [chat].[Recommendations] (
+        [Id] bigint NOT NULL IDENTITY,
+        [SessionId] uniqueidentifier NOT NULL,
+        [ProductId] nvarchar(64) NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Recommendations] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Recommendations_Sessions_SessionId] FOREIGN KEY ([SessionId]) REFERENCES [chat].[Sessions] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    CREATE TABLE [chat].[Events] (
+        [Id] bigint NOT NULL IDENTITY,
+        [SessionId] uniqueidentifier NOT NULL,
+        [EventType] varchar(16) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [ProductId] nvarchar(64) NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Events] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_Events_EventType] CHECK ([EventType] IN ('product_click', 'add_to_cart')),
+        CONSTRAINT [FK_Events_Sessions_SessionId] FOREIGN KEY ([SessionId]) REFERENCES [chat].[Sessions] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    CREATE INDEX [IX_Recommendations_CreatedAtUtc_ProductId] ON [chat].[Recommendations] ([CreatedAtUtc], [ProductId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    CREATE INDEX [IX_Recommendations_SessionId_ProductId] ON [chat].[Recommendations] ([SessionId], [ProductId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    CREATE INDEX [IX_Events_CreatedAtUtc_EventType_ProductId] ON [chat].[Events] ([CreatedAtUtc], [EventType], [ProductId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    CREATE INDEX [IX_Events_SessionId] ON [chat].[Events] ([SessionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    CREATE INDEX [IX_Sessions_CreatedAtUtc] ON [chat].[Sessions] ([CreatedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Sessions_SecretHash] ON [chat].[Sessions] ([SecretHash]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213093321_AddShoppingChatbot'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261213093321_AddShoppingChatbot', N'10.0.14');
+END;
+
+COMMIT;
+GO

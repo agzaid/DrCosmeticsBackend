@@ -150,10 +150,26 @@ public sealed class AuthController : ApiControllerBase
         return result.IsSuccess ? NoContent() : ProblemFrom(result.Error!);
     }
 
+    /// <summary>
+    /// The visitor's guest session, created on first use. Calling it again from a browser that already holds one answers
+    /// the same session (and extends its cookie), rather than silently replacing it: anything owned by the session —
+    /// a guest order, a bag being assembled — must survive the next feature that asks for one.
+    /// </summary>
     [HttpPost("guest/session", Name = "CreateGuestSession")]
     [EnableRateLimiting("auth")]
     public async Task<IActionResult> CreateGuestSession(CancellationToken cancellationToken)
     {
+        if (Request.Cookies.TryGetValue(GuestCookie.Name, out var existingSecret)
+            && !string.IsNullOrEmpty(existingSecret)
+            && await _guestSessions.ResolveAsync(existingSecret, cancellationToken) is { } existingId)
+        {
+            Response.Cookies.Append(
+                GuestCookie.Name,
+                existingSecret,
+                GuestCookie.Options(!_environment.IsDevelopment(), DateTimeOffset.UtcNow.Add(_guestOptions.Lifetime)));
+            return Ok(new { guestSessionId = existingId });
+        }
+
         var ticket = await _guestSessions.CreateAsync(_guestOptions.Lifetime, cancellationToken);
         Response.Cookies.Append(
             GuestCookie.Name,

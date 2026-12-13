@@ -34,6 +34,15 @@ public static class ErrorCodes
     public const string PriceNotApplicable = "PriceNotApplicable";
     public const string InvalidResetToken = "InvalidResetToken";
     public const string EmailUnavailable = "EmailUnavailable";
+
+    // The shopping assistant. Each is something the storefront reacts to differently, so each has its own code.
+    public const string ChatDisabled = "ChatDisabled";
+    public const string ChatSessionRequired = "ChatSessionRequired";
+    public const string ChatUnavailable = "ChatUnavailable";
+    public const string ChatBudgetExhausted = "ChatBudgetExhausted";
+    public const string ChatRateLimited = "ChatRateLimited";
+    public const string ChatDailyLimitReached = "ChatDailyLimitReached";
+    public const string ChatConversationLimitReached = "ChatConversationLimitReached";
 }
 
 public sealed record AppError(

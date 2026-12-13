@@ -1,0 +1,206 @@
+@model ChatbotAnalyticsPageModel
+@{
+    ViewData["Title"] = "Chatbot analytics";
+    ViewData["Subtitle"] = $"What the shopping assistant did in the last {Model.Days} days. Counts are aggregates of anonymous records: no message, name, address or cookie is kept, so nothing here identifies a visitor.";
+    var skinTypes = new[] { "oily", "dry", "combination", "sensitive", "normal", "not_sure", "not_answered" };
+    var concerns = new[] { "acne", "dryness", "dark_spots", "sensitivity", "fine_lines", "general", "not_answered" };
+    var budgetBands = new[] { "under_200", "200_400", "400_700", "700_1000", "over_1000", "not_answered" };
+}
+
+<div class="mb-4">
+    <div class="btn-group" role="group" aria-label="Time window">
+        @foreach (var window in ChatbotAnalyticsPageModel.Windows)
+        {
+            <a class="btn btn-sm @(window == Model.Days ? "btn-primary" : "btn-outline-primary")"
+               asp-action="Index" asp-route-days="@window" data-window="@window">@window days</a>
+        }
+    </div>
+    <span class="text-muted small ms-2">
+        @AdminFormat.Date(Model.Analytics.FromUtc) to @AdminFormat.Date(Model.Analytics.ToUtc)
+    </span>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="metric-card" data-metric="sessions">
+            <div class="metric-label">Sessions started</div>
+            <div class="metric-value">@Model.Analytics.Sessions</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="metric-card" data-metric="sessions-with-messages">
+            <div class="metric-label">Sessions that chatted</div>
+            <div class="metric-value">@Model.Analytics.SessionsWithMessages</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="metric-card" data-metric="messages">
+            <div class="metric-label">Messages sent</div>
+            <div class="metric-value">@Model.Analytics.Messages</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="metric-card" data-metric="recommendations">
+            <div class="metric-label">Products recommended</div>
+            <div class="metric-value">@Model.Analytics.Recommendations</div>
+            <div class="metric-note">@Model.Analytics.DistinctProductsRecommended different products</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="metric-card" data-metric="clicks">
+            <div class="metric-label">Products opened</div>
+            <div class="metric-value">@Model.Analytics.ProductClicks</div>
+            <div class="metric-note">@Model.ClickRate of recommendations</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="metric-card" data-metric="add-to-cart">
+            <div class="metric-label">Added to the bag</div>
+            <div class="metric-value">@Model.Analytics.AddToCartEvents</div>
+            <div class="metric-note">@Model.AddToCartRate of recommendations</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="metric-card" data-metric="tokens">
+            <div class="metric-label">Model tokens</div>
+            <div class="metric-value">@((Model.Analytics.Usage.InputTokens + Model.Analytics.Usage.OutputTokens).ToString("N0"))</div>
+            <div class="metric-note">@Model.Analytics.Usage.InputTokens.ToString("N0") in / @Model.Analytics.Usage.OutputTokens.ToString("N0") out</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="metric-card" data-metric="cost">
+            <div class="metric-label">Estimated model cost</div>
+            <div class="metric-value money">@Model.Cost</div>
+            <div class="metric-note">@Model.Analytics.Usage.Requests requests, @Model.Analytics.Usage.FailedRequests failed</div>
+        </div>
+    </div>
+</div>
+
+@if (Model.Analytics.Sessions == 0)
+{
+    <div class="card mb-3">
+        <div class="empty-state" data-empty="chatbot-analytics">
+            <i class="bi bi-chat-dots" aria-hidden="true"></i>
+            <strong>No visits in this window</strong>
+            Once customers start using the assistant, their answers appear below.
+        </div>
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">Skin type</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var code in skinTypes)
+                {
+                    var count = ChatbotAnalyticsPageModel.CountOf(Model.Analytics.SkinTypes, code);
+                    <li class="list-group-item d-flex justify-content-between" data-row="skin-@code" data-count="@count">
+                        <span>@ChatbotAnalyticsPageModel.Label(code)</span>
+                        <span class="fw-semibold">@count</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">Main concern</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var code in concerns)
+                {
+                    var count = ChatbotAnalyticsPageModel.CountOf(Model.Analytics.Concerns, code);
+                    <li class="list-group-item d-flex justify-content-between" data-row="concern-@code" data-count="@count">
+                        <span>@ChatbotAnalyticsPageModel.Label(code)</span>
+                        <span class="fw-semibold">@count</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">Budget</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var code in budgetBands)
+                {
+                    var count = ChatbotAnalyticsPageModel.CountOf(Model.Analytics.BudgetBands, code);
+                    <li class="list-group-item d-flex justify-content-between" data-row="budget-@code" data-count="@count">
+                        <span>@ChatbotAnalyticsPageModel.Label(code)</span>
+                        <span class="fw-semibold">@count</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Products the assistant recommended</span>
+        <span class="text-muted small fw-normal">Answered by the model, then checked against the catalogue before a card was shown.</span>
+    </div>
+    @if (Model.Analytics.TopProducts.Count == 0)
+    {
+        <div class="empty-state" data-empty="chatbot-products">
+            <i class="bi bi-bag" aria-hidden="true"></i>
+            <strong>No product recommendations yet</strong>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table admin-table align-middle">
+                <thead>
+                <tr>
+                    <th>Product</th>
+                    <th class="text-end">Recommended</th>
+                    <th class="text-end">Opened</th>
+                    <th class="text-end">Added to bag</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var product in Model.Analytics.TopProducts)
+                {
+                    <tr data-product="@product.ProductId">
+                        <td class="cell-wrap">
+                            @if (product.NameEn is { Length: > 0 } name)
+                            {
+                                <span class="fw-semibold">@name</span>
+                                @if (product.NameAr is { Length: > 0 } arabic)
+                                {
+                                    <div class="text-muted" dir="rtl" lang="ar">@arabic</div>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted">Removed from the catalogue</span>
+                            }
+                            <div class="mono text-muted small">@product.ProductId</div>
+                        </td>
+                        <td class="text-end">@product.Recommended</td>
+                        <td class="text-end">@product.Clicks</td>
+                        <td class="text-end">@product.AddedToCart</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="card mt-3">
+    <div class="card-header">Model usage in this window</div>
+    <div class="table-responsive">
+        <table class="table admin-table align-middle mb-0">
+            <tbody>
+            <tr data-usage="requests"><th scope="row">Requests</th><td>@Model.Analytics.Usage.Requests</td></tr>
+            <tr data-usage="failed"><th scope="row">Failed</th><td>@Model.Analytics.Usage.FailedRequests</td></tr>
+            <tr data-usage="tokens-in"><th scope="row">Tokens sent</th><td>@Model.Analytics.Usage.InputTokens.ToString("N0")</td></tr>
+            <tr data-usage="tokens-out"><th scope="row">Tokens received</th><td>@Model.Analytics.Usage.OutputTokens.ToString("N0")</td></tr>
+            <tr data-usage="cost"><th scope="row">Estimated cost</th><td>@Model.Cost</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer text-muted small">A failed request still costs what the provider charged for it, so it is counted.</div>
+</div>

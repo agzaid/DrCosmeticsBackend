@@ -287,6 +287,250 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LumaBeauty.Domain.Chat.ChatEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ProductId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)")
+                        .HasColumnName("EventType")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId");
+
+                    b.HasIndex("CreatedAtUtc", "Type", "ProductId");
+
+                    b.ToTable("Events", "chat", t =>
+                        {
+                            t.HasCheckConstraint("CK_Events_EventType", "[EventType] IN ('product_click', 'add_to_cart')");
+                        });
+                });
+
+            modelBuilder.Entity("LumaBeauty.Domain.Chat.ChatRecommendation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ProductId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAtUtc", "ProductId");
+
+                    b.HasIndex("SessionId", "ProductId");
+
+                    b.ToTable("Recommendations", "chat");
+                });
+
+            modelBuilder.Entity("LumaBeauty.Domain.Chat.ChatSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BudgetBand")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<decimal?>("BudgetMaxEgp")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Concern")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTime>("ConsentedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ConversationMessageCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DayMessageCount")
+                        .HasColumnType("int");
+
+                    b.Property<long>("DayTokenCount")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("DayWindowStartUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(2)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTime?>("LastMessageAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("MessageCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NoticeVersion")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("SkinType")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<long>("TokensUsed")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAtUtc");
+
+                    b.HasIndex("SecretHash")
+                        .IsUnique();
+
+                    b.ToTable("Sessions", "chat", t =>
+                        {
+                            t.HasCheckConstraint("CK_Sessions_BudgetBand", "[BudgetBand] IS NULL OR [BudgetBand] IN ('under_200', '200_400', '400_700', '700_1000', 'over_1000')");
+
+                            t.HasCheckConstraint("CK_Sessions_BudgetMax", "[BudgetMaxEgp] IS NULL OR [BudgetMaxEgp] > 0");
+
+                            t.HasCheckConstraint("CK_Sessions_Concern", "[Concern] IS NULL OR [Concern] IN ('acne', 'dryness', 'dark_spots', 'sensitivity', 'fine_lines', 'general')");
+
+                            t.HasCheckConstraint("CK_Sessions_Counters", "[MessageCount] >= 0 AND [TokensUsed] >= 0 AND [ConversationMessageCount] >= 0 AND [DayMessageCount] >= 0 AND [DayTokenCount] >= 0");
+
+                            t.HasCheckConstraint("CK_Sessions_Language", "[Language] IN ('en', 'ar')");
+
+                            t.HasCheckConstraint("CK_Sessions_SkinType", "[SkinType] IS NULL OR [SkinType] IN ('oily', 'dry', 'combination', 'sensitive', 'normal', 'not_sure')");
+                        });
+                });
+
+            modelBuilder.Entity("LumaBeauty.Domain.Chat.ChatUsageDay", b =>
+                {
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("EstimatedCostUsd")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<int>("FailedRequests")
+                        .HasColumnType("int");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Requests")
+                        .HasColumnType("int");
+
+                    b.HasKey("Date");
+
+                    b.ToTable("UsageDaily", "chat", t =>
+                        {
+                            t.HasCheckConstraint("CK_UsageDaily_Counters", "[Requests] >= 0 AND [FailedRequests] >= 0 AND [InputTokens] >= 0 AND [OutputTokens] >= 0 AND [EstimatedCostUsd] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("LumaBeauty.Domain.Chat.ChatbotSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Settings", "chat", t =>
+                        {
+                            t.HasCheckConstraint("CK_ChatSettings_Singleton", "[Id] = 1");
+                        });
+                });
+
             modelBuilder.Entity("LumaBeauty.Domain.Checkout.CheckoutIdempotency", b =>
                 {
                     b.Property<string>("Id")
@@ -1602,6 +1846,24 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                     b.Navigation("ShadeName");
                 });
 
+            modelBuilder.Entity("LumaBeauty.Domain.Chat.ChatEvent", b =>
+                {
+                    b.HasOne("LumaBeauty.Domain.Chat.ChatSession", null)
+                        .WithMany("Events")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LumaBeauty.Domain.Chat.ChatRecommendation", b =>
+                {
+                    b.HasOne("LumaBeauty.Domain.Chat.ChatSession", null)
+                        .WithMany("Recommendations")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LumaBeauty.Domain.Competitors.CompetitorLink", b =>
                 {
                     b.HasOne("LumaBeauty.Domain.Competitors.CompetitorPrice", "LastPrice")
@@ -1987,6 +2249,13 @@ namespace LumaBeauty.Infrastructure.Persistence.Migrations
                     b.Navigation("Images");
 
                     b.Navigation("Variants");
+                });
+
+            modelBuilder.Entity("LumaBeauty.Domain.Chat.ChatSession", b =>
+                {
+                    b.Navigation("Events");
+
+                    b.Navigation("Recommendations");
                 });
 
             modelBuilder.Entity("LumaBeauty.Domain.Orders.Order", b =>

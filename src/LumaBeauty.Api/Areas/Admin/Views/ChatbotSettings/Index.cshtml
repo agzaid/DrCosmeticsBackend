@@ -1,0 +1,218 @@
+@model ChatbotSettingsPageModel?
+@{
+    ViewData["Title"] = "Chatbot settings";
+    ViewData["Subtitle"] = "The shopping assistant on the storefront: switch it on, choose the provider and model that answer, and prove they work before a customer tries them.";
+}
+
+<div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+@if (Model is null)
+{
+    <div class="card">
+        <div class="empty-state" data-empty="chatbot-settings">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <strong>The assistant's settings could not be read</strong>
+            Reload the page. If it keeps happening, check the application's database connection.
+        </div>
+    </div>
+}
+else
+{
+    var statusClass = !Model.Settings.Enabled ? "secondary" : Model.Usable ? "success" : "warning";
+    var statusKind = !Model.Settings.Enabled ? "off" : Model.Usable ? "live" : "problem";
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card h-100" data-chatbot-status="@statusKind">
+                <div class="card-header">Serving customers</div>
+                <div class="card-body">
+                    <p class="mb-1">
+                        <span class="badge-soft badge-soft-@statusClass">@Model.Status</span>
+                    </p>
+                    <p class="text-muted mb-0">@Model.StatusDetail</p>
+
+                    @if (Model.Settings.UpdatedAtUtc is { } updated)
+                    {
+                        <p class="text-muted small mb-0 mt-2">Last changed @AdminFormat.Time(updated).</p>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card h-100">
+                <div class="card-header">Today</div>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between" data-usage="requests">
+                        <span>Requests</span><span class="fw-semibold">@Model.Usage.Requests</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between" data-usage="failed">
+                        <span>Failed</span><span class="fw-semibold">@Model.Usage.FailedRequests</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between" data-usage="tokens">
+                        <span>Tokens (in / out)</span>
+                        <span class="fw-semibold">@Model.Usage.InputTokens.ToString("N0") / @Model.Usage.OutputTokens.ToString("N0")</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between" data-usage="spend">
+                        <span>Estimated cost</span>
+                        <span class="fw-semibold">@Model.Usage.EstimatedCostUsd.ToString("N4") USD</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between text-muted small" data-usage="spend-limit">
+                        <span>Against the daily limit</span><span>@Model.SpendOfLimit</span>
+                    </li>
+                </ul>
+                <div class="card-footer text-muted small">Usage is counted for the whole deployment, not per administrator.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-3">
+        <div class="card-header">The assistant</div>
+        <div class="card-body">
+            <form asp-action="Save" method="post" class="row g-3" data-chatbot-settings-form>
+                <div class="col-12">
+                    <div class="form-check form-switch">
+                        <input asp-for="Form.Enabled" class="form-check-input" role="switch">
+                        <label asp-for="Form.Enabled" class="form-check-label">Show the assistant to customers</label>
+                    </div>
+                    <div class="form-text">
+                        When it is off the launcher disappears and the chat endpoints answer that the assistant is switched off.
+                        Switching it on needs a usable provider and model; the check runs when you save.
+                    </div>
+                </div>
+                <div class="col-md-5">
+                    <label asp-for="Form.Provider" class="form-label required"></label>
+                    <select asp-for="Form.Provider" class="form-select" data-chatbot-provider>
+                        @foreach (var provider in Model.Providers)
+                        {
+                            <option value="@provider.Key" data-configured="@(provider.ApiKeyConfigured ? "true" : "false")">
+                                @provider.DisplayName @(provider.ApiKeyConfigured ? string.Empty : "(API key not configured)")
+                            </option>
+                        }
+                    </select>
+                    <div class="form-text">A provider the deployment configured. Its address and key are never edited here.</div>
+                </div>
+                <div class="col-md-5">
+                    <label asp-for="Form.Model" class="form-label"></label>
+                    <input asp-for="Form.Model" class="form-control mono" maxlength="100" autocomplete="off"
+                           list="chatbot-known-models" placeholder="@Model.Settings.EffectiveModel">
+                    <datalist id="chatbot-known-models">
+                        @foreach (var provider in Model.Providers)
+                        {
+                            foreach (var known in provider.KnownModels)
+                            {
+                                <option value="@known"></option>
+                            }
+                        }
+                    </datalist>
+                    <div class="form-text">Leave empty to use the provider's default model.</div>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100" data-action="save-settings">Save</button>
+                </div>
+            </form>
+
+            <hr>
+
+            <form asp-action="Test" method="post" class="d-flex flex-wrap align-items-center gap-2">
+                <button type="submit" class="btn btn-outline-primary" data-action="test-connection">
+                    <i class="bi bi-send-check" aria-hidden="true"></i> Send a test message
+                </button>
+                <span class="text-muted small">Sends one tiny message to the saved provider and model. Nothing is saved, and customers never see it.</span>
+            </form>
+        </div>
+    </div>
+
+    <div class="card mt-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Providers this deployment offers</span>
+            <span class="text-muted small fw-normal">From configuration. Keys are shown as set or not set, never as text.</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table admin-table align-middle">
+                <thead>
+                <tr>
+                    <th>Key</th>
+                    <th>Name</th>
+                    <th>Kind</th>
+                    <th>Address</th>
+                    <th>API key</th>
+                    <th>Default model</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var provider in Model.Providers)
+                {
+                    <tr data-provider="@provider.Key">
+                        <td class="mono">@provider.Key</td>
+                        <td>@provider.DisplayName</td>
+                        <td>@provider.Kind</td>
+                        <td class="mono cell-wrap">
+                            @provider.Host
+                            @if (!provider.AddressValid)
+                            {
+                                <span class="badge-soft badge-soft-danger">not a valid https address</span>
+                            }
+                        </td>
+                        <td data-key-configured="@(provider.ApiKeyConfigured ? "true" : "false")">
+                            @if (provider.ApiKeyConfigured)
+                            {
+                                <span class="badge-soft badge-soft-success">Configured</span>
+                            }
+                            else
+                            {
+                                <span class="badge-soft badge-soft-secondary">Not configured</span>
+                            }
+                        </td>
+                        <td class="mono">@(string.IsNullOrEmpty(provider.DefaultModel) ? "-" : provider.DefaultModel)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer">
+            <p class="mb-1 fw-semibold">To add or change a key</p>
+            <p class="mono small mb-0 cell-wrap">@ChatbotSettingsPageModel.SecretsHint</p>
+        </div>
+    </div>
+
+    <div class="row g-3 mt-1">
+        <div class="col-lg-7">
+            <div class="card h-100">
+                <div class="card-header">Limits in force</div>
+                <div class="table-responsive">
+                    <table class="table admin-table align-middle mb-0">
+                        <tbody>
+                        <tr><th scope="row">Longest message</th><td>@Model.Limits.MaxMessageLength characters</td></tr>
+                        <tr><th scope="row">Messages per conversation</th><td>@Model.Limits.MaxConversationMessages</td></tr>
+                        <tr><th scope="row">Messages per visitor per day</th><td>@Model.Limits.MaxMessagesPerDay</td></tr>
+                        <tr><th scope="row">Seconds between messages</th><td>@Model.Limits.MinSecondsBetweenMessages</td></tr>
+                        <tr><th scope="row">Tokens per visitor per day</th><td>@Model.Limits.MaxTokensPerSessionPerDay.ToString("N0")</td></tr>
+                        <tr><th scope="row">Tokens for the whole deployment per day</th><td>@Model.Limits.DailyTokenLimit.ToString("N0")</td></tr>
+                        <tr><th scope="row">Spending per day</th><td>@(Model.Limits.DailySpendLimitUsd <= 0 ? "no limit" : Model.Limits.DailySpendLimitUsd.ToString("N2") + " USD")</td></tr>
+                        <tr><th scope="row">Answer length</th><td>@Model.Limits.MaxOutputTokens tokens</td></tr>
+                        <tr><th scope="row">Session and retention</th><td>@Model.Limits.SessionDays-day session, erased after @Model.Limits.RetentionDays days</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer text-muted small">Deployment configuration, not editable here.</div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card h-100">
+                <div class="card-header">Privacy</div>
+                <div class="card-body">
+                    <p class="mb-2">
+                        The assistant keeps no chat text: not what a customer typed and not what the model answered. It records the
+                        three answers as codes, the products it recommended, whether they were opened or added to the bag, and the
+                        day's token counts.
+                    </p>
+                    <p class="mb-0 text-muted small">
+                        A visitor can erase their record from the chat window at any time, and records older than
+                        @Model.Limits.RetentionDays days are erased automatically. See the privacy notice the chat shows before the
+                        first question.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+}

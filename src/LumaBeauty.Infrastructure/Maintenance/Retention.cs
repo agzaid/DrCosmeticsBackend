@@ -19,15 +19,22 @@ namespace LumaBeauty.Infrastructure.Maintenance;
 /// <param name="GuestSessionGraceDays">Expired or revoked guest sessions are kept this long, then purged.</param>
 /// <param name="IntervalMinutes">Delay between purge cycles.</param>
 /// <param name="BatchSize">Rows deleted per statement so a large backlog never holds long locks.</param>
+/// <param name="ChatSessionDays">
+/// A shopping-assistant session, with the answers, recommendations and events recorded under it, is deleted this long after
+/// it started (a visitor can delete theirs at any time before that).
+/// </param>
+/// <param name="ChatUsageDays">The assistant's per-day usage totals, which hold no personal data, are kept this long.</param>
 public sealed record RetentionOptions(
     bool Enabled = true,
     int IdempotencyDays = 30,
     int AbandonedReservationDays = 1,
     int GuestSessionGraceDays = 7,
     int IntervalMinutes = 360,
-    int BatchSize = 1000);
+    int BatchSize = 1000,
+    int ChatSessionDays = 90,
+    int ChatUsageDays = 400);
 
-public sealed record RetentionResult(int IdempotencyRecords, int AbandonedReservations, int GuestSessions);
+public sealed record RetentionResult(int IdempotencyRecords, int AbandonedReservations, int GuestSessions, int ChatSessions = 0);
 
 /// <summary>Deletes operational records past their retention. Idempotent and batch-bounded.</summary>
 public sealed class RetentionPurger
@@ -67,7 +74,24 @@ public sealed class RetentionPurger
             utcNow.AddDays(-_options.GuestSessionGraceDays),
             cancellationToken);
 
-        return new RetentionResult(completed, abandoned, sessions);
+        // The children of a chat session (recommendations, events) are removed by the foreign keys' cascade.
+        var chatSessions = await DeleteInBatchesAsync(
+            """
+            DELETE TOP (@batch) FROM [chat].[Sessions]
+            WHERE CreatedAtUtc < @cutoff
+            """,
+            utcNow.AddDays(-_options.ChatSessionDays),
+            cancellationToken);
+
+        await DeleteInBatchesAsync(
+            """
+            DELETE TOP (@batch) FROM [chat].[UsageDaily]
+            WHERE [Date] < @cutoff
+            """,
+            utcNow.AddDays(-_options.ChatUsageDays),
+            cancellationToken);
+
+        return new RetentionResult(completed, abandoned, sessions, chatSessions);
     }
 
     private async Task<int> DeleteInBatchesAsync(
@@ -151,10 +175,11 @@ public sealed class RetentionService : BackgroundService
             var result = await purger.PurgeAsync(_clock.UtcNow, cancellationToken);
 
             _logger.LogInformation(
-                "Retention purge removed {Completed} completed and {Abandoned} abandoned idempotency records and {Sessions} guest sessions.",
+                "Retention purge removed {Completed} completed and {Abandoned} abandoned idempotency records, {Sessions} guest sessions and {ChatSessions} assistant sessions.",
                 result.IdempotencyRecords,
                 result.AbandonedReservations,
-                result.GuestSessions);
+                result.GuestSessions,
+                result.ChatSessions);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

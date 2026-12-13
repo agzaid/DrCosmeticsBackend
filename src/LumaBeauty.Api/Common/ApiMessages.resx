@@ -124,4 +124,25 @@
   <data name="Title.LockedOut" xml:space="preserve">
     <value>Account locked</value>
   </data>
+  <data name="Title.ChatDisabled" xml:space="preserve">
+    <value>Assistant unavailable</value>
+  </data>
+  <data name="Title.ChatSessionRequired" xml:space="preserve">
+    <value>Chat session needed</value>
+  </data>
+  <data name="Title.ChatUnavailable" xml:space="preserve">
+    <value>Assistant temporarily unavailable</value>
+  </data>
+  <data name="Title.ChatBudgetExhausted" xml:space="preserve">
+    <value>Assistant limit reached for today</value>
+  </data>
+  <data name="Title.ChatRateLimited" xml:space="preserve">
+    <value>Messages too fast</value>
+  </data>
+  <data name="Title.ChatDailyLimitReached" xml:space="preserve">
+    <value>Daily message limit reached</value>
+  </data>
+  <data name="Title.ChatConversationLimitReached" xml:space="preserve">
+    <value>Conversation limit reached</value>
+  </data>
 </root>

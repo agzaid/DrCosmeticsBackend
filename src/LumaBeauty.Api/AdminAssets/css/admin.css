@@ -225,6 +225,7 @@ label.required::after { content: " *"; color: var(--bs-danger); }
 }
 .metric-label { color: var(--luma-muted); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .metric-value { margin-top: 0.35rem; font-family: Georgia, "Times New Roman", serif; font-size: 1.45rem; font-weight: 700; }
+.metric-note { margin-top: 0.2rem; color: var(--luma-muted); font-size: 0.78rem; }
 
 /* Lists */
 .filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin-bottom: 1rem; }

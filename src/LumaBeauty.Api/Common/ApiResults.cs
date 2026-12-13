@@ -113,6 +113,13 @@ public static class ApiResults
         ErrorCodes.PaymentCollectedCannotCancel => StatusCodes.Status409Conflict,
         ErrorCodes.PaymentNotEligible => StatusCodes.Status409Conflict,
         ErrorCodes.ConcurrencyConflict => StatusCodes.Status409Conflict,
+        ErrorCodes.ChatSessionRequired => StatusCodes.Status401Unauthorized,
+        ErrorCodes.ChatDisabled => StatusCodes.Status503ServiceUnavailable,
+        ErrorCodes.ChatUnavailable => StatusCodes.Status503ServiceUnavailable,
+        ErrorCodes.ChatBudgetExhausted => StatusCodes.Status503ServiceUnavailable,
+        ErrorCodes.ChatRateLimited => StatusCodes.Status429TooManyRequests,
+        ErrorCodes.ChatDailyLimitReached => StatusCodes.Status429TooManyRequests,
+        ErrorCodes.ChatConversationLimitReached => StatusCodes.Status409Conflict,
         _ => StatusCodes.Status400BadRequest
     };
 

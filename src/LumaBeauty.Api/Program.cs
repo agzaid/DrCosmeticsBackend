@@ -162,6 +162,13 @@ builder.Services.AddAuthorization(options =>
 var authPermitLimit = builder.Configuration.GetValue("RateLimits:AuthPermitLimit", 10);
 var checkoutPermitLimit = builder.Configuration.GetValue("RateLimits:CheckoutPermitLimit", 5);
 
+// The shopping assistant is limited per client address here and per visitor session inside the use case. Many customers can
+// share one address (mobile carriers put thousands behind one), so these are generous floods-only ceilings; what bounds
+// the cost is the per-session and per-day allowances (Chatbot:Limits).
+var chatSessionPermitLimit = builder.Configuration.GetValue("RateLimits:ChatSessionPermitLimit", 20);
+var chatMessagePermitLimit = builder.Configuration.GetValue("RateLimits:ChatMessagePermitLimit", 60);
+var chatEventPermitLimit = builder.Configuration.GetValue("RateLimits:ChatEventPermitLimit", 240);
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -198,6 +205,33 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = authPermitLimit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+
+    options.AddPolicy("chat-session", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = chatSessionPermitLimit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+
+    options.AddPolicy("chat-message", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = chatMessagePermitLimit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+
+    options.AddPolicy("chat-event", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = chatEventPermitLimit,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
         }));

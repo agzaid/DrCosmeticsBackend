@@ -40,6 +40,15 @@ public abstract class ApiControllerBase : ControllerBase
             Response.Headers.RetryAfter = "2";
         }
 
+        // A refusal that says how long to wait (an allowance used up) tells the client in the header as well.
+        if (error.Context is not null
+            && error.Context.TryGetValue("retryAfterSeconds", out var wait)
+            && wait is int seconds
+            && seconds > 0)
+        {
+            Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         return new JsonResult(ApiResults.BuildPayload(HttpContext, error, status))
         {
             StatusCode = status,

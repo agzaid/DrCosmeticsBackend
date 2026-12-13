@@ -28,4 +28,67 @@
   <data name="Validation.CorrectTheFields" xml:space="preserve">
     <value>Please correct the highlighted fields</value>
   </data>
+  <data name="Chat.Error.Disabled" xml:space="preserve">
+    <value>The shopping assistant is not available right now.</value>
+  </data>
+  <data name="Chat.Error.SessionRequired" xml:space="preserve">
+    <value>Please start a new chat to continue.</value>
+  </data>
+  <data name="Chat.Error.Unavailable" xml:space="preserve">
+    <value>The assistant is temporarily unavailable. Please try again in a moment.</value>
+  </data>
+  <data name="Chat.Error.BudgetExhausted" xml:space="preserve">
+    <value>The assistant has reached its limit for today. Please try again tomorrow.</value>
+  </data>
+  <data name="Chat.Error.TooFast" xml:space="preserve">
+    <value>You are sending messages too quickly. Please wait a moment.</value>
+  </data>
+  <data name="Chat.Error.DailyLimit" xml:space="preserve">
+    <value>You have reached today's message limit for the assistant. Please come back tomorrow.</value>
+  </data>
+  <data name="Chat.Error.ConversationFull" xml:space="preserve">
+    <value>This conversation has reached its length limit. Please start a new conversation.</value>
+  </data>
+  <data name="Chat.Validation.ConsentRequired" xml:space="preserve">
+    <value>Please agree to the privacy notice to start chatting.</value>
+  </data>
+  <data name="Chat.Validation.NoticeOutdated" xml:space="preserve">
+    <value>The privacy notice has changed. Please review it and try again.</value>
+  </data>
+  <data name="Chat.Validation.InvalidLanguage" xml:space="preserve">
+    <value>Choose English or Arabic.</value>
+  </data>
+  <data name="Chat.Validation.InvalidSkinType" xml:space="preserve">
+    <value>Choose one of the skin types listed.</value>
+  </data>
+  <data name="Chat.Validation.InvalidConcern" xml:space="preserve">
+    <value>Choose one of the concerns listed.</value>
+  </data>
+  <data name="Chat.Validation.InvalidBudgetRange" xml:space="preserve">
+    <value>Choose one of the budget ranges listed.</value>
+  </data>
+  <data name="Chat.Validation.BudgetEither" xml:space="preserve">
+    <value>Give either an amount or a range, not both.</value>
+  </data>
+  <data name="Chat.Validation.BudgetAmount" xml:space="preserve">
+    <value>Enter a budget between {0} and {1} EGP.</value>
+  </data>
+  <data name="Chat.Validation.MessageRequired" xml:space="preserve">
+    <value>Please write a message.</value>
+  </data>
+  <data name="Chat.Validation.MessageTooLong" xml:space="preserve">
+    <value>Please keep your message to {0} characters or fewer.</value>
+  </data>
+  <data name="Chat.Validation.InvalidConversation" xml:space="preserve">
+    <value>The conversation is not valid. Please start a new one.</value>
+  </data>
+  <data name="Chat.Validation.InvalidEvent" xml:space="preserve">
+    <value>That event is not valid.</value>
+  </data>
+  <data name="Chat.Fallback.NoAnswer" xml:space="preserve">
+    <value>Sorry, I could not put together a good answer. Could you rephrase it or tell me a little more about what you are looking for?</value>
+  </data>
+  <data name="Chat.Fallback.WithProducts" xml:space="preserve">
+    <value>Here are some products from our store that may suit you.</value>
+  </data>
 </root>

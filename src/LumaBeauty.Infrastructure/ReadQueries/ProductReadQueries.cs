@@ -224,6 +224,30 @@ public sealed class ProductReadQueries : IProductReadQueries
             })
             .ToListAsync(cancellationToken);
 
+        // The storefront must not advertise a coupon customers cannot use: switched off, expired or used up.
+        var liveCodes = new HashSet<string>(StringComparer.Ordinal);
+        if (activeOnly)
+        {
+            var advertised = rows
+                .Where(row => !string.IsNullOrEmpty(row.DiscountCode))
+                .Select(row => row.DiscountCode!)
+                .Distinct()
+                .ToList();
+            if (advertised.Count > 0)
+            {
+                var now = DateTime.UtcNow;
+                var live = await _db.DiscountCodes
+                    .AsNoTracking()
+                    .Where(discount => advertised.Contains(discount.Code)
+                        && discount.IsActive
+                        && discount.ExpiryDateUtc > now
+                        && (discount.UsageLimit == 0 || discount.CurrentUsage < discount.UsageLimit))
+                    .Select(discount => discount.Code)
+                    .ToListAsync(cancellationToken);
+                liveCodes.UnionWith(live);
+            }
+        }
+
         return rows.Select(row => new BannerDto(
                 row.Id,
                 new LocalizedDto(row.TitleEn, row.TitleAr),
@@ -232,7 +256,9 @@ public sealed class ProductReadQueries : IProductReadQueries
                 new LocalizedDto(row.CtaEn, row.CtaAr),
                 row.CtaCategory,
                 row.ImageUrl,
-                row.DiscountCode,
+                activeOnly && row.DiscountCode is not null && !liveCodes.Contains(row.DiscountCode)
+                    ? null
+                    : row.DiscountCode,
                 row.Active,
                 row.SortOrder))
             .ToList();

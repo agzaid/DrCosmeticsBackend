@@ -1,5 +1,6 @@
 using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Auth;
+using LumaBeauty.Application.Chatbot;
 using LumaBeauty.Application.Common;
 using LumaBeauty.Infrastructure.Storage;
 using LumaBeauty.Infrastructure.Persistence;
@@ -40,6 +41,9 @@ public sealed class LumaBeautyApiFixture : WebApplicationFactory<Program>, IAsyn
     /// <summary>Outgoing mail, captured: a test reads its reset link from here instead of from an inbox.</summary>
     public FakeEmailSender Emails { get; } = new();
 
+    /// <summary>The shopping assistant's AI provider, scripted: no test ever reaches a real model (see <see cref="FakeAiChatClient"/>).</summary>
+    public FakeAiChatClient Ai { get; } = new();
+
     public const string ResetLinkBase = "https://shop.example.test";
 
     public string ApplicationConnectionString => TestDatabase.ConnectionStringFor(DatabaseName);
@@ -63,6 +67,14 @@ public sealed class LumaBeautyApiFixture : WebApplicationFactory<Program>, IAsyn
     {
         builder.UseEnvironment("Development");
 
+        // Read while the application is built (Program reads these before the in-memory source below exists), so they
+        // are host settings. Without them a whole test class shares one loopback address and hits the flood ceiling.
+        builder.UseSetting("RateLimits:AuthPermitLimit", "10000");
+        builder.UseSetting("RateLimits:CheckoutPermitLimit", "10000");
+        builder.UseSetting("RateLimits:ChatSessionPermitLimit", "10000");
+        builder.UseSetting("RateLimits:ChatMessagePermitLimit", "10000");
+        builder.UseSetting("RateLimits:ChatEventPermitLimit", "10000");
+
         builder.ConfigureAppConfiguration((_, configuration) =>
         {
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -76,7 +88,27 @@ public sealed class LumaBeautyApiFixture : WebApplicationFactory<Program>, IAsyn
                 ["Quotes:SigningKey"] = "integration-test-signing-key-0123456789abcdef",
                 ["RateLimits:AuthPermitLimit"] = "10000",
                 ["RateLimits:CheckoutPermitLimit"] = "10000",
-                ["FileStorage:RootPath"] = StorageRoot
+                ["FileStorage:RootPath"] = StorageRoot,
+
+                // The assistant: a provider with a key (not a secret, and never used: the client below is a fake) so it
+                // can be switched on; pacing and caching off so a test is not slowed or surprised by either.
+                ["Chatbot:Provider"] = "openai",
+                ["Chatbot:Providers:openai:BaseUrl"] = "https://ai.example.test/v1",
+                ["Chatbot:Providers:openai:ApiKey"] = "integration-test-key-not-a-secret",
+                ["Chatbot:Providers:openai:DefaultModel"] = "test-model",
+                ["Chatbot:Providers:openai:InputUsdPerMillionTokens"] = "1",
+                ["Chatbot:Providers:openai:OutputUsdPerMillionTokens"] = "2",
+
+                // A second provider, configured in every way except the key: the administration page must show it as not
+                // usable and refuse to switch it on, and nothing can make it answer.
+                ["Chatbot:Providers:keyless:BaseUrl"] = "https://keyless.example.test/v1",
+                ["Chatbot:Providers:keyless:ApiKey"] = string.Empty,
+                ["Chatbot:Providers:keyless:DefaultModel"] = "keyless-model",
+                ["Chatbot:Limits:MinSecondsBetweenMessages"] = "0",
+                ["Chatbot:SettingsCacheSeconds"] = "0",
+                ["RateLimits:ChatSessionPermitLimit"] = "10000",
+                ["RateLimits:ChatMessagePermitLimit"] = "10000",
+                ["RateLimits:ChatEventPermitLimit"] = "10000"
             });
         });
 
@@ -125,6 +157,10 @@ public sealed class LumaBeautyApiFixture : WebApplicationFactory<Program>, IAsyn
             services.AddSingleton<IEmailSender>(Emails);
             services.RemoveAll<PasswordResetSettings>();
             services.AddSingleton(new PasswordResetSettings(ResetLinkBase, TokenLifetimeMinutes: 60));
+
+            // Nor does a model: the assistant's provider is scripted (FakeAiChatClient).
+            services.RemoveAll<IAiChatClient>();
+            services.AddSingleton<IAiChatClient>(Ai);
 
             services.AddSingleton(provider => new FaultCommandInterceptor(
                 Faults, provider.GetRequiredService<IHttpContextAccessor>()));

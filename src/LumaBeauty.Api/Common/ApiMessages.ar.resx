@@ -124,4 +124,25 @@
   <data name="Title.LockedOut" xml:space="preserve">
     <value>الحساب مقفل</value>
   </data>
+  <data name="Title.ChatDisabled" xml:space="preserve">
+    <value>المساعد غير متاح</value>
+  </data>
+  <data name="Title.ChatSessionRequired" xml:space="preserve">
+    <value>مطلوب بدء محادثة</value>
+  </data>
+  <data name="Title.ChatUnavailable" xml:space="preserve">
+    <value>المساعد غير متاح مؤقتاً</value>
+  </data>
+  <data name="Title.ChatBudgetExhausted" xml:space="preserve">
+    <value>تم بلوغ حد المساعد لهذا اليوم</value>
+  </data>
+  <data name="Title.ChatRateLimited" xml:space="preserve">
+    <value>رسائل سريعة جداً</value>
+  </data>
+  <data name="Title.ChatDailyLimitReached" xml:space="preserve">
+    <value>تم بلوغ حد الرسائل اليومي</value>
+  </data>
+  <data name="Title.ChatConversationLimitReached" xml:space="preserve">
+    <value>بلغت المحادثة حدها الأقصى</value>
+  </data>
 </root>
