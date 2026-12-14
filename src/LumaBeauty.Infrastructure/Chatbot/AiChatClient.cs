@@ -187,7 +187,15 @@ public sealed class AiChatClient : IAiChatClient
         try
         {
             using var document = JsonDocument.Parse(body);
-            if (!document.RootElement.TryGetProperty("error", out var error))
+
+            // Some providers (Gemini's OpenAI-compatible endpoint) wrap the error in an array: [{"error": {...}}].
+            var root = document.RootElement;
+            if (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 0)
+            {
+                root = root[0];
+            }
+
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("error", out var error))
             {
                 return null;
             }
