@@ -40,6 +40,8 @@ public sealed partial class ApplicationDbContext : IdentityDbContext<Application
 
     public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
     public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
+    public DbSet<CodWatchEntry> CodWatchEntries => Set<CodWatchEntry>();
+    public DbSet<CodWatchAlert> CodWatchAlerts => Set<CodWatchAlert>();
 
     public DbSet<InventoryAdjustment> InventoryAdjustments => Set<InventoryAdjustment>();
 

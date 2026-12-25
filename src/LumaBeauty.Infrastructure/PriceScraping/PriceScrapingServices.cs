@@ -17,6 +17,8 @@ public static class PriceScrapingServices
         services.AddSingleton<IAddressPolicy, PublicAddressPolicy>();
 
         services.AddSingleton<HttpPageSource>();
+        services.AddSingleton<ShopifyPageSource>();
+        services.AddSingleton<IPageSource>(provider => provider.GetRequiredService<ShopifyPageSource>());
         services.AddSingleton<IPageSource>(provider => provider.GetRequiredService<HttpPageSource>());
 
         services.AddSingleton<BrowserPageSource>();

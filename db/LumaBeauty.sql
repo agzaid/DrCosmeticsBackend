@@ -2922,3 +2922,116 @@ END;
 
 COMMIT;
 GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222111020_AddCodWatchlist'
+)
+BEGIN
+    CREATE TABLE [CodWatchAlerts] (
+        [Id] bigint NOT NULL IDENTITY,
+        [OrderId] nvarchar(64) NOT NULL,
+        [OrderNumber] nvarchar(32) NOT NULL,
+        [WatchEntryId] nvarchar(64) NOT NULL,
+        [CustomerId] nvarchar(450) NULL,
+        [CustomerEmail] nvarchar(256) NULL,
+        [CustomerName] nvarchar(200) NULL,
+        [Phone] nvarchar(32) NOT NULL,
+        [MatchedBy] nvarchar(16) NOT NULL,
+        [Reason] nvarchar(20) NOT NULL,
+        [Total] decimal(18,2) NOT NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [ReadAtUtc] datetime2 NULL,
+        [ReadBy] nvarchar(450) NULL,
+        CONSTRAINT [PK_CodWatchAlerts] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_CodWatchAlerts_MatchedBy] CHECK ([MatchedBy] IN ('account', 'phone', 'both')),
+        CONSTRAINT [CK_CodWatchAlerts_Reason] CHECK ([Reason] IN ('FakeOrder', 'RefusedDelivery', 'NotReceived', 'Other'))
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222111020_AddCodWatchlist'
+)
+BEGIN
+    CREATE TABLE [CodWatchEntries] (
+        [Id] nvarchar(64) NOT NULL,
+        [CustomerId] nvarchar(450) NULL,
+        [CustomerEmail] nvarchar(256) NULL,
+        [CustomerName] nvarchar(200) NULL,
+        [Phone] nvarchar(32) NULL,
+        [NormalizedPhone] nvarchar(32) COLLATE Latin1_General_100_BIN2 NULL,
+        [Reason] nvarchar(20) NOT NULL,
+        [Note] nvarchar(500) NULL,
+        [SourceOrderId] nvarchar(64) NULL,
+        [SourceOrderNumber] nvarchar(32) NULL,
+        [CreatedAtUtc] datetime2 NOT NULL,
+        [CreatedBy] nvarchar(450) NULL,
+        [UpdatedAtUtc] datetime2 NOT NULL,
+        [UpdatedBy] nvarchar(450) NULL,
+        CONSTRAINT [PK_CodWatchEntries] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_CodWatchEntries_Identifier] CHECK ([CustomerId] IS NOT NULL OR [NormalizedPhone] IS NOT NULL),
+        CONSTRAINT [CK_CodWatchEntries_Reason] CHECK ([Reason] IN ('FakeOrder', 'RefusedDelivery', 'NotReceived', 'Other'))
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222111020_AddCodWatchlist'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_CodWatchAlerts_OrderId] ON [CodWatchAlerts] ([OrderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222111020_AddCodWatchlist'
+)
+BEGIN
+    CREATE INDEX [IX_CodWatchAlerts_ReadAtUtc_CreatedAtUtc] ON [CodWatchAlerts] ([ReadAtUtc], [CreatedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222111020_AddCodWatchlist'
+)
+BEGIN
+    CREATE INDEX [IX_CodWatchAlerts_WatchEntryId] ON [CodWatchAlerts] ([WatchEntryId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222111020_AddCodWatchlist'
+)
+BEGIN
+    CREATE INDEX [IX_CodWatchEntries_CreatedAtUtc] ON [CodWatchEntries] ([CreatedAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222111020_AddCodWatchlist'
+)
+BEGIN
+    EXEC(N'CREATE INDEX [IX_CodWatchEntries_CustomerId] ON [CodWatchEntries] ([CustomerId]) WHERE [CustomerId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222111020_AddCodWatchlist'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_CodWatchEntries_NormalizedPhone] ON [CodWatchEntries] ([NormalizedPhone]) WHERE [NormalizedPhone] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222111020_AddCodWatchlist'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261222111020_AddCodWatchlist', N'10.0.14');
+END;
+
+COMMIT;
+GO

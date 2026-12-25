@@ -276,6 +276,7 @@ public sealed class PlaceAdminOrderCommandHandler
                     }
 
                     await attempt.Orders.AddAsync(order, ct);
+                    await attempt.CodWatchlist.RecordOrderAsync(order, ct);
 
                     if (totals.AppliedDiscountCode is not null)
                     {

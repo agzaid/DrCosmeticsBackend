@@ -1,3 +1,4 @@
+using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Checkout;
 
 namespace LumaBeauty.Application.Common;
@@ -86,6 +87,7 @@ public sealed class TransactionAttempt
     public required IDiscountRepository Discounts { get; init; }
     public required IInventoryRepository Inventory { get; init; }
     public required IIdempotencyStore Idempotency { get; init; }
+    public required ICodWatchlistRepository CodWatchlist { get; init; }
     public required IOrderNumberGenerator Numbers { get; init; }
     public required IUnitOfWork UnitOfWork { get; init; }
     public required IClock Clock { get; init; }

@@ -18,6 +18,7 @@ internal static class CompetitorPricing
         IUnitOfWork unitOfWork,
         string variantId,
         decimal decrease,
+        decimal increase,
         string actorId,
         DateTime nowUtc,
         bool limitChange,
@@ -41,12 +42,12 @@ internal static class CompetitorPricing
             return Refused(ErrorCodes.PriceNotApplicable, why);
         }
 
-        var target = CompetitorPriceRules.Target(reading.Price, decrease);
+        var target = CompetitorPriceRules.Target(reading.Price, decrease, increase);
         if (target <= 0 || target > CompetitorPriceRules.MaxPrice)
         {
             return Refused(
                 ErrorCodes.PriceNotApplicable,
-                $"The price would be {target:0.00} {CompetitorPriceRules.StoreCurrency}. Reduce by less.");
+                $"The adjusted price would be {target:0.00} {CompetitorPriceRules.StoreCurrency}. Use a smaller reduction or increase.");
         }
 
         var variant = await links.GetVariantForPriceChangeAsync(variantId, cancellationToken);

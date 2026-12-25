@@ -5,13 +5,12 @@ using LumaBeauty.Application.UseCases.Competitors.Common;
 
 namespace LumaBeauty.Application.UseCases.Competitors.Commands.ApplyAllCompetitorPrices;
 
-public sealed record ApplyAllCompetitorPricesCommand(decimal Decrease, string ActorId)
+public sealed record ApplyAllCompetitorPricesCommand(decimal Decrease, decimal Increase, string ActorId)
     : IRequest<Result<CompetitorBulkApplyDto>>;
 
 /// <summary>
-/// Applies every fresh, not yet applied reading in the store's currency, one variant at a time. A variant whose
-/// price would move by more than half, or that cannot be applied for another reason, is skipped with the reason and
-/// the rest carry on; one refusal never undoes the others.
+/// Applies every fresh, not yet applied reading in the store's currency, optionally reduced and increased by fixed EGP
+/// amounts. A variant whose price would move by more than half, or that cannot be applied for another reason, is skipped.
 /// </summary>
 public sealed class ApplyAllCompetitorPricesCommandHandler
     : IRequestHandler<ApplyAllCompetitorPricesCommand, Result<CompetitorBulkApplyDto>>
@@ -35,8 +34,9 @@ public sealed class ApplyAllCompetitorPricesCommandHandler
         CancellationToken cancellationToken)
     {
         var decrease = command.Decrease;
+        var increase = command.Increase;
         var actorId = command.ActorId;
-        if (CompetitorErrors.CheckReduction(decrease) is { } invalid)
+        if (CompetitorErrors.CheckAdjustments(decrease, increase) is { } invalid)
         {
             return Result<CompetitorBulkApplyDto>.Fail(invalid);
         }
@@ -53,7 +53,7 @@ public sealed class ApplyAllCompetitorPricesCommandHandler
             cancellationToken.ThrowIfCancellationRequested();
 
             var outcome = await CompetitorPricing.ApplyAsync(
-                _links, _unitOfWork, candidate.VariantId, decrease, actorId, now, limitChange: true, cancellationToken);
+                _links, _unitOfWork, candidate.VariantId, decrease, increase, actorId, now, limitChange: true, cancellationToken);
 
             // Each variant starts from what the database holds now, whatever happened to the one before.
             _links.ForgetLoaded();

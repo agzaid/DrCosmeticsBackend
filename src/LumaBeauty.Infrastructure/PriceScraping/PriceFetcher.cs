@@ -27,6 +27,11 @@ public sealed class PriceFetcher : IPriceFetcher
 
         foreach (var source in _sources)
         {
+            if (!source.CanHandle(url))
+            {
+                continue;
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
 
             var started = Stopwatch.GetTimestamp();
@@ -41,7 +46,9 @@ public sealed class PriceFetcher : IPriceFetcher
                 {
                     status = Map(page.Status);
                 }
-                else if (PricePageParser.Parse(page.Html ?? string.Empty, url) is { } parsed)
+                else if ((source.Engine.Equals("shopify", StringComparison.OrdinalIgnoreCase)
+                    ? ShopifyProductParser.Parse(page.Html ?? string.Empty)
+                    : PricePageParser.Parse(page.Html ?? string.Empty, url)) is { } parsed)
                 {
                     status = PriceFetchStatus.Found;
                     reading = new PriceFetchedReading(parsed.Price, parsed.Currency, parsed.Strategy, source.Engine, parsed.Title);

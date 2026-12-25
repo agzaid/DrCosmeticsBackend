@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using LumaBeauty.Application.Administration;
 using LumaBeauty.Application.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -98,6 +99,7 @@ public sealed class TransactionRunner : ITransactionRunner
         Discounts = services.GetRequiredService<IDiscountRepository>(),
         Inventory = services.GetRequiredService<IInventoryRepository>(),
         Idempotency = services.GetRequiredService<IIdempotencyStore>(),
+        CodWatchlist = services.GetRequiredService<ICodWatchlistRepository>(),
         Numbers = services.GetRequiredService<IOrderNumberGenerator>(),
         UnitOfWork = services.GetRequiredService<IUnitOfWork>(),
         Clock = services.GetRequiredService<IClock>()

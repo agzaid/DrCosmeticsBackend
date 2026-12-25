@@ -124,8 +124,12 @@ public abstract class AdminScraperTestBase : AdminAreaTestBase
     protected Task<HttpResponseMessage> CheckAsync(Admin admin, string variantId) =>
         PostAsync(admin, $"/admin/scraper/scrape/{variantId}", new { Return = string.Empty });
 
-    protected Task<HttpResponseMessage> ApplyAsync(Admin admin, string variantId, string decrease = "0") =>
-        PostAsync(admin, $"/admin/scraper/apply/{variantId}", new { Decrease = decrease, Return = string.Empty });
+    protected Task<HttpResponseMessage> ApplyAsync(
+        Admin admin, string variantId, string decrease = "0", string increase = "0") =>
+        PostAsync(
+            admin,
+            $"/admin/scraper/apply/{variantId}",
+            new { Decrease = decrease, Increase = increase, Return = string.Empty });
 
     /// <summary>Links the variant to a scripted page that shows <paramref name="price"/> and reads it once.</summary>
     protected async Task<string> LinkAndCheckAsync(

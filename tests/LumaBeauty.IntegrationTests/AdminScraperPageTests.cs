@@ -469,6 +469,19 @@ public sealed class AdminScraperPageTests : AdminScraperTestBase
     }
 
     [Fact]
+    public async Task An_increase_is_added_to_the_scraped_price_and_combines_with_a_reduction()
+    {
+        var admin = await NewScraperAdminAsync();
+        var item = await NewProductAsync(Token(), null, ("A", 100m));
+        var variant = item.Variants["A"].Id;
+        await LinkAndCheckAsync(admin, variant, 90m);
+
+        await ApplyAsync(admin, variant, decrease: "2", increase: "7.333");
+
+        Assert.Equal(95.33m, await VariantPriceAsync(variant));
+    }
+
+    [Fact]
     public async Task Applying_a_price_to_one_variant_moves_the_product_and_every_sibling_variant()
     {
         var admin = await NewScraperAdminAsync();

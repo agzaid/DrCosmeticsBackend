@@ -79,8 +79,8 @@ public static class CompetitorPriceRules
     /// <summary>A reading older than this is not applied: the other shop's price may have moved since.</summary>
     public static readonly TimeSpan MaxReadingAge = TimeSpan.FromDays(7);
 
-    /// <summary>The price the shop would charge after a reading is applied with a reduction.</summary>
-    public static decimal Target(decimal reading, decimal decrease) => PricingService.Round2(reading - decrease);
+    /// <summary>The price the shop would charge after an optional reduction and increase.</summary>
+    public static decimal Target(decimal reading, decimal decrease, decimal increase) => PricingService.Round2(reading - decrease + increase);
 
     /// <summary>Why a reading cannot be applied; null when it can.</summary>
     public static string? WhyNotApplicable(string? currency, DateTime readAtUtc, DateTime nowUtc)

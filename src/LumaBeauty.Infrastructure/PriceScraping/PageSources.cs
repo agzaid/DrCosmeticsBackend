@@ -30,7 +30,7 @@ public enum PageStatus
     Failed
 }
 
-/// <summary>The HTML of a page, or why there is none.</summary>
+/// <summary>The content of a page, or why there is none.</summary>
 public sealed record PageResult(PageStatus Status, string? Html = null)
 {
     public static PageResult Ok(string html) => new(PageStatus.Ok, html);
@@ -39,8 +39,8 @@ public sealed record PageResult(PageStatus Status, string? Html = null)
 }
 
 /// <summary>
-/// One way of getting the HTML of a product page: a plain request, or a real browser that also runs the page's scripts
-/// (some shops only show a price, or only answer, to a browser).
+/// One way of getting product content: a plain request, a Shopify product JSON endpoint, or a real browser that also runs
+/// the page's scripts (some shops only show a price, or only answer, to a browser).
 /// </summary>
 public interface IPageSource
 {
@@ -49,6 +49,8 @@ public interface IPageSource
 
     /// <summary>False when this way cannot be used on this machine (a browser that is switched off or not installed).</summary>
     bool IsAvailable { get; }
+    /// <summary>Whether this source recognizes the supplied address.</summary>
+    bool CanHandle(Uri url) => true;
 
     /// <summary>
     /// Gets the page. Never throws for a page that cannot be read (the status says why); only a cancellation requested
@@ -83,7 +85,7 @@ public sealed class ScraperOptions
     public string UserAgent { get; init; } = "LumaBeautyPriceCheck/1.0 (price comparison for this shop)";
 
     /// <summary>Time allowed for a plain request, redirects included.</summary>
-    public int TimeoutSeconds { get; init; } = 20;
+    public int TimeoutSeconds { get; init; } = 40;
 
     /// <summary>The largest page (after decompression) that is read; a bigger one is refused.</summary>
     public int MaxPageKilobytes { get; init; } = 4096;
@@ -125,7 +127,7 @@ public sealed class BrowserScraperOptions
     public string? ExecutablePath { get; init; }
 
     /// <summary>Time allowed for one page in the browser, start-up included.</summary>
-    public int TimeoutSeconds { get; init; } = 45;
+    public int TimeoutSeconds { get; init; } = 60;
 
     /// <summary>
     /// Starts the browser without its sandbox. Only for a host where it cannot start otherwise (some service accounts);

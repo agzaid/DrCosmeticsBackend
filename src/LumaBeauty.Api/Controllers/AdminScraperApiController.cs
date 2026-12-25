@@ -23,7 +23,8 @@ namespace LumaBeauty.Api.Controllers;
 public sealed record ScraperLinkRequest(string? Url);
 
 /// <param name="Decrease">How much to take off the other shop's price, in EGP; absent means nothing.</param>
-public sealed record ScraperApplyRequest(decimal? Decrease);
+/// <param name="Increase">How much to add to the other shop's price, in EGP; absent means nothing.</param>
+public sealed record ScraperApplyRequest(decimal? Decrease, decimal? Increase);
 
 /// <param name="Enabled">Whether the server reads every linked page by itself each day.</param>
 /// <param name="Time">The time of the shop's day it starts, 24-hour <c>HH:mm</c>.</param>
@@ -226,7 +227,7 @@ public sealed class AdminScraperApiController : ApiControllerBase
             : ProblemFrom(row.Error!);
     }
 
-    /// <summary>Sets the variant's price to the newest reading, less the reduction.</summary>
+    /// <summary>Sets the variant's price to the newest reading, less the reduction plus the increase.</summary>
     [HttpPost("{variantId}/apply", Name = "ApplyScraperPrice")]
     public async Task<IActionResult> Apply(
         [FromRoute] string variantId,
@@ -234,7 +235,8 @@ public sealed class AdminScraperApiController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var applied = await _mediator.Send(
-            new ApplyCompetitorPriceCommand(variantId, request.Decrease ?? 0m, _currentUser.Id ?? "admin"),
+            new ApplyCompetitorPriceCommand(
+                variantId, request.Decrease ?? 0m, request.Increase ?? 0m, _currentUser.Id ?? "admin"),
             cancellationToken);
         if (!applied.IsSuccess)
         {
@@ -247,12 +249,13 @@ public sealed class AdminScraperApiController : ApiControllerBase
             : ProblemFrom(row.Error!);
     }
 
-    /// <summary>Applies every fresh, not yet applied reading in EGP; a variant that cannot be is skipped with the reason.</summary>
+    /// <summary>Applies every fresh, not yet applied reading in EGP, with the optional reduction and increase.</summary>
     [HttpPost("apply-all", Name = "ApplyAllScraperPrices")]
     public async Task<IActionResult> ApplyAll([FromBody] ScraperApplyRequest request, CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(
-            new ApplyAllCompetitorPricesCommand(request.Decrease ?? 0m, _currentUser.Id ?? "admin"),
+            new ApplyAllCompetitorPricesCommand(
+                request.Decrease ?? 0m, request.Increase ?? 0m, _currentUser.Id ?? "admin"),
             cancellationToken);
 
         return result.IsSuccess

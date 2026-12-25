@@ -108,6 +108,9 @@ public sealed class ApplyForm : ReturnForm
 {
     /// <summary>How much to take off the other shop's price, in EGP; blank means nothing.</summary>
     public decimal? Decrease { get; set; }
+
+    /// <summary>How much to add to the other shop's price, in EGP; blank means nothing.</summary>
+    public decimal? Increase { get; set; }
 }
 
 /// <summary>
@@ -190,7 +193,7 @@ public sealed class RowView
     };
 
     public string ConfirmText =>
-        $"Set {Row.Sku} to the other shop's price ({PriceText}) less the reduction typed beside the button? It costs {YourPriceText} now.";
+        $"Set {Row.Sku} to the other shop's price ({PriceText}), less the reduction plus the increase typed beside the button? It costs {YourPriceText} now.";
 
     /// <summary>What the page's script needs after a check, in the words the page itself uses.</summary>
     public ScrapeResponse ToResponse(CompetitorScrapeDto result) => new(

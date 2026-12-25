@@ -5,12 +5,12 @@ using LumaBeauty.Application.UseCases.Competitors.Common;
 
 namespace LumaBeauty.Application.UseCases.Competitors.Commands.ApplyCompetitorPrice;
 
-public sealed record ApplyCompetitorPriceCommand(string VariantId, decimal Decrease, string ActorId)
+public sealed record ApplyCompetitorPriceCommand(string VariantId, decimal Decrease, decimal Increase, string ActorId)
     : IRequest<Result<CompetitorAppliedDto>>;
 
 /// <summary>
-/// Sets a variant's price to what the other shop showed, less an optional reduction. The reading must be in the
-/// store's currency and recent; the change is traced on the reading (what was set, when, by whom).
+/// Sets a variant to what the other shop showed, optionally reduced and increased by fixed EGP amounts. The reading must be
+/// in the store's currency and recent; the change is traced on the reading (what was set, when, by whom).
 /// </summary>
 public sealed class ApplyCompetitorPriceCommandHandler
     : IRequestHandler<ApplyCompetitorPriceCommand, Result<CompetitorAppliedDto>>
@@ -32,8 +32,9 @@ public sealed class ApplyCompetitorPriceCommandHandler
     {
         var variantId = command.VariantId;
         var decrease = command.Decrease;
+        var increase = command.Increase;
         var actorId = command.ActorId;
-        if (CompetitorErrors.CheckReduction(decrease) is { } invalid)
+        if (CompetitorErrors.CheckAdjustments(decrease, increase) is { } invalid)
         {
             return Result<CompetitorAppliedDto>.Fail(invalid);
         }
@@ -44,7 +45,7 @@ public sealed class ApplyCompetitorPriceCommandHandler
         }
 
         var outcome = await CompetitorPricing.ApplyAsync(
-            _links, _unitOfWork, variantId, decrease, actorId, _clock.UtcNow, limitChange: false, cancellationToken);
+            _links, _unitOfWork, variantId, decrease, increase, actorId, _clock.UtcNow, limitChange: false, cancellationToken);
 
         return outcome.Applied is { } applied
             ? Result<CompetitorAppliedDto>.Ok(applied)

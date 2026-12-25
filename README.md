@@ -159,6 +159,7 @@ Development by `AdminSetup:*` (section 4) and elsewhere by `dotnet LumaBeauty.Ap
 | Catalog | products with variants, shades and images; brands; categories; stock levels, adjustments and the ledger; **files** (every uploaded picture and document); **price scraper** (another shop's price for each variant, and applying it) |
 | Marketing | coupons (usage, redemptions); homepage banners (order, switch on/off) |
 | Sales | orders (status, cancel, cash on delivery, printable slip, **new order for a customer**); customers (profile, addresses, orders, block/unblock) |
+| Shopping assistant | the switch that shows the assistant to customers, the AI provider and model that answer, a button that sends a test message, the limits and the day's usage (read-only), and **analytics** — sessions started and chatted, the skin type, concern and budget chosen, the products recommended and how often they were opened or added to the bag, and what the model cost. The provider's address and key are deployment configuration and never appear on the page. |
 | Insights | sales, product, coupon and stock reports with CSV export |
 
 How it is built (the reasons are `DECISIONS.md` section 18):
@@ -245,18 +246,21 @@ administration pages, whose forms carry an address and never a file.
 ### Price scraper (`/admin/scraper`, Catalog → Price scraper)
 
 Compares each variant with the same item at another shop. Paste the address of that shop's product page, press
-*Check price*, and the list shows its price beside ours and the gap; *Apply* sets our price to it, less the reduction typed
-beside the button. *Check all linked pages* reads every linked page in turn (one request per page, with a pause and a Stop
-button); *Apply all recent prices* applies every price that is in EGP, was read in the last 7 days and would move ours by at
-most half, and lists what it left alone. Nothing changes a price by itself: reading and applying are separate actions, and
-an applied price is recorded on the reading it came from (who, when, to what). Each variant keeps its readings (*History*).
+*Check price*, and the list shows its price beside ours and the gap; *Apply* sets our price to it, less the reduction and
+plus the increase typed beside the button. *Check all linked pages* reads every linked page in turn (one request per page,
+with a pause and a Stop button); *Apply all recent prices* applies every price that is in EGP, was read in the last 7 days
+and would move ours by at most half, and lists what it left alone. Nothing changes a price by itself: reading and applying
+are separate actions, and an applied price is recorded on the reading it came from (who, when, to what). Each variant keeps
+its readings (*History*).
 
-The React admin console has the same tool as a tab (*Price Scraper*, between *Inventory Stock* and *Delivery Fees*). It talks to
-`/api/v1/admin/scraper` (`Controllers/AdminScraperApiController.cs`), which calls the same use cases as the page above, so the
-two cannot disagree about what can be applied. Every product of the store (each variant of a published product) is a row, with its
-current price, a field for the source URL (paste the other shop's product page address, press Enter or the tick) and the scraped
-price beside it. *Scrape price* and *Apply* work on one row, *Scrape all prices* and *Apply all prices* on every row, and the tab
-shares one reduction field between the two apply buttons.
+A product has **one price**: saving a product (or applying a scraped price) sets that price on every one of its variants, so a price edit shows on the storefront, in the cart and in the scraper tab at once. Variants differ only in shade, size and stock. The one-time migration `SinglePricePerProduct` set existing variants to their product's price.
+
+The React admin console has the same tool as a tab (*Price Scraper*, between *Inventory Stock* and *Delivery Fees*). It
+talks to `/api/v1/admin/scraper` (`Controllers/AdminScraperApiController.cs`), which calls the same use cases as the page
+above, so the two cannot disagree about what can be applied. Every product of the store (each variant of a published product)
+is a row, with its current price, a field for the source URL (paste the other shop's product page address, press Enter or
+the tick) and the scraped price beside it. *Scrape price* and *Apply* work on one row, *Scrape all prices* and *Apply all
+prices* on every row, and the tab shares reduction and increase fields between the two apply buttons.
 
 *Schedule*, also in the tab, switches on an automatic daily scrape: at the chosen time of the shop's day (Cairo time) the server
 reads every linked page by itself, one after the other, and the tab shows when it runs next and how the last run went. It only
@@ -275,13 +279,56 @@ the `HangFire` schema of that database, created on first start, so the login nee
 - A page is read by a plain request first and, when that finds no price, by a real Chrome or Edge, which has to be installed
   on the host (`Scraper:Browser:ExecutablePath` names one; with none installed only the plain request is used). The browser
   is there for shops that answer an automated plain request with an empty page or only show a price to a real browser
-  (Carrefour Egypt answered a test probe that way); on the shops tried, both engines read the same price.
+  (Carrefour Egypt answered a test probe that way); on the shops tried, both engines read the same price. A plain request
+  gets 40 seconds in all (`Scraper:TimeoutSeconds`) and the browser 60 (`Scraper:Browser:TimeoutSeconds`); some shops hold
+  the first byte for about ten seconds (Noon), so the budget covers DNS, connect, TLS, redirects and reading together.
 - The host needs outbound HTTPS. Only public web addresses on ports 80 and 443 are fetched, never the server's own network
   (`DECISIONS.md` D-ADMIN-16).
 - A shop that hides its prices from automated visitors (Jumia's Cloudflare check, for one) ends as "No price was found on
   that page" or "The shop refused the check"; no price is guessed. A price shown only to signed-in visitors, or for a chosen
   delivery area, is not found either.
 - Settings are the `Scraper` section (`DEPLOYMENT.md` section 6).
+
+### Shopping assistant (`/api/v1/chat`)
+
+A floating button in the corner of the storefront opens a chat with a beauty advisor. Nobody signs in: a visitor agrees to a
+short privacy notice, answers three skippable questions (skin type, main concern, budget), and talks. An external AI model,
+called through `IAiChatClient`, decides what to say; the catalogue decides what is true.
+
+| Request | Who | What it does |
+|---|---|---|
+| `GET config` | anyone | whether to show the assistant, the notice version, the limits, the budget ranges, and `enabled` — false while it is switched off **or** its provider cannot be used |
+| `GET session` | the visitor's cookie | the answers saved for this visitor, or `{active:false}` (an expired, deleted or foreign session is the same answer) |
+| `POST session` | anyone | records the consent and the answers; **201** and the `luma_chat` cookie for a new visitor, **200** for one answering again |
+| `POST messages` | the visitor's cookie | one message in, one reply and the ids of the products to show out |
+| `POST events` | the visitor's cookie | `product_click` or `add_to_cart` for a product **this visitor was shown**; anything else is ignored |
+| `DELETE session` | the visitor's cookie | "delete my data": the session and everything recorded under it |
+
+- **Any language the customer writes.** English, Modern Standard Arabic, Egyptian Arabic and a mix are all answered in
+  kind; the profile lines and the latest message's script are the only customer-specific text the model receives.
+- **The model cannot invent a product.** It has four read-only tools (`search_products`, `get_product_details`,
+  `list_brands`, `show_products`); only products that are published and have an active variant in stock are ever
+  returned, and a card appears only for an id the catalogue confirmed in that very turn. Prices, variants and ingredients
+  are the stored ones — a missing ingredient list is reported as missing.
+- **The budget is a ceiling.** The visitor's answer caps every search by default (`applied_budget_cap_egp` in the tool
+  result); `show_products` reports the total and whether it fits, and the model may raise the cap only when the customer
+  says so in the chat.
+- **What is stored.** The answers as canonical codes, the consent time and notice version, counters, the recommended
+  product ids, and clicks and bag additions — **no message and no answer**. A cookie holds a 43-character random secret;
+  the database holds only its SHA-256. A visitor can erase their record, and everything is erased
+  `Retention:ChatSessionDays` (90) days after the session started.
+- **Limits** bound the cost: per message length and pace, per conversation, per visitor per day, per visitor per day of
+  tokens, and for the whole deployment per day of tokens and dollars (`Chatbot:Limits`). A refusal says why — 429 with
+  `Retry-After` for a pace or day limit, 409 for a conversation that is full, 503 while the assistant is off or the
+  provider is unwell. A failed call still uses the place it took and is counted as failed usage.
+- **Provider.** `Chatbot:Providers` in configuration: `OpenAiCompatible` (OpenAI, Gemini's compatibility endpoint,
+  Mistral, Groq, Ollama, …) or `Anthropic`. The administrator picks a configured provider and a model on the settings
+  page; the key and the address are secrets and cannot be read or changed there. A model without a price cannot be used
+  while a spending limit is set, because the limit could not be enforced.
+- **The old questionnaire is retired, not deleted.** `db/retire-beauty-assistant.sql` moves its tables to an archive
+  schema when the operator decides to (DECISIONS D-CHAT-1); nothing in this version reads or writes them.
+- **The figures** are Shopping assistant → Analytics: sessions, messages, the answers as counts, the products recommended
+  and opened, and the model's tokens and cost. Aggregates only: nothing identifies a visitor.
 
 ## 6. Tests
 

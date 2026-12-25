@@ -161,11 +161,11 @@ public sealed class ScraperController : AdminControllerBase
     {
         if (!ModelState.IsValid)
         {
-            return BackToList(form, FlashLevel.Error, "Enter the reduction as a number of pounds, for example 5 or 2.50.");
+            return BackToList(form, FlashLevel.Error, "Enter the reduction and increase as numbers of pounds, for example 5 or 2.50.");
         }
 
         var result = await _mediator.Send(
-            new ApplyCompetitorPriceCommand(id, form.Decrease ?? 0m, ActorId), cancellationToken);
+            new ApplyCompetitorPriceCommand(id, form.Decrease ?? 0m, form.Increase ?? 0m, ActorId), cancellationToken);
 
         if (result.IsSuccess)
         {
@@ -193,10 +193,11 @@ public sealed class ScraperController : AdminControllerBase
     {
         if (!ModelState.IsValid)
         {
-            return BackToList(form, FlashLevel.Error, "Enter the reduction as a number of pounds, for example 5 or 2.50.");
+            return BackToList(form, FlashLevel.Error, "Enter the reduction and increase as numbers of pounds, for example 5 or 2.50.");
         }
 
-        var result = await _mediator.Send(new ApplyAllCompetitorPricesCommand(form.Decrease ?? 0m, ActorId), cancellationToken);
+        var result = await _mediator.Send(
+            new ApplyAllCompetitorPricesCommand(form.Decrease ?? 0m, form.Increase ?? 0m, ActorId), cancellationToken);
 
         if (!result.IsSuccess)
         {

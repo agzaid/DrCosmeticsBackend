@@ -63,8 +63,12 @@
                     <label for="apply-all-decrease" class="form-label small mb-1">Reduce each price by (EGP)</label>
                     <input id="apply-all-decrease" name="Decrease" type="number" min="0" step="0.01" inputmode="decimal" value="0" class="form-control">
                 </div>
+                <div>
+                    <label for="apply-all-increase" class="form-label small mb-1">Increase each price by (EGP)</label>
+                    <input id="apply-all-increase" name="Increase" type="number" min="0" step="0.01" inputmode="decimal" value="0" class="form-control">
+                </div>
                 <button type="submit" class="btn btn-outline-primary"
-                        data-confirm="Set every variant to the other shop's latest price, less the reduction? Only recent prices in EGP that were not applied yet are used, and a price that would move by more than half is left alone."
+                        data-confirm="Set every variant to the other shop's latest price, less the reduction plus the increase? Only recent prices in EGP that were not applied yet are used, and a price that would move by more than half is left alone."
                         data-confirm-ok="Apply all">
                     Apply all recent prices
                 </button>
@@ -162,6 +166,8 @@
                                     <div class="input-group input-group-sm">
                                         <input type="number" name="Decrease" value="0" min="0" step="0.01" inputmode="decimal" class="form-control"
                                                aria-label="Reduce the price by (EGP) for @row.Sku" title="Reduce the other shop's price by this many EGP">
+                                        <input type="number" name="Increase" value="0" min="0" step="0.01" inputmode="decimal" class="form-control"
+                                               aria-label="Increase the price by (EGP) for @row.Sku" title="Increase the other shop's price by this many EGP">
                                         <button type="submit" class="btn btn-outline-primary" disabled="@(!view.CanApply)"
                                                 data-apply-button data-confirm="@view.ConfirmText" data-confirm-ok="Apply price">Apply</button>
                                     </div>

@@ -11,11 +11,12 @@ namespace LumaBeauty.Infrastructure.PriceScraping;
 /// stranger's server, so every step is held to limits:
 /// <list type="bullet">
 /// <item>The connection itself is made here (see <see cref="ConnectAsync"/>): the name is resolved, every address it
-/// resolves to must pass the <see cref="IAddressPolicy"/>, and the socket is opened to one of those exact addresses. A
-/// name cannot be resolved once for checking and again for connecting, which is how DNS rebinding gets past a check.</item>
+/// resolves to must pass the <see cref="IAddressPolicy"/>, and the socket is opened only to those exact addresses, all
+/// tried at once with the first to connect winning. A name cannot be resolved once for checking and again for
+/// connecting, which is how DNS rebinding gets past a check.</item>
 /// <item>Redirects are followed by hand, at most five, and every hop is checked the same way (the check runs on each
 /// new connection). No proxy is used: a proxy resolves the name itself and would skip the check.</item>
-/// <item>One time budget for everything, a ceiling on the size of the page after decompression, and only HTML is read.</item>
+/// <item>One time budget for everything, a ceiling on the size of the page after decompression, and only supported page content is read.</item>
 /// <item>No cookies, no credentials, an honest user agent; the answer is never executed, only handed to the parser.</item>
 /// </list>
 /// </summary>
@@ -48,7 +49,6 @@ public sealed class HttpPageSource : IPageSource, IDisposable
             UseProxy = false,
             UseCookies = false,
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
-            ConnectTimeout = TimeSpan.FromSeconds(10),
             PooledConnectionLifetime = TimeSpan.FromMinutes(2),
             PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30),
             MaxConnectionsPerServer = MaxConcurrent,
@@ -116,7 +116,7 @@ public sealed class HttpPageSource : IPageSource, IDisposable
 
             using var request = new HttpRequestMessage(HttpMethod.Get, current) { Version = HttpVersion.Version11 };
             request.Headers.TryAddWithoutValidation("User-Agent", _options.EffectiveUserAgent);
-            request.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml");
+            request.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/json,text/javascript");
             request.Headers.TryAddWithoutValidation("Accept-Language", "en,ar;q=0.8");
 
             using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
@@ -164,7 +164,9 @@ public sealed class HttpPageSource : IPageSource, IDisposable
         var contentType = response.Content.Headers.ContentType;
         if (contentType?.MediaType is { } mediaType
             && !mediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase)
-            && !mediaType.Equals("application/xhtml+xml", StringComparison.OrdinalIgnoreCase))
+            && !mediaType.Equals("application/xhtml+xml", StringComparison.OrdinalIgnoreCase)
+            && !mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)
+            && !mediaType.Equals("text/javascript", StringComparison.OrdinalIgnoreCase))
         {
             return PageResult.Failure(PageStatus.NotAPage);
         }
@@ -243,7 +245,9 @@ public sealed class HttpPageSource : IPageSource, IDisposable
     /// <summary>
     /// Opens the connection. Resolving and connecting happen here together so what was checked is what is connected to:
     /// every address of the name must pass the policy (a name with one public and one private address is refused, not
-    /// "connected to the public one") and the socket goes to one of exactly those addresses.
+    /// "connected to the public one") and the socket goes to one of exactly those addresses. Every address is tried at
+    /// once, as a browser does: one unreachable address (a broken IPv6 route, say) must not spend the whole budget while
+    /// the others sit idle.
     /// </summary>
     private async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
     {
@@ -260,30 +264,76 @@ public sealed class HttpPageSource : IPageSource, IDisposable
             throw new BlockedAddressException();
         }
 
-        Exception? failure = null;
+        using var race = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var attempts = new List<Task<Socket>>(addresses.Length);
         foreach (var address in addresses)
         {
-            var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-
-            try
-            {
-                await socket.ConnectAsync(new IPEndPoint(address, endpoint.Port), cancellationToken);
-                return new NetworkStream(socket, ownsSocket: true);
-            }
-            catch (Exception exception)
-            {
-                socket.Dispose();
-
-                if (exception is OperationCanceledException)
-                {
-                    throw;
-                }
-
-                failure = exception;
-            }
+            attempts.Add(ConnectSocketAsync(address, endpoint.Port, race.Token));
         }
 
-        throw failure ?? new SocketException((int)SocketError.HostNotFound);
+        Exception? failure = null;
+        try
+        {
+            while (attempts.Count > 0)
+            {
+                var finished = await Task.WhenAny(attempts);
+                attempts.Remove(finished);
+
+                try
+                {
+                    return new NetworkStream(await finished, ownsSocket: true);
+                }
+                catch (Exception exception)
+                {
+                    if (exception is OperationCanceledException && cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+
+                    failure = exception;
+                }
+            }
+
+            throw failure ?? new SocketException((int)SocketError.HostNotFound);
+        }
+        finally
+        {
+            // The first connection wins; every other attempt is cancelled, and any socket that still arrives is closed.
+            race.Cancel();
+            foreach (var attempt in attempts)
+            {
+                _ = attempt.ContinueWith(
+                    static completed =>
+                    {
+                        if (completed.IsCompletedSuccessfully)
+                        {
+                            completed.Result.Dispose();
+                        }
+                        else
+                        {
+                            _ = completed.Exception;
+                        }
+                    },
+                    CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+            }
+        }
+    }
+
+    private static async Task<Socket> ConnectSocketAsync(IPAddress address, int port, CancellationToken cancellationToken)
+    {
+        var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try
+        {
+            await socket.ConnectAsync(new IPEndPoint(address, port), cancellationToken);
+            return socket;
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
     }
 
     public void Dispose()
